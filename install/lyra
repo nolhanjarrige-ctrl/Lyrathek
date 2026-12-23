@@ -47,6 +47,8 @@ status() {
   case "$s" in
     *'"ok"'*) say "✓ Lyrathek fonctionne : http://$(address):$(port)/" "✓ Lyrathek is running: http://$(address):$(port)/" ;;
     *'"setup"'*) say "… Lyrathek attend l'assistant de démarrage :" "… Lyrathek is waiting for the setup assistant:"; printf '    '; link ;;
+    *'"music": false'*) say "✗ Le dossier de musique est vide ou introuvable : disque ou NAS débranché ? Rebranche-le, puis redémarre le conteneur." \
+      "✗ The music folder is empty or missing: disk or NAS unplugged? Plug it back in, then restart the container." ;;
     *'"error"'*) say "✗ Lyrathek tourne mais Navidrome ne répond pas." "✗ Lyrathek is running but Navidrome does not answer." ;;
     *) say "✗ Lyrathek ne répond pas. Regarde « lyra logs »." "✗ Lyrathek does not answer. See “lyra logs”." ;;
   esac

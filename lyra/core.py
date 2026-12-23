@@ -903,6 +903,8 @@ def fail_reason(msg):
         return tr("introuvable / indisponible")
     if "timed out" in m or "timeout" in m:
         return tr("trop long (timeout)")
+    if "dossier de musique introuvable" in m:
+        return tr("la musique est introuvable : disque ou NAS débranché ?")
     if "no space left" in m:
         return tr("plus de place sur le disque")
     if "permission denied" in m or "read-only file system" in m:

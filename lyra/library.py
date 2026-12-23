@@ -9,6 +9,7 @@ import queue
 import re
 import secrets
 import shutil
+import stat
 import threading
 import time
 from pathlib import Path
@@ -62,11 +63,25 @@ def _prune(folder):
         folder = folder.parent
 
 
+def _filled():
+    try:
+        with os.scandir(config.MUSIC_DIR) as entries:
+            return any(not e.name.startswith(".") and e.name != "lost+found" for e in entries)
+    except OSError:
+        return False
+
+
+def missing():
+    """Le disque ou le NAS de la musique est-il débranché ? Son dossier reste souvent
+    là, mais vide : y ranger un morceau remplirait le disque du système."""
+    return not config.MUSIC_DIR.is_dir() or (config.MUSIC_SEEN.exists() and not _filled())
+
+
 def add(src, artist, title, album=None):
     """Range le fichier `src` (déjà tagué). Renvoie (chemin, nouveau) :
     nouveau=False si le même morceau était déjà à cette place."""
     src = Path(src)
-    if not config.MUSIC_DIR.is_dir():
+    if missing():
         raise RuntimeError("dossier de musique introuvable (disque débranché ?)")
     folder = config.MUSIC_DIR / safe_name(artist) / safe_name(album or title)
     stem = file_stem(artist, title)
@@ -91,6 +106,7 @@ def add(src, artist, title, album=None):
             _prune(folder)
             raise
         src.unlink()
+        config.MUSIC_SEEN.touch()
     _JOBS.put(dest)
     return dest, True
 
@@ -142,6 +158,8 @@ def trash(path):
         if lrc.exists():
             shutil.move(str(lrc), str(dest.with_suffix(".lrc")))
         _prune(path.parent)
+        if not _filled():               # vidée ici même : rien n'est débranché
+            config.MUSIC_SEEN.unlink(missing_ok=True)
     _JOBS.put(None)
     return dest
 
@@ -175,4 +193,11 @@ def _finisher():
 
 
 def start():
+    if _filled():
+        config.MUSIC_SEEN.touch()
+    try:
+        if config.MUSIC_DIR.stat().st_mode & stat.S_IWGRP:
+            os.umask(0o002)             # dossier partagé par un groupe : il le reste
+    except OSError:
+        pass
     threading.Thread(target=_finisher, daemon=True).start()

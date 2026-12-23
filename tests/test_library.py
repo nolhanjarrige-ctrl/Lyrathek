@@ -77,3 +77,34 @@ def test_ne_sort_pas_de_la_bibliotheque(sound):
     out = config.DATA_DIR / "secret.mp3"
     sound().rename(out)
     assert library.find("x", "secret", "../data/secret.mp3") is None
+
+
+def test_nas_debranche_dossier_vide(sound):
+    dest, _ = library.add(sound(3, "a.mp3"), "A", "B")
+    away = config.MUSIC_DIR.with_name("ailleurs")
+    config.MUSIC_DIR.rename(away)                # le point de montage reste, vide
+    config.MUSIC_DIR.mkdir()
+    src = sound(3, "b.mp3")
+    assert library.missing()
+    with pytest.raises(RuntimeError, match="introuvable"):
+        library.add(src, "C", "D")
+    assert src.exists() and not any(config.MUSIC_DIR.iterdir())
+    config.MUSIC_DIR.rmdir()
+    away.rename(config.MUSIC_DIR)
+    assert library.add(src, "C", "D")[1]
+
+
+def test_bibliotheque_videe_par_la_corbeille(sound):
+    dest, _ = library.add(sound(3, "a.mp3"), "A", "B")
+    library.trash(dest)
+    assert not library.missing()
+    assert library.add(sound(3, "b.mp3"), "A", "B")[1]
+
+
+def test_demarre_sans_le_disque(sound, monkeypatch):
+    monkeypatch.setattr(config.shutil, "which", lambda tool: tool)
+    library.add(sound(), "A", "B")
+    config.shutil.rmtree(config.MUSIC_DIR)
+    assert library.missing() and not config.problems()
+    config.MUSIC_SEEN.unlink()
+    assert any("n'existe pas" in p for p in config.problems())

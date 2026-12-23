@@ -70,6 +70,29 @@ def test_mauvais_dossier_signale(nd, tmp_path):
             setup.finish({**b, "music": folder, "music_sure": True})
 
 
+def test_quel_dossier_lit_navidrome(nd):
+    nd.update(new=False, users={"jo": ("secret", True)}, songs=[{"path": "A/B/c.mp3"}])
+    b = form(included=False, url="http://nas:4533", user="jo", password="secret")
+    account = ("http://nas:4533", "jo", "secret", False)
+    (config.MUSIC_DIR / "musique/A/B").mkdir(parents=True)
+    (config.MUSIC_DIR / "musique/A/B/c.mp3").touch()
+    assert str(config.MUSIC_DIR / "musique") in setup.check_music(b, account)[1]
+    good = {**b, "music": str(config.MUSIC_DIR / "musique")}
+    assert setup.check_music(good, account)[1] is None
+    nd["songs"] = [{"path": "/nas/musique/A/B/c.mp3"}]              # Navidrome avant la 0.55
+    assert setup.check_music(good, account)[1] is None
+    nd["songs"] = [{"path": "Tout/A/B/c.mp3"}]                      # un sous-dossier du sien
+    assert setup.check_music(good, account)[1] is None
+
+
+def test_dossiers_fermes_signales(nd, monkeypatch):
+    (config.MUSIC_DIR / "Zaz").mkdir()
+    (config.MUSIC_DIR / "Angèle").mkdir()
+    assert setup.check_music(form())[1] is None
+    monkeypatch.setattr(setup.os, "access", lambda p, mode: p.name != "Zaz")
+    assert "Zaz" in setup.check_music(form())[1]
+
+
 def test_code_de_demarrage(monkeypatch):
     monkeypatch.setattr(setup, "_FAILS", [])
     good = setup.code()

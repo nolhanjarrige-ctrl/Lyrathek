@@ -155,9 +155,17 @@ def check_account(b):
     return url, user, password, False
 
 
+def _inside(folder, path):
+    """Ce morceau de Navidrome est-il dans `folder` ? Navidrome donne un chemin relatif
+    à son propre dossier (complet avant la 0.55), qui peut contenir celui-ci."""
+    parts = Path(path).parts
+    return any(os.path.isfile(folder.joinpath(*parts[i:]))
+               for i in range(1 if Path(path).is_absolute() else 0, len(parts)))
+
+
 def check_music(b, account=None):
-    """Le dossier de musique, et un doute éventuel : Navidrome a des morceaux, mais
-    aucun de ceux qu'on regarde n'est dans ce dossier."""
+    """Le dossier de musique, et un doute éventuel : des dossiers déjà là sont fermés à
+    Lyrathek, ou Navidrome a des morceaux dont aucun de ceux qu'on regarde n'est ici."""
     folder = config.MUSIC_DIR if config.fixed("LYRA_MUSIC_DIR") else Path((b.get("music") or "").strip())
     if not folder.is_absolute():
         raise Problem("music", tr("Écris le chemin complet du dossier, par exemple /music."))
@@ -165,12 +173,22 @@ def check_music(b, account=None):
         raise Problem("music", tr("Le dossier {folder} n'existe pas sur ce serveur. Crée-le, ou "
                                   "branche le disque, puis réessaie.", folder=folder))
     if config.music_problems(folder):
-        raise Problem("music", tr("Lyrathek n'a pas le droit d'écrire dans {folder}. Donne ce droit au "
-                                  "compte qui fait tourner Lyrathek, puis réessaie.", folder=folder))
+        st = folder.stat()
+        raise Problem("music", tr("Lyrathek n'a pas le droit d'écrire dans {folder}. Ce dossier appartient "
+                                  "au compte {owner} et Lyrathek tourne avec le compte {me}. Donne-lui ce "
+                                  "droit, puis réessaie.", folder=folder, owner=f"{st.st_uid}:{st.st_gid}",
+                                  me=f"{os.geteuid()}:{os.getegid()}"))
     for own in (config.TRASH_DIR, config.DATA_DIR):
         if own.resolve().is_relative_to(folder.resolve()):
             raise Problem("music", tr("Ce dossier contient les données de Lyrathek. Choisis un dossier "
                                       "qui ne sert qu'à la musique."))
+    doubts = []
+    folders = [d for d in folder.iterdir() if d.is_dir() and not d.name.startswith(".")
+               and d.name != "lost+found"]
+    locked = [d.name for d in folders if not os.access(d, os.W_OK | os.X_OK)]
+    if locked:
+        doubts.append(tr("Lyrathek ne peut pas écrire dans {n} dossiers déjà là, dont « {name} ». Il ne "
+                         "pourra rien y ajouter ni en retirer.", n=len(locked), name=min(locked)))
     if account and not account[3]:
         url, user, password, _new = account
         try:
@@ -179,12 +197,14 @@ def check_music(b, account=None):
         except (OSError, ValueError, KeyError, TypeError) as e:
             print(f"[assistant] morceaux de Navidrome illisibles : {e}", flush=True)
             songs = []
-        paths = [s["path"] for s in songs if s.get("path")]
-        if paths and not any((folder / p).is_file() for p in paths):
-            return folder, tr("Aucun morceau de Navidrome n'est dans {folder}. Ce n'est sans doute "
-                              "pas le dossier qu'il lit : tes nouveaux morceaux n'y apparaîtraient "
-                              "pas.", folder=folder)
-    return folder, None
+        paths = [s["path"] for s in songs if s.get("path") and not s.get("missing")]
+        if paths and not any(_inside(folder, p) for p in paths):
+            better = next((d for d in folders if any(_inside(d, p) for p in paths)), None)
+            doubts.append(tr("Navidrome lit plutôt le dossier {better}.", better=better) if better
+                          else tr("Aucun morceau de Navidrome n'est dans {folder}. Ce n'est sans doute "
+                                  "pas le dossier qu'il lit : tes nouveaux morceaux n'y apparaîtraient "
+                                  "pas.", folder=folder))
+    return folder, " ".join(doubts) or None
 
 
 _LOGINS = {}

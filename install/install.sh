@@ -6,6 +6,8 @@
 #   LYRA_WITH_NAVIDROME=1     installer aussi Navidrome (0 : il est ailleurs)
 #   LYRA_NAVIDROME_USER, LYRA_NAVIDROME_PASSWORD…   tout réglage de lyra.env,
 #                             pour une installation sans assistant
+#   LYRA_UID, LYRA_GID        numéros du compte lyra : ceux du propriétaire d'un dossier
+#                             de musique déjà rempli, monté sur /music
 # shellcheck disable=SC1090,SC1091,SC1111,SC2317,SC2329
 set -euo pipefail
 umask 022
@@ -57,14 +59,22 @@ packages() {
 }
 
 accounts() {
-  id lyra || useradd --system --user-group --home-dir "$DATA" --shell /usr/sbin/nologin lyra
+  # Un numéro imposé peut être celui d'un compte de Debian (33 = www-data) : d'où --non-unique
+  getent group lyra || groupadd --system ${LYRA_GID:+--non-unique --gid "$LYRA_GID"} lyra
+  id lyra || useradd --system ${LYRA_UID:+--non-unique --uid "$LYRA_UID"} --gid lyra --home-dir "$DATA" \
+    --shell /usr/sbin/nologin lyra
   id lyra-ytdlp || useradd --system --user-group --home-dir /nonexistent --shell /usr/sbin/nologin lyra-ytdlp
   install -d -m 755 "$BASE" "$BASE/versions"
   install -d -m 700 -o lyra -g lyra "$DATA" /etc/lyra
   # La musique : seul le dossier lui-même, jamais ce qu'il contient
   [ -d /music ] || install -d -m 755 -o lyra -g lyra /music
-  rmdir /music/lost+found 2>/dev/null || true  # disque neuf : Navidrome ne peut pas le lire
-  if [ $FIRST = 1 ] && [ "$(stat -c %u /music)" = 0 ]; then chown lyra:lyra /music; fi
+  if [ -n "${LYRA_UID:-}" ]; then              # un dossier du serveur : rien n'y change
+    runuser -u lyra -- test -w /music ||
+      { echo "Lyrathek ne peut pas écrire dans le dossier de musique. / Lyrathek cannot write to the music folder."; return 1; }
+  elif [ $FIRST = 1 ]; then
+    rmdir /music/lost+found 2>/dev/null || true  # disque neuf : Navidrome ne peut pas le lire
+    if [ "$(stat -c %u /music)" = 0 ]; then chown lyra:lyra /music; fi
+  fi
   if ! [ -f "$ENV_FILE" ]; then
     install -m 600 -o lyra -g lyra "$SRC/lyra.env.example" "$ENV_FILE"
   fi
@@ -131,6 +141,7 @@ Schedule = "0 3 * * *"
 Count = 7
 T
     install -d -m 700 -o navidrome -g navidrome /var/lib/navidrome/backup
+    [ -z "${LYRA_UID:-}" ] || usermod -aG lyra navidrome   # lire un dossier réservé à son groupe
     systemctl enable navidrome
     systemctl restart navidrome
   fi

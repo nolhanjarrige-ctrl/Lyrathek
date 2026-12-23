@@ -8,6 +8,9 @@
 # Sans questions : LYRA_YES=1, et au besoin LYRA_CTID, LYRA_HOSTNAME, LYRA_STORAGE,
 # LYRA_DISK et LYRA_MUSIC_DISK (Go), LYRA_RAM (Mo), LYRA_CORES, LYRA_BRIDGE, LYRA_VLAN,
 # LYRA_IP (dhcp ou 192.0.2.10/24), LYRA_GATEWAY, LYRA_DNS, LYRA_WITH_NAVIDROME (1 ou 0).
+# Musique déjà sur ce serveur (disque, NAS monté) : LYRA_MUSIC_FOLDER=/mnt/nas/musique.
+# Rien n'y change : Lyrathek prend le numéro du compte à qui ce dossier appartient. S'il
+# appartient à root, LYRA_MUSIC_CHOWN=1 le donne à Lyrathek avec tout son contenu.
 # Les réglages de Lyrathek (LYRA_LANGUAGE, LYRA_NAVIDROME_USER, LYRA_NAVIDROME_PASSWORD…)
 # sont transmis au conteneur : avec un compte, l'assistant n'est plus nécessaire.
 # shellcheck disable=SC1111,SC2015,SC2086,SC2329
@@ -124,6 +127,8 @@ NAME=${LYRA_HOSTNAME:-lyrathek}
 STORE=${LYRA_STORAGE:-$(pick_store "$ROOT_STORES" local-lvm local-zfs)}
 DISK=${LYRA_DISK:-8}
 MUSIC=${LYRA_MUSIC_DISK:-32}
+FOLDER=${LYRA_MUSIC_FOLDER:-}
+CHOWN=${LYRA_MUSIC_CHOWN:-0}
 RAM=${LYRA_RAM:-1024}
 CORES=${LYRA_CORES:-2}
 BRIDGE=${LYRA_BRIDGE:-$(grep -x vmbr0 <<<"$BRIDGES" || head -n 1 <<<"$BRIDGES")}
@@ -133,13 +138,85 @@ GATEWAY=${LYRA_GATEWAY:-}
 DNS=${LYRA_DNS:-}
 WITH_ND=${LYRA_WITH_NAVIDROME:-1}
 
+# --- Un dossier de musique du serveur -----------------------------------------------------
+# Dans un conteneur non privilégié, le compte n du conteneur est le compte 100000 + n du
+# serveur. Le compte lyra doit pourtant écrire comme le propriétaire du dossier :
+#   propriétaire 100001 à 165535   lyra prend le numéro correspondant
+#   autre compte, sauf root        une ligne lxc.idmap relie lyra à ce compte
+#   root                           jamais relié : le dossier change de propriétaire, si on
+#                                  l'accepte (sans le demander quand il est vide)
+OWN=1500                                     # numéro de lyra quand rien ne l'impose
+owner_ids() {                                # -> H_UID H_GID (serveur), C_UID C_GID (conteneur)
+  H_UID=$(stat -c %u "$FOLDER"); H_GID=$(stat -c %g "$FOLDER")
+  if root_owned; then H_UID=$((100000 + OWN)); H_GID=$H_UID; fi
+  C_UID=$OWN; C_GID=$OWN
+  if [ "$H_UID" -gt 100000 ] && [ "$H_UID" -le 165535 ]; then C_UID=$((H_UID - 100000)); fi
+  if [ "$H_GID" = 0 ] || [ "$H_GID" = 100000 ]; then H_GID=$((100000 + OWN)); fi
+  if [ "$H_GID" -gt 100000 ] && [ "$H_GID" -le 165535 ]; then C_GID=$((H_GID - 100000)); fi
+}
+root_owned() { case "$(stat -c %u "$FOLDER")" in 0|100000) ;; *) return 1 ;; esac; }
+folder_empty() { [ -z "$(find "$FOLDER" -mindepth 1 -maxdepth 1 ! -name lost+found -print -quit)" ]; }
+# Essai fait depuis le dossier : ses parents peuvent être fermés à ce compte
+as_owner() { (cd "$FOLDER" && setpriv --reuid "$1" --regid "$2" --groups "$3" "${@:4}"); }
+wrong_folder() {
+  local real type nd=$((100000 + 999))
+  [[ $FOLDER == /* && -d $FOLDER ]] ||
+    { t "Le dossier $FOLDER n'existe pas sur ce serveur Proxmox. Branche le disque ou monte le NAS d'abord." \
+      "The folder $FOLDER does not exist on this Proxmox server. Plug in the disk or mount the NAS first."; return; }
+  real=$(readlink -f "$FOLDER")
+  case "$real/" in
+    /|/bin/*|/boot/*|/dev/*|/etc/*|/lib/*|/lib64/*|/proc/*|/root/*|/run/*|/sbin/*|/sys/*|/usr/*|/home/|/media/|/mnt/|/mnt/pve/|/opt/|/srv/|/tmp/|/var/|/var/lib/)
+      t "$real est un dossier du système : choisis celui qui contient la musique." \
+        "$real is a system folder: choose the one that holds the music."; return ;;
+  esac
+  [[ $real =~ ^[^[:space:],:=\"\\]+$ ]] ||
+    { t "Le chemin du dossier ne doit contenir ni espace, ni virgule, ni guillemet." \
+      "The folder's path must not contain spaces, commas or quotes."; return; }
+  if root_owned; then
+    type=$(stat -f -c %T "$FOLDER")
+    case "$type" in
+      cifs|smb|smb2|nfs|msdos|exfat|fuseblk|ntfs*|vfat)
+        [ "$type" != nfs ] && t "Ce partage est monté au nom de root, Lyrathek ne pourrait pas y écrire. Remonte-le avec les options uid=$((100000 + OWN)),gid=$((100000 + OWN)), puis recommence." \
+          "This share is mounted as root, so Lyrathek could not write to it. Remount it with the options uid=$((100000 + OWN)),gid=$((100000 + OWN)), then start again." ||
+          t "Ce dossier NFS appartient à root. Sur le NAS, donne-le à un autre compte, puis recommence." \
+            "This NFS folder belongs to root. On the NAS, give it to another account, then start again."
+        return ;;
+    esac
+    [ "$CHOWN" = 1 ] || folder_empty ||
+      { t "$real appartient à root : Lyrathek ne pourrait pas y écrire. Accepte de lui donner ce dossier (LYRA_MUSIC_CHOWN=1), ou choisis-en un autre." \
+        "$real belongs to root: Lyrathek could not write to it. Agree to give it this folder (LYRA_MUSIC_CHOWN=1), or choose another one."; return; }
+    return 0
+  fi
+  owner_ids
+  as_owner "$H_UID" "$H_GID" "$H_GID" test -w . -a -x . ||
+    { t "Le propriétaire de $real (compte $H_UID) n'a pas le droit d'y écrire : le disque ou le partage est peut-être en lecture seule." \
+      "The owner of $real (account $H_UID) is not allowed to write to it: the disk or share may be read-only."; return; }
+  if [ "$WITH_ND" = 1 ]; then
+    as_owner "$nd" "$nd" "$H_GID" test -r . -a -x . ||
+      { t "Navidrome ne pourrait pas lire $real : ouvre-le en lecture à son groupe (chmod g+rx)." \
+        "Navidrome could not read $real: allow its group to read it (chmod g+rx)."; return; }
+  fi
+}
+folder_note() {                              # ce qu'il faut savoir, sans bloquer
+  local shut
+  if root_owned; then
+    folder_empty || say "Le dossier et tout son contenu changeront de propriétaire (root devient $((100000 + OWN))). Les fichiers eux-mêmes ne changent pas." \
+      "The folder and everything in it will change owner (root becomes $((100000 + OWN))). The files themselves do not change."
+    return 0
+  fi
+  # shellcheck disable=SC2016
+  shut=$(as_owner "$H_UID" "$H_GID" "$H_GID" sh -c 'n=0; for d in */; do [ ! -d "$d" ] || [ -w "$d" ] || n=$((n + 1)); done; echo $n')
+  [ "$shut" = 0 ] || say "Attention : $shut dossiers y appartiennent à un autre compte. Lyrathek les lira, sans pouvoir y ajouter de morceaux." \
+    "Warning: $shut folders in it belong to another account. Lyrathek will read them but cannot add songs there."
+}
+
 summary() {
   local nd; nd=$(t "installé avec Lyrathek" "installed with Lyrathek")
   [ "$WITH_ND" = 1 ] || nd=$(t "le tien, ailleurs" "yours, elsewhere")
   cat <<S
   $(t "Conteneur" "Container")      $CTID ($NAME)
   $(t "Stockage " "Storage  ")      $STORE
-  $(t "Musique  " "Music    ")      $MUSIC $(t "Go (agrandissable plus tard)" "GB (can grow later)")
+  $(t "Musique  " "Music    ")      $([ -n "$FOLDER" ] && echo "$FOLDER" || t "$MUSIC Go dans le conteneur (m : un dossier du serveur)" "$MUSIC GB in the container (m: a folder of the server)")
   $(t "Système  " "System   ")      $DISK $(t "Go" "GB"), $RAM $(t "Mo de mémoire" "MB of memory"), $CORES $(t "cœurs" "cores")
   $(t "Réseau   " "Network  ")      $BRIDGE${VLAN:+, VLAN $VLAN}, $([ "$IP" = dhcp ] && t "adresse automatique" "automatic address" || echo "$IP")${GATEWAY:+, $(t "passerelle" "gateway") $GATEWAY}
   Navidrome      $nd
@@ -162,8 +239,12 @@ wrong() {
   free=$(awk -v n="$STORE" '$1 == n {print int($2 / 1048576)}' <<<"$ROOT_STORES")
   [ -n "$free" ] || { t "Le stockage $STORE n'existe pas ou n'accepte pas de conteneur. Possibles : $(awk '{print $1}' <<<"$ROOT_STORES" | xargs)." \
     "Storage $STORE does not exist or does not accept containers. Possible: $(awk '{print $1}' <<<"$ROOT_STORES" | xargs)."; return; }
-  [ $((DISK + MUSIC)) -le "$free" ] || { t "Il reste $free Go sur $STORE, il en faut $((DISK + MUSIC)). Baisse la place pour la musique ou change de stockage." \
-    "$STORE has $free GB left, $((DISK + MUSIC)) are needed. Lower the space for music or change storage."; return; }
+  if [ -n "$FOLDER" ]; then
+    [ "$DISK" -le "$free" ] || { t "Il reste $free Go sur $STORE, il en faut $DISK." "$STORE has $free GB left, $DISK are needed."; return; }
+    n=$(wrong_folder); [ -z "$n" ] || { echo "$n"; return; }
+  elif [ $((DISK + MUSIC)) -gt "$free" ]; then t "Il reste $free Go sur $STORE, il en faut $((DISK + MUSIC)). Baisse la place pour la musique ou change de stockage." \
+    "$STORE has $free GB left, $((DISK + MUSIC)) are needed. Lower the space for music or change storage."; return
+  fi
   [ -n "$BRIDGE" ] && ip link show "$BRIDGE" >/dev/null 2>&1 ||
     { t "Le réseau « $BRIDGE » n'existe pas. Possibles : $(xargs <<<"$BRIDGES")." "Network “$BRIDGE” does not exist. Possible: $(xargs <<<"$BRIDGES")."; return; }
   [[ $VLAN =~ ^[0-9]{0,4}$ ]] || { t "Le VLAN doit être un nombre." "The VLAN must be a number."; return; }
@@ -180,7 +261,9 @@ change() {
   ask CTID "Numéro du conteneur" "Container number"
   ask NAME "Nom" "Name"
   ask STORE "Stockage ($(awk '{print $1}' <<<"$ROOT_STORES" | xargs))" "Storage ($(awk '{print $1}' <<<"$ROOT_STORES" | xargs))"
-  ask MUSIC "Place pour la musique, en Go (10 Go = environ 2000 morceaux)" "Space for music, in GB (10 GB = about 2000 songs)"
+  ask FOLDER "Dossier de musique déjà sur ce serveur ou sur un NAS monté (- = aucun)" "Music folder already on this server or a mounted NAS (- = none)"
+  [ "$FOLDER" != - ] || FOLDER=
+  [ -n "$FOLDER" ] || ask MUSIC "Place pour la musique, en Go (10 Go = environ 2000 morceaux)" "Space for music, in GB (10 GB = about 2000 songs)"
   ask RAM "Mémoire, en Mo" "Memory, in MB"
   ask CORES "Cœurs de processeur" "Processor cores"
   ask BRIDGE "Réseau ($(xargs <<<"$BRIDGES"))" "Network ($(xargs <<<"$BRIDGES"))"
@@ -189,6 +272,11 @@ change() {
   if [ "$IP" = dhcp ]; then GATEWAY=; else ask GATEWAY "Passerelle (l'adresse de ta box)" "Gateway (your router's address)"; fi
   ask DNS "Serveur DNS (vide = celui de Proxmox)" "DNS server (empty = Proxmox's)"
   ask WITH_ND "Installer Navidrome avec Lyrathek : 1 = oui, 0 = j'en ai déjà un" "Install Navidrome with Lyrathek: 1 = yes, 0 = I already have one"
+  if [ -n "$FOLDER" ] && [ -d "$FOLDER" ] && root_owned && ! folder_empty; then
+    say "$FOLDER appartient à root. Pour y écrire, Lyrathek doit en devenir propriétaire, avec tout son contenu." \
+      "$FOLDER belongs to root. To write to it, Lyrathek must become its owner, with everything in it."
+    CHOWN=0; ask CHOWN "Donner ce dossier à Lyrathek : 1 = oui, 0 = non" "Give this folder to Lyrathek: 1 = yes, 0 = no"
+  fi
   printf '\n'
 }
 
@@ -200,11 +288,13 @@ while :; do
     break
   fi
   if [ -n "$BAD" ]; then printf '  ✗ %s\n\n' "$BAD"; change; continue; fi
+  [ -z "$FOLDER" ] || { owner_ids; folder_note; }
   CHOICE=
   printf '  %s ' "$(t "Entrée = installer, m = modifier, q = quitter :" "Enter = install, m = change, q = quit:")"
   read -r CHOICE </dev/tty
   case "$CHOICE" in q|Q) exit 0 ;; m|M) printf '\n'; change ;; '') break ;; esac
 done
+[ -z "$FOLDER" ] || owner_ids
 
 # --- Création --------------------------------------------------------------------------
 LOG=/var/log/lyra-proxmox-$CTID.log
@@ -230,13 +320,33 @@ template() {
   case "$(pveam list "$TPL_STORE")" in *"/$TEMPLATE "*) ;; *) pveam download "$TPL_STORE" "$TEMPLATE" ;; esac
 }
 create() {
-  local net="name=eth0,bridge=$BRIDGE,ip=$IP${GATEWAY:+,gw=$GATEWAY}${VLAN:+,tag=$VLAN}"
+  local net="name=eth0,bridge=$BRIDGE,ip=$IP${GATEWAY:+,gw=$GATEWAY}${VLAN:+,tag=$VLAN}" mp=()
+  [ -n "$FOLDER" ] || mp=(--mp0 "$STORE:$MUSIC,mp=/music,backup=1")
   pct create "$CTID" "$TPL_STORE:vztmpl/$TEMPLATE" --hostname "$NAME" --ostype debian --arch "$ARCH" \
     --unprivileged 1 --features nesting=1 --cores "$CORES" --memory "$RAM" --swap 512 \
-    --rootfs "$STORE:$DISK" --mp0 "$STORE:$MUSIC,mp=/music,backup=1" --net0 "$net" \
+    --rootfs "$STORE:$DISK" "${mp[@]}" --net0 "$net" \
     ${DNS:+--nameserver "$DNS"} --timezone host --onboot 1 --tags lyrathek || return 1
   CREATED=$CTID
+  [ -z "$FOLDER" ] || share_folder || return 1
   pct start "$CTID"
+}
+share_folder() {
+  FOLDER=$(readlink -f "$FOLDER")
+  if root_owned; then
+    if folder_empty; then chown "$H_UID:$H_GID" "$FOLDER"; else chown -R -h --from="$(stat -c %u "$FOLDER")" "$H_UID:$H_GID" "$FOLDER"; fi || return 1
+  fi
+  pct set "$CTID" --mp0 "$FOLDER,mp=/music" || return 1
+  [ "$H_UID" != $((100000 + C_UID)) ] || [ "$H_GID" != $((100000 + C_GID)) ] || return 0
+  # /etc/subuid et /etc/subgid autorisent root à relier ces comptes à un conteneur
+  allow /etc/subuid "$H_UID" && allow /etc/subgid "$H_GID" || return 1
+  { idmap u "$C_UID" "$H_UID"; idmap g "$C_GID" "$H_GID"; } >> "/etc/pve/lxc/$CTID.conf"
+}
+allow() {
+  awk -F: -v n="$2" '$1 == "root" && n >= $2 && n < $2 + $3 {f = 1} END {exit !f}' "$1" || echo "root:$2:1" >> "$1"
+}
+idmap() {                                    # tout est décalé de 100000, sauf un compte
+  if [ "$3" = $((100000 + $2)) ]; then echo "lxc.idmap: $1 0 100000 65536"; return; fi
+  printf 'lxc.idmap: %s\n' "$1 0 100000 $2" "$1 $2 $3 1" "$1 $(($2 + 1)) $((100001 + $2)) $((65535 - $2))"
 }
 online() {
   for _ in $(seq 45); do
@@ -253,10 +363,11 @@ send() {
   # doit pas apparaître dans la liste des programmes
   local v
   (umask 077
-    for v in $(compgen -e | grep '^LYRA_' | grep -Ev '^LYRA_(YES|SOURCE|CTID|HOSTNAME|STORAGE|DISK|MUSIC_DISK|RAM|CORES|BRIDGE|VLAN|IP|GATEWAY|DNS|WITH_NAVIDROME|LANGUAGE)$' || true); do
+    for v in $(compgen -e | grep '^LYRA_' | grep -Ev '^LYRA_(YES|SOURCE|CTID|HOSTNAME|STORAGE|DISK|MUSIC_DISK|MUSIC_FOLDER|MUSIC_CHOWN|UID|GID|RAM|CORES|BRIDGE|VLAN|IP|GATEWAY|DNS|WITH_NAVIDROME|LANGUAGE)$' || true); do
       printf '%s=%q\n' "$v" "${!v}"
     done > "$WORK/answers"
-    printf 'LYRA_LANGUAGE=%s\nLYRA_WITH_NAVIDROME=%s\n' "$UI_LANG" "$WITH_ND" >> "$WORK/answers")
+    printf 'LYRA_LANGUAGE=%s\nLYRA_WITH_NAVIDROME=%s\n' "$UI_LANG" "$WITH_ND" >> "$WORK/answers"
+    [ -z "$FOLDER" ] || printf 'LYRA_UID=%s\nLYRA_GID=%s\n' "$C_UID" "$C_GID" >> "$WORK/answers")
   pct push "$CTID" "$WORK/answers" /root/lyra-answers --perms 600 &&
     pct push "$CTID" "$WORK/lyra.tar.gz" /root/lyra.tar.gz &&
     inside sh -c 'rm -rf /root/lyra && tar -C /root --no-same-owner -xzf /root/lyra.tar.gz'
@@ -289,5 +400,9 @@ case "$LINK" in
       "It contains a code: do not share it. To see it again: pct exec $CTID -- lyra link" ;;
   *) printf '  %s\n' "$LINK" ;;
 esac
-say "Agrandir la place pour la musique : pct resize $CTID mp0 +10G" "To add space for music: pct resize $CTID mp0 +10G"
+if [ -n "$FOLDER" ]; then
+  say "Les sauvegardes de Proxmox ne contiennent pas $FOLDER : garde une copie de ta musique ailleurs." \
+    "Proxmox backups do not include $FOLDER: keep a copy of your music elsewhere."
+else say "Agrandir la place pour la musique : pct resize $CTID mp0 +10G" "To add space for music: pct resize $CTID mp0 +10G"
+fi
 exit 0

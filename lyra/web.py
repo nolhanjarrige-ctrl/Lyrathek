@@ -3447,9 +3447,10 @@ class Handler(BaseHTTPRequestHandler):
     def api_status(self):
         """Pour la supervision, sans compte : 200 si tout répond, 503 sinon.
         Ne dit rien de la bibliothèque ni des comptes."""
-        up = navidrome.answers()
-        return self._send(200 if up else 503, {"status": "ok" if up else "error",
-                                               "version": __version__, "navidrome": up})
+        up, music = navidrome.answers(), not library.missing()
+        ok = up and music
+        return self._send(200 if ok else 503, {"status": "ok" if ok else "error", "navidrome": up,
+                                               "music": music, "version": __version__})
 
     def api_backup_get(self, user):
         """Une sauvegarde à garder ailleurs."""

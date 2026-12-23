@@ -39,6 +39,27 @@ a son propre volume, `/music`, que les mises à jour ne touchent jamais.
 [install/proxmox.sh](install/proxmox.sh). Sur un serveur Debian sans Proxmox, lancer en root
 `bash install/install.sh` depuis le dossier du code.
 
+### Utiliser une musique et un Navidrome déjà là
+
+**La musique est dans un dossier du serveur Proxmox** (disque branché, NAS déjà monté) : répondre `m` au
+script puis donner le dossier, ou `LYRA_MUSIC_FOLDER=/srv/musique`. Les morceaux restent où ils
+sont. Le compte de Lyrathek prend le numéro de celui à qui appartient le dossier ; le script ajoute au
+besoin les lignes `lxc.idmap` du conteneur et l'autorisation dans `/etc/subuid` et `/etc/subgid`.
+
+- **Dossier qui appartient à root :** un conteneur non privilégié ne peut pas y écrire. Le script
+  propose de le donner à Lyrathek (`LYRA_MUSIC_CHOWN=1`) : seul le propriétaire des fichiers change.
+- **Partage Windows ou Samba monté par root :** le remonter avec les options `uid=101500,gid=101500`.
+- **Sauvegardes :** celles de Proxmox ne contiennent pas ce dossier.
+
+**Navidrome est déjà installé ailleurs :** répondre `0` à « Installer Navidrome », ou
+`LYRA_WITH_NAVIDROME=0`. L'assistant demande son adresse et un compte administrateur. Lyrathek ne crée
+et ne change aucun compte de ce Navidrome pendant l'installation. Les deux doivent lire le même
+dossier : l'assistant compare et prévient si ce n'est pas le cas.
+
+**Disque ou NAS débranché :** Lyrathek ne range plus rien tant que le dossier est vide, `lyra status` le
+dit et `/api/status` répond 503. Rebrancher, puis redémarrer le conteneur. Pour repartir exprès d'un
+dossier vidé à la main, y créer un dossier quelconque.
+
 ### Au quotidien
 
 Dans la console du conteneur (ou `pct exec <numéro> -- lyra …` sur le serveur) :
@@ -56,7 +77,7 @@ Dans la console du conteneur (ou `pct exec <numéro> -- lyra …` sur le serveur
 
 Depuis le serveur Proxmox, `bash lyrathek-proxmox.sh update <numéro>` met à jour avec la version jointe
 au fichier. L'onglet Admin sauvegarde et restaure aussi les données de Lyrathek. Pour la supervision,
-`/api/status` répond 200 si tout va bien et 503 si Navidrome ne répond plus.
+`/api/status` répond 200 si tout va bien et 503 si Navidrome ou la musique manque.
 
 `lyra rollback` ne ramène pas Navidrome en arrière : sa base est sauvegardée avant chaque mise à jour,
 dans `/var/lib/navidrome/backup`.
@@ -79,6 +100,9 @@ dossier, un port ou le compte propriétaire des fichiers, copier
   `docker compose -f compose.navidrome-ailleurs.yaml up -d --build`. Mettre dans `MUSIC_DIR` le
   dossier que lit ce Navidrome. S'il est sur le même serveur, son adresse dans l'assistant est
   `http://host.docker.internal:4533`.
+- **Musique déjà là :** mettre son dossier dans `MUSIC_DIR`, et dans `PUID` et `PGID` les numéros du
+  compte à qui elle appartient (`stat -c '%u %g' dossier`). Un dossier de root doit d'abord changer de
+  propriétaire.
 - **Serveur ouvert sur Internet :** ne pas laisser les mots de passe passer sans HTTPS. Avec deux noms
   de domaine qui mènent au serveur, notés dans `.env`,
   `docker compose -f compose.yaml -f compose.https.yaml up -d --build` s'occupe des certificats.

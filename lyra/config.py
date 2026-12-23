@@ -91,6 +91,7 @@ def _networks(key):
 # --- Emplacements : données de Lyrathek et musique, séparées du code -------------
 DATA_DIR = Path(_str("LYRA_DATA_DIR", "/var/lib/lyra"))
 MUSIC_DIR = Path(_str("LYRA_MUSIC_DIR", "/music"))
+MUSIC_SEEN = DATA_DIR / "music-seen"    # posé dès que ce dossier a contenu quelque chose
 # Hors du dossier de musique, sinon Navidrome afficherait les morceaux retirés
 TRASH_DIR = Path(_str("LYRA_TRASH_DIR", str(DATA_DIR / "trash")))
 # Pas /tmp : c'est souvent de la mémoire vive, trop petite pour les téléchargements
@@ -239,7 +240,8 @@ def problems(setup=False):
                 out.append(f"{key} n'est pas rempli.")
         if NAVIDROME_URL and not NAVIDROME_URL.startswith(("http://", "https://")):
             out.append("LYRA_NAVIDROME_URL doit commencer par http:// ou https://.")
-        out += music_problems(MUSIC_DIR)
+        if not MUSIC_SEEN.exists():         # sinon : débranché, le site démarre et le dit
+            out += music_problems(MUSIC_DIR)
     for folder in (DATA_DIR, TRASH_DIR, TMP_DIR):
         try:
             folder.mkdir(parents=True, exist_ok=True)
