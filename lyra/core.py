@@ -1165,6 +1165,18 @@ def validate_pending(user, pid):
                                                                  label=label))
 
 
+def forget_user(user):
+    """Compte supprimé : ses choix en attente partent, ses ajouts restent sans nom."""
+    for pid, info in list(_load_pending().items()):
+        if info.get("user") == user:
+            _drop_pending(pid)
+    added = _load_added()
+    for e in added:
+        if e.get("user") == user:
+            e["user"] = None
+    _save_added(added)
+
+
 def discard_pending(user, pid):
     if _drop_pending(pid):
         send(user, tr("🗑 Abandonné."))

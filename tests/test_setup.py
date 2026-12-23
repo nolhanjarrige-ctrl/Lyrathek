@@ -21,6 +21,7 @@ def nd(monkeypatch):
     monkeypatch.setattr(navidrome, "request", request)
     monkeypatch.setattr(navidrome, "login", lambda url, u, p: (
         {"token": "t", "isAdmin": s["users"][u][1]} if s["users"].get(u, [None])[0] == p else None))
+    setup._LOGINS.clear()
     s["saved"] = {}
     monkeypatch.setattr(config, "save", s["saved"].update)
     monkeypatch.setattr(config, "fixed", lambda key: False)
@@ -77,3 +78,25 @@ def test_code_de_demarrage(monkeypatch):
     for _ in range(setup.MAX_FAILS):
         setup.code_ok("faux")
     assert not setup.code_ok(good)
+
+
+def test_navidrome_inclus_reserve_des_le_depart(nd, monkeypatch):
+    monkeypatch.setattr(config, "NAVIDROME_URL", "")
+    setup.claim()                                    # avant que quiconque ouvre l'assistant
+    (service, (secret, admin)), = nd["users"].items()
+    assert service.startswith("lyra-service") and admin and not nd["new"]
+    assert setup.CLAIM_FILE.stat().st_mode & 0o777 == 0o600
+    assert setup.state()["included"]
+    with pytest.raises(setup.Problem):               # les règles d'un compte neuf s'appliquent
+        setup.finish(form(password="court"))
+    setup.finish(form())
+    assert nd["users"]["marie"] == ("motdepasse", True) and len(nd["users"]) == 2
+    assert nd["saved"]["LYRA_NAVIDROME_USER"] == service
+    assert nd["saved"]["LYRA_NAVIDROME_PASSWORD"] == secret and not setup.CLAIM_FILE.exists()
+
+
+def test_navidrome_deja_habite_n_est_pas_reserve(nd):
+    nd.update(new=False, users={"jo": ("secret", True)})
+    setup.claim()
+    assert list(nd["users"]) == ["jo"] and not setup.CLAIM_FILE.exists()
+    assert not setup.state()["included"]

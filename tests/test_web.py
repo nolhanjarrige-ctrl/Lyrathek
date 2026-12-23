@@ -45,3 +45,34 @@ def test_fichier_illisible_ou_inconnu(alone, sound):
     texts = [i["text"] for i in web.FEED.items("lea")]
     assert "lisible" in texts[0] and "Renomme" in texts[1]
     assert not list(config.MUSIC_DIR.iterdir()) and not list(config.TMP_DIR.iterdir())
+
+
+def test_supprimer_un_compte(alone, monkeypatch):
+    calls = []
+
+    def native(method, path, *a, **k):
+        calls.append((method, path))
+        return [{"id": "1", "userName": "admin", "isAdmin": True},
+                {"id": "2", "userName": "Lea", "isAdmin": False},
+                {"id": "3", "userName": "chef", "isAdmin": True}]
+    monkeypatch.setattr(web, "nd_native", native)
+    cookie = f"{web.COOKIE}={web.make_cookie('lea')}"
+    assert web.read_cookie(cookie) == "lea"
+    web.TOKENS.data["lea"] = {"t": "t", "s": "s"}
+    web.FOLLOW.data.update(a={"user": "lea"}, b={"user": "tom"})
+    web.WORK.lots.append(("lea", web.job_text, ("x",)))
+    web.FEED.add("lea", "bonjour")
+    web.core._save_added([{"id": "1", "user": "lea", "ts": 1, "path": "a.mp3"}])
+    for user in ("admin", "chef"):
+        with pytest.raises(ValueError):
+            web.delete_account("admin", user)
+    assert ("DELETE", "/api/user/3") not in calls
+    web.delete_account("admin", "lea")
+    assert calls[-1] == ("DELETE", "/api/user/2")
+    assert web.read_cookie(cookie) is None           # un ancien appareil est déconnecté
+    assert "lea" not in web.TOKENS.data and list(web.FOLLOW.data) == ["b"]
+    assert not web.WORK.lots and web.core._load_added()[0]["user"] is None
+    web.FEED.add("lea", "fin d'un travail en cours")
+    assert "lea" not in web.FEED.data
+    web.FOLLOW.data.clear()
+    web.GONE.data.clear()

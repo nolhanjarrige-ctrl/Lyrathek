@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# La commande « lyra » dans le conteneur : docker compose exec lyra lyra <commande>
+set -euo pipefail
+umask 022
+cd /opt/lyra/current
+export HOME=/tmp
+# Même compte que le site, pour que les fichiers écrits restent à lui
+as_lyra() {
+  if [ "$(id -u)" = 0 ]; then
+    setpriv --reuid "${PUID:-1000}" --regid "${PGID:-1000}" --clear-groups venv/bin/python -m lyra "$@"
+  else venv/bin/python -m lyra "$@"; fi
+}
+case "${1:-}" in
+  link)
+    if link=$(as_lyra link); then printf '%s\n' "${link/\{ip\}/<adresse du serveur>}"
+    else echo "Lyra est déjà installé."; fi ;;
+  check)
+    exec venv/bin/python -c 'import os, urllib.request as r
+r.urlopen("http://127.0.0.1:%s/api/status" % (os.environ.get("LYRA_PORT") or 8095), timeout=8)' 2>/dev/null ;;
+  restore)
+    as_lyra "$@" && echo "Sauvegarde prête : elle sera restaurée avec « docker compose restart lyra »." ;;
+  backup|invites) as_lyra "$@" ;;
+  *) echo "Commandes : link, backup [fichier], restore fichier, invites new|list|revoke, check"; [ $# = 0 ] ;;
+esac

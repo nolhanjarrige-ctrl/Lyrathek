@@ -3,7 +3,7 @@
 Demander, ranger et écouter sa musique, chez soi, avec [Navidrome](https://www.navidrome.org/).
 
 > En construction : Lyra fonctionne et se règle dans le navigateur, en français et en anglais.
-> Il s'installe sur Proxmox avec un script. L'image Docker arrive ensuite.
+> Il s'installe sur Proxmox avec un script, ou partout ailleurs avec Docker.
 
 On écrit un titre, on colle un lien ou on fait écouter un son. Lyra identifie le morceau, le
 télécharge, écrit ses tags et sa pochette, le range dans `Artiste/Album/` et prévient Navidrome.
@@ -60,6 +60,44 @@ au fichier. L'onglet Admin sauvegarde et restaure aussi les données de Lyra. Po
 
 `lyra rollback` ne ramène pas Navidrome en arrière : sa base est sauvegardée avant chaque mise à jour,
 dans `/var/lib/navidrome/backup`.
+
+## Installer avec Docker
+
+Pour un serveur loué, un NAS ou un ordinateur sans Proxmox, classique ou ARM. Il faut Docker avec
+Compose 2.24 ou plus récent. Dans le dossier du code :
+
+```sh
+docker compose up -d --build
+docker compose exec lyra lyra link      # adresse de l'assistant de démarrage
+```
+
+La musique va dans `./music`, les données de Lyra et de Navidrome dans `./data`. Pour changer un
+dossier, un port ou le compte propriétaire des fichiers, copier
+[docker/env.example](docker/env.example) en `.env` à côté de `compose.yaml` et le remplir.
+
+- **Navidrome déjà installé ailleurs :**
+  `docker compose -f compose.navidrome-ailleurs.yaml up -d --build`. Mettre dans `MUSIC_DIR` le
+  dossier que lit ce Navidrome. S'il est sur le même serveur, son adresse dans l'assistant est
+  `http://host.docker.internal:4533`.
+- **Serveur ouvert sur Internet :** ne pas laisser les mots de passe passer sans HTTPS. Avec deux noms
+  de domaine qui mènent au serveur, notés dans `.env`,
+  `docker compose -f compose.yaml -f compose.https.yaml up -d --build` s'occupe des certificats.
+- **Derrière un proxy ou un tunnel déjà là :** mettre `LYRA_HTTP=127.0.0.1:8095` et
+  `NAVIDROME_HTTP=127.0.0.1:4533` dans `.env`, puis `LYRA_PUBLIC_URL`, `LYRA_LISTEN_URL` et
+  `LYRA_TRUSTED_PROXIES`.
+- **Sans questions :** donner `LYRA_NAVIDROME_URL`, `LYRA_NAVIDROME_USER` et
+  `LYRA_NAVIDROME_PASSWORD` dans `.env`.
+
+YouTube refuse souvent les serveurs loués. L'assistant et l'onglet Admin testent les
+téléchargements ; le reste de Lyra marche sans eux.
+
+**Mettre à jour :** remplacer le code, puis `docker compose up -d --build`. Les données de Lyra sont
+sauvegardées avant le premier démarrage de la nouvelle version. yt-dlp se met à jour seul chaque jour.
+
+**Revenir en arrière :** remettre l'ancien code, relancer la même commande, et au besoin restaurer la
+sauvegarde dans l'onglet Admin.
+
+**Tout sauvegarder :** `docker compose stop`, copier `data`, `docker compose start`.
 
 ## Lancer Lyra à la main
 

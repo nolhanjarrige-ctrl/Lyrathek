@@ -22,7 +22,7 @@ say() { printf '  %s\n' "$(t "$1" "$2")"; }
 die() { printf '\n  ✗ %s\n' "$(t "$1" "$2")" >&2; exit 1; }
 
 YES=${LYRA_YES:-0}
-if [ "$YES" != 1 ] && ! { : </dev/tty; } 2>/dev/null; then
+if [ "$YES" != 1 ] && [ "${1:-}" != update ] && ! { : </dev/tty; } 2>/dev/null; then
   die "Pas de clavier disponible : ajoute LYRA_YES=1 pour installer sans questions." \
     "No keyboard available: add LYRA_YES=1 to install without questions."
 fi

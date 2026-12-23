@@ -141,3 +141,9 @@ def create_user(conn, navidrome_username, birthday=None,
         (navidrome_username, birthday, invite_code, _now()),
     )
     conn.commit()
+
+
+def delete_user(conn, user):
+    """Oublie un compte. Son code d'invitation reste marqué comme utilisé."""
+    conn.execute("DELETE FROM users WHERE navidrome_username = ?", (user,))
+    conn.commit()

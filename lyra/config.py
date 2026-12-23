@@ -104,6 +104,9 @@ MODE = _choice("LYRA_MODE", "full", ("simple", "full"))
 NAVIDROME_URL = _str("LYRA_NAVIDROME_URL").rstrip("/")
 NAVIDROME_USER = _str("LYRA_NAVIDROME_USER")
 NAVIDROME_PASSWORD = _str("LYRA_NAVIDROME_PASSWORD")
+# Adresse du Navidrome livré avec Lyra (Docker) : il est à Lyra seul, qui y crée le
+# premier compte dès qu'il répond, pour qu'un inconnu ne puisse pas le faire avant
+INCLUDED_NAVIDROME = _str("LYRA_INCLUDED_NAVIDROME").rstrip("/")
 
 # --- Site --------------------------------------------------------------------
 BIND = _str("LYRA_BIND", "0.0.0.0")

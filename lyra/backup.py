@@ -24,7 +24,7 @@ INFO = "lyra-sauvegarde.json"
 MAX_SIZE = 5 * 1024**3               # une fois décompressée
 # Propres au moment ou à cette machine : une file d'attente ancienne referait
 # des demandes déjà traitées
-SKIP = {"setup-code", "queue.json", WAITING.name}
+SKIP = {"setup-code", "navidrome-service.json", "queue.json", WAITING.name}
 SKIP_DIRS = {"backups", "tmp", "trash", "previews"}
 
 

@@ -426,6 +426,7 @@ body.simple [data-full]{display:none!important}
         <p class="hint" style="margin-top:0">[[Dans l'app, choisis d'ajouter un serveur, puis renseigne :]]</p>
         <p class="hint hidden" id="srvNone">[[L'adresse du serveur : demande-la à la personne qui gère Lyra.]]</p>
         <div class="field" id="srvField"><code id="srvUrl">{{LISTEN_URL}}</code><button type="button" class="copyb" id="copySrv">[[Copier]]</button></div>
+        <p class="hint" id="srvOther">[[Ce n'est pas l'adresse de cette page : l'application se connecte à Navidrome.]]</p>
         <div class="qr" id="srvQr" aria-label="[[QR code du serveur]]"></div>
         <p class="hint" id="srvQrHint" style="text-align:center">[[Scanne ce QR code pour éviter de taper l'adresse.]]</p>
         <div class="note">[[<b>Identifiant &amp; mot de passe :</b> ceux de ton compte Lyra.]]</div>
@@ -1377,7 +1378,7 @@ async function loadAdmin() {
     box.innerHTML = `<div class="card" id="invites" style="margin-bottom:12px"><div class="hint">${T`Chargement…`}</div></div>` + downloadsHtml(r.downloads) + backupsHtml(r.backups) + fetesHtml(r.fetes) +
       `<div class="card" style="margin-bottom:12px"><b>${T`File d'attente`}</b> : ${r.running ? T`en cours pour ${esc(r.running)}` : T`libre`}${r.queue ? T` · ${r.queue} en attente` : ""}</div>` +
       (r.users.length ? r.users.map(u => `<details class="card urow"><summary><div style="flex:1">
-          <div class="u">${esc(u.user)}</div><div class="hint">${T`vu ${ago(u.last)}`}</div>
+          <div class="u">${esc(u.user)}</div><div class="hint">${u.last ? T`vu ${ago(u.last)}` : T`jamais venu sur le site`}</div>
           <div class="pills">
             <span class="pill">${T`${u.asked} demande(s) 7 j`}</span>
             <span class="pill good">${T`${u.added} ajout(s) 7 j`}</span>
@@ -1388,10 +1389,21 @@ async function loadAdmin() {
             ${u.shortcut ? `<span class="pill">${T`📱 raccourci`}</span>` : ""}
           </div></div><span class="hint">›</span></summary>
           <div class="flog">${u.feed.map(i => `<div class="${i.kind === "me" ? "me" : ""}"><span class="hint">${hhmm(i.ts)}</span> ${esc(i.text)}</div>`).join("")}</div>
+          ${u.can_delete ? `<div class="acts" style="margin-top:10px"><button class="btn ghost small" data-deluser="${esc(u.user)}">${T`🗑 Supprimer ce compte`}</button></div>` : ""}
         </details>`).join("") : `<div class="hint">${T`Aucune demande pour l'instant.`}</div>`);
     loadInvites();
   } catch (err) { box.innerHTML = `<div class="err">${esc(err.message)}</div>`; }
 }
+
+$("#admin").addEventListener("click", async e => {
+  const b = e.target.closest("[data-deluser]");
+  if (!b) return;
+  const user = b.dataset.deluser;
+  if (!confirm(T`Supprimer le compte « ${user} » ? Il ne pourra plus se connecter, ni ici ni dans l'application. Ses playlists, ses favoris et ses demandes sont effacés pour toujours. Les morceaux qu'il a ajoutés restent.`)) return;
+  b.disabled = true;
+  try { await api("/api/admin/users/delete", { body: { user } }); loadAdmin(); }
+  catch (err) { alert(err.message); b.disabled = false; }
+});
 
 /* ---- Admin : sauvegardes ---- */
 function backupsHtml(list) {
@@ -1536,7 +1548,7 @@ async function loadMe() {
     document.getElementById("playerHint").style.display="none";
   }
   if(!url){                                      // LYRA_LISTEN_URL pas remplie
-    document.getElementById("srvField").style.display="none";
+    document.getElementById("srvField").style.display=document.getElementById("srvOther").style.display="none";
     document.getElementById("srvNone").classList.remove("hidden");
     return noQr();
   }

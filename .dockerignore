@@ -1,0 +1,14 @@
+.git*
+.pytest_cache
+.ruff_cache
+**/__pycache__
+venv
+.venv
+dist
+data
+music
+.env
+*.env
+tests
+compose*.yaml
+docker/Caddyfile

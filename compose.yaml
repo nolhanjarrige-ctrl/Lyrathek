@@ -1,0 +1,68 @@
+# Lyra et Navidrome. Dans ce dossier :
+#   docker compose up -d --build            démarrer
+#   docker compose exec lyra lyra link      adresse de l'assistant de démarrage
+#
+# Rien n'est à modifier ici : les réglages vont dans un fichier .env à côté (voir
+# docker/env.example). Navidrome déjà installé ailleurs : compose.navidrome-ailleurs.yaml.
+# HTTPS sur un serveur loué : compose.https.yaml.
+name: lyra
+
+services:
+  # Donne les dossiers au compte PUID:PGID, puis s'arrête. Le reste tourne sans root
+  prepare:
+    image: ${LYRA_IMAGE:-lyra:local}
+    build: .
+    command: prepare
+    network_mode: none
+    environment: &compte
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+    volumes: &dossiers
+      - ${DATA_DIR:-./data}:/data
+      - ${MUSIC_DIR:-./music}:/music
+
+  lyra:
+    image: ${LYRA_IMAGE:-lyra:local}
+    build: .
+    restart: unless-stopped
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *compte
+      TZ: ${TZ:-Etc/UTC}
+      LYRA_PORT: 8095
+      LYRA_INCLUDED_NAVIDROME: http://navidrome:4533
+    ports:
+      - ${LYRA_HTTP:-8095}:8095
+    volumes: *dossiers
+    logging: &journal
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  navidrome:
+    image: deluan/navidrome:0.66.0
+    restart: unless-stopped
+    user: ${PUID:-1000}:${PGID:-1000}
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+      ND_ENABLESHARING: "true"
+      ND_ENABLEINSIGHTSCOLLECTOR: "false"
+      ND_BACKUP_PATH: /data/backup
+      ND_BACKUP_SCHEDULE: 0 3 * * *
+      ND_BACKUP_COUNT: 7
+    ports:
+      - ${NAVIDROME_HTTP:-4533}:4533
+    volumes:
+      - ${DATA_DIR:-./data}/navidrome:/data
+      - ${MUSIC_DIR:-./music}:/music:ro
+    security_opt:
+      - no-new-privileges:true
+    logging: *journal

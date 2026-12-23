@@ -27,7 +27,8 @@ from .i18n import tr
 
 PAGE = Path(__file__).resolve().parent / "setup.html"
 CODE_FILE = config.DATA_DIR / "setup-code"
-DEFAULT_URL = "http://localhost:4533"
+DEFAULT_URL = config.INCLUDED_NAVIDROME or "http://localhost:4533"
+CLAIM_FILE = config.DATA_DIR / "navidrome-service.json"      # voir claim()
 USER_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{2,29}$")
 MAX_FAILS = 20                       # codes faux en 15 minutes, tous visiteurs confondus
 
@@ -69,11 +70,41 @@ def code_ok(given):
         return False
 
 
+def claim():
+    """Prend tout de suite le Navidrome livré avec Lyra : son premier compte est le
+    compte de service. L'assistant y ajoutera celui de l'administrateur."""
+    while not _DONE.is_set():
+        new = navidrome.is_new(DEFAULT_URL)
+        if new is False:
+            return
+        if new:
+            name, secret = _service_names()
+            with open(os.open(CLAIM_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+                json.dump([name, secret], f)
+            try:
+                navidrome.create_first(DEFAULT_URL, name, secret)
+                print("[assistant] Navidrome est réservé à Lyra", flush=True)
+                return
+            except OSError as e:
+                print(f"[assistant] Navidrome : {e}", flush=True)
+        time.sleep(1)
+
+
+def claimed(url):
+    """Le compte de service créé par claim() sur ce Navidrome, ou None."""
+    try:
+        name, secret = json.loads(CLAIM_FILE.read_text())
+        return (name, secret) if url == DEFAULT_URL and _login(url, name, secret) else None
+    except (OSError, ValueError):
+        return None
+
+
 def state():
     """Ce que l'assistant sait déjà, pour préremplir la page."""
     url = config.NAVIDROME_URL or DEFAULT_URL
     new = navidrome.is_new(url)
-    return {"url": url if new is not None or config.NAVIDROME_URL else "", "included": new is True,
+    ours = new is True or (new is None and bool(config.INCLUDED_NAVIDROME)) or bool(claimed(url))
+    return {"url": url if new is not None or config.NAVIDROME_URL else "", "included": ours,
             "music": str(config.MUSIC_DIR), "music_ok": not config.music_problems(config.MUSIC_DIR),
             "music_locked": config.fixed("LYRA_MUSIC_DIR"),
             "downloads_locked": config.fixed("LYRA_DOWNLOADS"), "downloads": config.DOWNLOADS,
@@ -102,6 +133,7 @@ def check_account(b):
     if new is None:
         raise Problem("account", tr("Aucun Navidrome ne répond à {url}. Vérifie qu'il est démarré "
                                     "et que l'adresse est la bonne.", url=url))
+    new = new or bool(b.get("included") and claimed(url))
     if new:
         user = user.lower()
         if not USER_RE.match(user):
@@ -114,7 +146,7 @@ def check_account(b):
         raise Problem("account", tr("Identifiant et mot de passe requis."))
     if re.search(r"[\r\n\0]", user + password):
         raise Problem("account", tr("Identifiant ou mot de passe incorrect."))
-    me = navidrome.login(url, user, password)
+    me = _login(url, user, password)
     if not me:
         raise Problem("account", tr("Navidrome refuse cet identifiant ou ce mot de passe."))
     if not me.get("isAdmin"):
@@ -142,7 +174,7 @@ def check_music(b, account=None):
     if account and not account[3]:
         url, user, password, _new = account
         try:
-            token = navidrome.login(url, user, password)["token"]
+            token = _login(url, user, password)["token"]
             songs = navidrome.request(url, "/api/song?_start=0&_end=20", token=token) or []
         except (OSError, ValueError, KeyError, TypeError) as e:
             print(f"[assistant] morceaux de Navidrome illisibles : {e}", flush=True)
@@ -155,11 +187,41 @@ def check_music(b, account=None):
     return folder, None
 
 
+_LOGINS = {}
+
+
+def _login(url, user, password):
+    """navidrome.login, en gardant ce qui a réussi : Navidrome refuse plus de cinq
+    connexions en vingt secondes, et l'assistant revérifie tout à chaque étape."""
+    key = (url, user, password)
+    if key not in _LOGINS:
+        got = navidrome.login(*key)
+        if not got:
+            return got
+        _LOGINS[key] = got
+    return _LOGINS[key]
+
+
+def _service_names():
+    return f"lyra-service-{secrets.token_hex(2)}", secrets.token_urlsafe(24)
+
+
+def _add_admin(url, service, user, password):
+    """Le compte de l'administrateur, dans un Navidrome déjà réservé par claim()."""
+    token = _login(url, *service)["token"]
+    try:
+        navidrome.request(url, "/api/user", {"userName": user, "name": user, "password": password,
+                                             "isAdmin": True}, token)
+    except urllib.error.HTTPError:
+        if not _login(url, user, password):    # sinon : essai précédent interrompu
+            raise
+
+
 def _service_account(url, admin, password):
     """Compte réservé à Lyra dans un Navidrome neuf : changer le mot de passe de
     l'administrateur n'arrêtera pas Lyra."""
-    token = navidrome.login(url, admin, password)["token"]
-    name, secret = f"lyra-service-{secrets.token_hex(2)}", secrets.token_urlsafe(24)
+    token = _login(url, admin, password)["token"]
+    name, secret = _service_names()
     navidrome.request(url, "/api/user", {"userName": name, "name": "Lyra", "password": secret,
                                          "isAdmin": True}, token)
     return name, secret
@@ -177,7 +239,11 @@ def finish(b):
             "L'adresse pour les applications doit commencer par http:// ou https://."))
     url, user, password, new = account
     service = (user, password)
-    if new:
+    ours = claimed(url) if new else None
+    if ours:
+        service = ours
+        _add_admin(url, service, user, password)
+    elif new:
         navidrome.create_first(url, user, password)
         service = _service_account(url, user, password)
     values = {"LYRA_NAVIDROME_URL": url, "LYRA_NAVIDROME_USER": service[0],
@@ -188,6 +254,7 @@ def finish(b):
               "LYRA_LISTEN_URL": listen}
     config.save({k: v for k, v in values.items() if not config.fixed(k)})
     CODE_FILE.unlink(missing_ok=True)
+    CLAIM_FILE.unlink(missing_ok=True)
     print(f"[assistant] terminé : administrateur {user}, musique {folder}", flush=True)
     return {"ok": True, "user": user.lower()}
 
@@ -300,6 +367,8 @@ def main():
     value = code()
     server = ThreadingHTTPServer((config.BIND, config.PORT), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    if config.INCLUDED_NAVIDROME:
+        threading.Thread(target=claim, daemon=True).start()
     print(f"\n  Lyra {__version__} est prêt à être installé. Ouvre cette adresse :\n\n"
           f"    {link(value).replace('{ip}', '<adresse du serveur>')}\n\n"
           f"  Code de démarrage : {value} (gardé dans {CODE_FILE})\n", flush=True)

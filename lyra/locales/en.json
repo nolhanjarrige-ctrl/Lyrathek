@@ -583,5 +583,11 @@
 "✅ Sauvegarde faite.": "✅ Backup done.",
 "Ce fichier n'est pas une sauvegarde de Lyra.": "This file is not a Lyra backup.",
 "Cette sauvegarde est trop grosse.": "This backup is too large.",
-"Cette sauvegarde est abîmée.": "This backup is damaged."
+"Cette sauvegarde est abîmée.": "This backup is damaged.",
+"Ce n'est pas l'adresse de cette page : l'application se connecte à Navidrome.": "This is not the address of this page: the app connects to Navidrome.",
+"Cette adresse est celle du site Lyra. Pour l'application, utilise celle de l'onglet Écouter : {url}": "This is the address of the Lyra site. For the app, use the one in the Listen tab: {url}",
+"🗑 Supprimer ce compte": "🗑 Delete this account",
+"jamais venu sur le site": "never visited the site",
+"Un compte administrateur ne peut pas être supprimé ici.": "An administrator account cannot be deleted here.",
+"Supprimer le compte « {0} » ? Il ne pourra plus se connecter, ni ici ni dans l'application. Ses playlists, ses favoris et ses demandes sont effacés pour toujours. Les morceaux qu'il a ajoutés restent.": "Delete the account “{0}”? It will no longer be able to sign in, here or in the app. Its playlists, favourites and requests are erased forever. The songs it added stay."
 }

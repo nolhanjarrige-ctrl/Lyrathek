@@ -1,0 +1,10 @@
+{$LYRA_DOMAIN} {
+	reverse_proxy lyra:8095 {
+		# Réservé à Cloudflare : un visiteur pourrait s'en servir pour cacher son adresse
+		header_up -CF-Connecting-IP
+	}
+}
+
+{$MUSIC_DOMAIN} {
+	reverse_proxy navidrome:4533
+}

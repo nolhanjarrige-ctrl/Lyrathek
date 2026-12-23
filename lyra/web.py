@@ -64,6 +64,10 @@ COOKIE = "lyra_session"
 OWN_FILES = (".mp3", ".m4a", ".flac", ".ogg", ".opus")   # morceaux qu'on peut ajouter
 
 
+def is_gone(user):
+    return not (GONE.data.get(user) or {"back": True})["back"]
+
+
 # --- Fil de messages par compte ------------------------------------------------
 class Feed:
     def __init__(self, path):
@@ -84,6 +88,8 @@ class Feed:
             print(f"[web] fil non sauvé : {e}", flush=True)
 
     def add(self, user, text, buttons=None, kind="bot", extra=None):
+        if is_gone(user):                        # la fin d'un travail déjà commencé
+            return None
         mid = f"w{int(time.time() * 1000)}{secrets.token_hex(2)}"
         with self.lock:
             lst = self.data.setdefault(user, [])
@@ -176,6 +182,9 @@ COVERS = Store(STATE_DIR / "covers.json")
 SAVED = Store(STATE_DIR / "queue.json")
 # Choix de chaque compte : compte -> {lang, mode}
 PREFS = Store(STATE_DIR / "prefs.json")
+# Comptes supprimés : {compte: {ts, back}}. Un cookie donné avant ts ne vaut plus rien ;
+# back : un compte du même nom a été recréé depuis
+GONE = Store(STATE_DIR / "gone.json")
 
 
 core.set_notifier(FEED.add)
@@ -227,6 +236,14 @@ class Work:
         if rows != SAVED.data:
             SAVED.data = json.loads(json.dumps(rows))
             SAVED.save()
+
+    def forget(self, user):
+        """Retire tout ce qu'un compte attendait."""
+        with self.cond:
+            self.short = [j for j in self.short if j[0] != user]
+            self.lots = [j for j in self.lots if j[0] != user]
+            self.later = [x for x in self.later if x[1][0] != user]
+            self._save()
 
     def restore(self, functions):
         known = {f.__name__: f for f in functions}
@@ -887,6 +904,8 @@ def read_cookie(header):
             user = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)).decode()
             if WEB_USERS and user not in WEB_USERS:
                 return None
+            if int(exp) - SESSION_DAYS * 86400 <= (GONE.data.get(user) or {"ts": 0})["ts"]:
+                return None
             return user
         except Exception:
             return None
@@ -905,6 +924,10 @@ def navidrome_login(user, password):
         res = json.loads(r.read().decode("utf-8"))["subsonic-response"]
     ok = res.get("status") == "ok"
     if ok:
+        if is_gone(user):                        # recréé depuis : un compte tout neuf
+            with GONE.lock:
+                GONE.data[user]["back"] = True
+                GONE.save()
         with TOKENS.lock:
             TOKENS.data[user] = {"t": token, "s": salt, "ts": time.time()}
             TOKENS.save()
@@ -947,6 +970,53 @@ def nd_create_user(user, password, name):
         if e.code in (400, 409, 422) or "exist" in body.lower() or "unique" in body.lower():
             raise ValueError(tr("Ce nom d'utilisateur est déjà pris, choisis-en un autre."))
         raise RuntimeError(f"Navidrome HTTP {e.code} : {body[:200]}")
+
+
+def nd_users():
+    """{identifiant en minuscules: compte Navidrome}, sans le compte de service."""
+    return {u["userName"].lower(): u for u in nd_native("GET", "/api/user?_start=0&_end=1000") or []
+            if u["userName"] != config.NAVIDROME_USER or u["userName"].lower() in WEB_ADMINS}
+
+
+def protected(user, account=None):
+    """Les administrateurs ne se suppriment pas d'ici : Lyra resterait sans personne."""
+    return (user in WEB_ADMINS or user == config.NAVIDROME_USER.lower()
+            or bool((account or {}).get("isAdmin")))
+
+
+def delete_account(admin, user):
+    """Supprime un compte : dans Navidrome (avec ses playlists et ses favoris), puis
+    tout ce que Lyra garde sur lui. Les morceaux restent : ils sont à tout le monde."""
+    account = nd_users().get(user)
+    if protected(user, account):
+        raise ValueError(tr("Un compte administrateur ne peut pas être supprimé ici."))
+    if account:
+        nd_native("DELETE", f"/api/user/{urllib.parse.quote(account['id'])}")
+    with GONE.lock:
+        GONE.data[user] = {"ts": int(time.time()), "back": False}
+        GONE.save()
+    WORK.forget(user)
+    for store in (TOKENS, PREFS, AUTOPL, DISC):
+        with store.lock:
+            store.data.pop(user, None)
+            store.save()
+    with KEYS.lock:
+        KEYS.data = {k: v for k, v in KEYS.data.items() if user not in (k, v)}
+        KEYS.save()
+    for store in (FOLLOW, ARTFOL):
+        with store.lock:
+            store.data = {k: v for k, v in store.data.items() if v.get("user") != user}
+            store.save()
+    core.forget_user(user)
+    with FEED.lock:
+        FEED.data.pop(user, None)
+        FEED._save()
+    conn = db.connect()
+    try:
+        db.delete_user(conn, user)
+    finally:
+        conn.close()
+    print(f"[web] compte supprimé par {admin} : {user}", flush=True)
 
 
 _SIGNUP_LOCK = threading.Lock()
@@ -2758,14 +2828,19 @@ def admin_view():
     now, week = time.time(), 7 * 86400
     added = core._load_added()
     pending = core._load_pending()
-    users = set(FEED.data) | {e["user"] for e in added if e.get("user")}
+    try:
+        accounts = nd_users()
+    except Exception as e:
+        print(f"[web] comptes de Navidrome illisibles : {e}", flush=True)
+        accounts = {}
+    users = set(FEED.data) | {e["user"] for e in added if e.get("user")} | set(accounts)
     out = []
     for u in sorted(users):
         items = FEED.items(u)
         recent = [i for i in items if now - i["ts"] < week]
         mine = [e for e in added if e.get("user") == u and not e.get("undone")]
         out.append({
-            "user": u,
+            "user": u, "can_delete": not protected(u, accounts.get(u)),
             "last": max([i["ts"] for i in items] or [0]),
             "asked": sum(1 for i in recent if i.get("kind") == "me"),
             "added": sum(1 for e in mine if now - e["ts"] < week),
@@ -2917,10 +2992,32 @@ class Handler(BaseHTTPRequestHandler):
         i18n.set_lang(lang_of(user) or (picked and picked[1]) or config.LANGUAGE
                       or i18n.from_header(self.headers.get("Accept-Language")))
 
+    def _wrong_address(self, path):
+        """Une application de musique réglée sur l'adresse du site au lieu de celle de
+        Navidrome : le lui dire, plutôt qu'un simple « échec de connexion »."""
+        if path != "/auth/login" and not path.startswith("/rest/"):
+            return False
+        text = tr("Cette adresse est celle du site Lyra. Pour l'application, utilise celle de "
+                  "l'onglet Écouter : {url}", url=config.LISTEN_URL or "Navidrome")
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        if path == "/auth/login":
+            self._send(404, {"error": text})
+        elif (q.get("f") or ["xml"])[0].startswith("json"):
+            self._send(200, {"subsonic-response": {"status": "failed", "version": "1.16.1",
+                                                   "error": {"code": 0, "message": text}}})
+        else:
+            self._send(200, '<?xml version="1.0" encoding="UTF-8"?>\n<subsonic-response '
+                       'xmlns="http://subsonic.org/restapi" status="failed" version="1.16.1">'
+                       f'<error code="0" message="{html.escape(text)}"/></subsonic-response>',
+                       "text/xml; charset=utf-8")
+        return True
+
     # -- GET
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
         self._set_lang(self._user())
+        if self._wrong_address(path):
+            return
         if path in ("/", "/index.html"):
             try:
                 return self._send(200, i18n.page(PAGE.read_text(encoding="utf-8"))
@@ -2990,6 +3087,10 @@ class Handler(BaseHTTPRequestHandler):
         self._set_lang(self._user())
         if path == "/api/share":
             return self.api_share()
+        if path == "/auth/login" or path.startswith("/rest/"):
+            self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 64 * 1024))
+            self._wrong_address(path)
+            return
         # En-tête maison obligatoire : un autre site ne peut pas l'ajouter
         # sans pré-vérification CORS (refusée) -> protège des requêtes forgées.
         if self.headers.get("X-Lyra") != "1":
@@ -3176,6 +3277,19 @@ class Handler(BaseHTTPRequestHandler):
                         FOLLOW.save()
                     return self._send(200, {"ok": True})
                 enqueue_lot(user, job_playlist_sync, fid, True)
+                return self._send(200, {"ok": True})
+            if path == "/api/admin/users/delete":
+                if user not in WEB_ADMINS:
+                    return self._send(403, {"error": tr("réservé aux admins")})
+                who = str(self._json_body().get("user") or "").strip().lower()
+                if not who:
+                    raise ValueError(tr("introuvable"))
+                try:
+                    delete_account(user, who)
+                except urllib.error.URLError as e:
+                    print(f"[web] suppression de {who} : {e}", flush=True)
+                    return self._send(502, {"error": tr("Navidrome n'a pas accepté la demande. "
+                                                        "Réessaie dans un instant.")})
                 return self._send(200, {"ok": True})
             if path.startswith("/api/admin/invites"):
                 if user not in WEB_ADMINS:
