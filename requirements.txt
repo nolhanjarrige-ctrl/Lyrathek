@@ -1,0 +1,6 @@
+mutagen>=1.47
+pillow>=11
+rapidfuzz>=3.9
+shazamio>=0.8
+yt-dlp
+ytmusicapi>=1.10

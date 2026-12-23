@@ -1,0 +1,79 @@
+import pytest
+
+from lyra import config, library
+
+
+def test_range_dans_artiste_album(sound):
+    dest, new = library.add(sound(), "Angèle", "Balance ton quoi", "Brol")
+    assert new
+    assert library.relative(dest) == "Angèle/Brol/Angèle - Balance ton quoi.mp3"
+
+
+def test_sans_album_le_titre_sert_d_album(sound):
+    dest, _ = library.add(sound(), "NOMAD", "Titan")
+    assert library.relative(dest) == "NOMAD/Titan/NOMAD - Titan.mp3"
+
+
+def test_meme_morceau_deux_fois(sound):
+    first, _ = library.add(sound(3, "a.mp3"), "A", "B")
+    again = sound(3, "b.mp3")
+    dest, new = library.add(again, "A", "B")
+    assert (dest, new) == (first, False)
+    assert not again.exists()
+    assert len(list(config.MUSIC_DIR.rglob("*.mp3"))) == 1
+
+
+def test_meme_nom_autre_duree_garde_les_deux(sound):
+    library.add(sound(3, "a.mp3"), "A", "B")
+    dest, new = library.add(sound(9, "b.mp3"), "A", "B")
+    assert new and dest.name == "A - B (1).mp3"
+
+
+@pytest.mark.parametrize("nom", ["..", "../../etc", "/etc/passwd", ".cache", "a\x00b", "", "日本" * 200])
+def test_un_nom_hostile_reste_dans_la_bibliotheque(sound, nom):
+    dest, _ = library.add(sound(), nom, nom, nom)
+    assert dest.resolve().is_relative_to(config.MUSIC_DIR.resolve())
+    assert len(dest.relative_to(config.MUSIC_DIR).parts) == 3
+    assert not any(p.startswith(".") for p in dest.relative_to(config.MUSIC_DIR).parts)
+
+
+def test_disque_debranche(sound):
+    src = sound()
+    config.MUSIC_DIR.rmdir()
+    with pytest.raises(RuntimeError, match="dossier de musique introuvable"):
+        library.add(src, "A", "B")
+    assert src.exists()
+
+
+def test_echec_de_copie_ne_laisse_rien(sound, monkeypatch):
+    src = sound()
+
+    def boom(*_a):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(library.shutil, "copyfile", boom)
+    with pytest.raises(OSError):
+        library.add(src, "A", "B")
+    assert src.exists() and list(config.MUSIC_DIR.iterdir()) == []
+
+
+def test_corbeille(sound):
+    dest, _ = library.add(sound(), "A", "B")
+    dest.with_suffix(".lrc").write_text("[00:01.00]la")
+    gone = library.trash(dest)
+    assert gone.exists() and gone.with_suffix(".lrc").exists()
+    assert list(config.MUSIC_DIR.iterdir()) == []         # dossiers vides retirés
+
+
+def test_retrouve_un_fichier_deplace(sound):
+    dest, _ = library.add(sound(), "Mylène Farmer", "Désenchantée")
+    rel = library.relative(dest)
+    moved = config.MUSIC_DIR / "Mylène Farmer" / "01 Désenchantée.mp3"
+    dest.rename(moved)
+    assert library.find("Mylène Farmer", "Désenchantée", rel) == moved.resolve()
+    assert library.find("Quelqu'un d'autre", "Désenchantée", rel) is None
+
+
+def test_ne_sort_pas_de_la_bibliotheque(sound):
+    out = config.DATA_DIR / "secret.mp3"
+    sound().rename(out)
+    assert library.find("x", "secret", "../data/secret.mp3") is None

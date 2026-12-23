@@ -1,0 +1,178 @@
+"""La bibliothèque : ranger un morceau, le retrouver, le mettre à la corbeille.
+
+Un morceau téléchargé et tagué est rangé tout de suite dans
+<musique>/Artiste/Album/Artiste - Titre.mp3. Les paroles synchronisées et la
+relecture par Navidrome suivent en arrière-plan, pour ne pas ralentir la file.
+"""
+import os
+import queue
+import re
+import secrets
+import shutil
+import threading
+import time
+from pathlib import Path
+
+from mutagen import File as MutagenFile
+
+from . import config, lyrics, navidrome
+from .smart_search import norm
+
+AUDIO_EXT = {".mp3", ".m4a", ".aac", ".opus", ".ogg", ".flac", ".webm", ".wav"}
+SCAN_EVERY = 60                     # s : pendant un gros lot, une relecture par minute
+
+_LOCK = threading.Lock()            # un seul rangement à la fois
+_JOBS = queue.Queue()               # morceaux rangés (None = relecture seule)
+
+
+def safe_name(text, limit=180):
+    """Nom de fichier ou de dossier sûr : ni séparateur, ni « .. », ni nom caché,
+    et pas plus de `limit` octets (les disques en acceptent 255)."""
+    s = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", text or "").strip().lstrip(".").rstrip(". ")
+    s = s.encode("utf-8")[:limit].decode("utf-8", "ignore").strip()
+    return s or "Inconnu"
+
+
+def file_stem(artist, title):
+    return safe_name(f"{artist} - {title}" if artist else title)
+
+
+def _seconds(path):
+    try:
+        return int(MutagenFile(str(path)).info.length)
+    except Exception:
+        return 0
+
+
+def _same_track(a, b):
+    """Même durée à 2 s près : le même morceau, demandé deux fois."""
+    da, db = _seconds(a), _seconds(b)
+    return da > 0 and db > 0 and abs(da - db) <= 2
+
+
+def _prune(folder):
+    """Retire les dossiers devenus vides, sans jamais toucher à la racine."""
+    root = config.MUSIC_DIR.resolve()
+    folder = folder.resolve()
+    while folder != root and folder.is_relative_to(root):
+        try:
+            folder.rmdir()
+        except OSError:
+            return
+        folder = folder.parent
+
+
+def add(src, artist, title, album=None):
+    """Range le fichier `src` (déjà tagué). Renvoie (chemin, nouveau) :
+    nouveau=False si le même morceau était déjà à cette place."""
+    src = Path(src)
+    if not config.MUSIC_DIR.is_dir():
+        raise RuntimeError("dossier de musique introuvable (disque débranché ?)")
+    folder = config.MUSIC_DIR / safe_name(artist) / safe_name(album or title)
+    stem = file_stem(artist, title)
+    with _LOCK:
+        folder.mkdir(parents=True, exist_ok=True)
+        dest = folder / f"{stem}{src.suffix}"
+        n = 0
+        while dest.exists():
+            if _same_track(src, dest):
+                src.unlink()
+                return dest, False
+            n += 1
+            dest = folder / f"{stem} ({n}){src.suffix}"
+        # Copie sous un nom caché puis renommage : Navidrome ne voit jamais un
+        # fichier à moitié écrit, même quand la musique est sur un autre disque.
+        part = folder / f".{secrets.token_hex(6)}.part"
+        try:
+            shutil.copyfile(src, part)
+            os.replace(part, dest)
+        except OSError:
+            part.unlink(missing_ok=True)
+            _prune(folder)
+            raise
+        src.unlink()
+    _JOBS.put(dest)
+    return dest, True
+
+
+def relative(path):
+    return str(Path(path).relative_to(config.MUSIC_DIR))
+
+
+def find(artist, title, rel=None):
+    """Chemin d'un morceau de la bibliothèque, ou None. `rel` : où il avait été
+    rangé ; s'il a bougé depuis, on le cherche par son nom (titre dans le nom du
+    fichier ET artiste dans le chemin)."""
+    root = config.MUSIC_DIR.resolve()
+    if rel:
+        p = (root / rel).resolve()
+        if p.is_relative_to(root) and p.is_file():
+            return p
+    want_t = norm(title)
+    want_a = norm(re.split(r"\s*(?:,|&| feat\.? | ft\.? | x )\s*", artist or "")[0])
+    if not want_t:
+        return None
+    best, best_ts = None, -1.0
+    for folder, _dirs, files in os.walk(root):
+        for name in files:
+            p = Path(folder) / name
+            if p.suffix.lower() not in AUDIO_EXT or want_t not in norm(p.stem):
+                continue
+            if want_a and want_a not in norm(str(p.relative_to(root)).replace(os.sep, " ")):
+                continue
+            ts = p.stat().st_mtime
+            if ts > best_ts:
+                best, best_ts = p, ts
+    return best
+
+
+def trash(path):
+    """Déplace un morceau (et ses paroles) dans la corbeille, au même
+    emplacement Artiste/Album. Renvoie son chemin dans la corbeille."""
+    path = Path(path).resolve()
+    rel = path.relative_to(config.MUSIC_DIR.resolve())
+    with _LOCK:
+        dest = config.TRASH_DIR / rel
+        if dest.exists():
+            dest = dest.with_name(f"{time.strftime('%Y%m%d-%H%M%S')} "
+                                  f"{secrets.token_hex(2)} {rel.name}")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        lrc = path.with_suffix(".lrc")
+        shutil.move(str(path), str(dest))
+        if lrc.exists():
+            shutil.move(str(lrc), str(dest.with_suffix(".lrc")))
+        _prune(path.parent)
+    _JOBS.put(None)
+    return dest
+
+
+def _add_lyrics(path):
+    lrc = path.with_suffix(".lrc")
+    if not config.LYRICS or lrc.exists():
+        return
+    text, _kind = lyrics.fetch_synced(*lyrics.read_meta(path))
+    if text and path.exists():
+        lrc.write_text(text, encoding="utf-8")
+        print(f"[rangement] paroles ajoutées : {path.name}", flush=True)
+
+
+def _finisher():
+    last_scan = 0.0
+    while True:
+        path = _JOBS.get()
+        if path is not None:
+            try:
+                _add_lyrics(path)
+            except Exception as e:
+                print(f"[rangement] paroles de {path.name} : {e}", flush=True)
+        # Tout est prêt, ou le lot dure : Navidrome relit la bibliothèque
+        if _JOBS.empty() or time.time() - last_scan > SCAN_EVERY:
+            last_scan = time.time()
+            try:
+                navidrome.start_scan()
+            except Exception as e:
+                print(f"[rangement] relecture par Navidrome impossible : {e}", flush=True)
+
+
+def start():
+    threading.Thread(target=_finisher, daemon=True).start()

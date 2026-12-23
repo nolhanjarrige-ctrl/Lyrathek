@@ -1,0 +1,200 @@
+"""Réglages de Lyra.
+
+Un seul fichier (/etc/lyra/lyra.env, ou celui désigné par LYRA_CONFIG), au
+format CLÉ=valeur. Une variable d'environnement du même nom passe devant le
+fichier. Une valeur vide compte comme absente. Aucun mot de passe et aucune
+adresse n'ont de valeur par défaut : voir lyra.env.example.
+"""
+import ipaddress
+import os
+import secrets
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+CONFIG_FILE = Path(os.environ.get("LYRA_CONFIG") or "/etc/lyra/lyra.env")
+
+
+def parse(text):
+    """{clé: valeur} d'un fichier CLÉ=valeur (commentaires et guillemets admis)."""
+    out = {}
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        out[key.strip()] = value
+    return out
+
+
+def _read_file():
+    try:
+        return parse(CONFIG_FILE.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except OSError as e:
+        sys.exit(f"Lyra : fichier de réglages illisible ({CONFIG_FILE}) : {e}")
+
+
+_FILE = _read_file()
+
+
+def _str(key, default=""):
+    return (os.environ.get(key) or _FILE.get(key) or default).strip()
+
+
+def _int(key, default, low=0, high=10**9):
+    raw = _str(key, str(default))
+    try:
+        value = int(raw)
+    except ValueError:
+        value = None
+    if value is None or not low <= value <= high:
+        sys.exit(f"Lyra : {key}={raw} n'est pas valide "
+                 f"(nombre entier à partir de {low} attendu).")
+    return value
+
+
+def _bool(key, default):
+    return _str(key, "1" if default else "0").lower() not in ("0", "no", "non", "false", "off")
+
+
+def _names(key, default=""):
+    return {x.strip().lower() for x in _str(key, default).split(",") if x.strip()}
+
+
+def _networks(key):
+    out = []
+    for x in _str(key).split(","):
+        if x.strip():
+            try:
+                out.append(ipaddress.ip_network(x.strip(), strict=False))
+            except ValueError:
+                sys.exit(f"Lyra : {key} contient « {x.strip()} », qui n'est pas une "
+                         "adresse IP ni un réseau.")
+    return out
+
+
+# --- Emplacements : données de Lyra et musique, séparées du code -------------
+DATA_DIR = Path(_str("LYRA_DATA_DIR", "/var/lib/lyra"))
+MUSIC_DIR = Path(_str("LYRA_MUSIC_DIR", "/music"))
+# Hors du dossier de musique, sinon Navidrome afficherait les morceaux retirés
+TRASH_DIR = Path(_str("LYRA_TRASH_DIR", str(DATA_DIR / "trash")))
+# Pas /tmp : c'est souvent de la mémoire vive, trop petite pour les téléchargements
+TMP_DIR = Path(_str("LYRA_TMP_DIR", str(DATA_DIR / "tmp")))
+
+# --- Navidrome ---------------------------------------------------------------
+NAVIDROME_URL = _str("LYRA_NAVIDROME_URL").rstrip("/")
+NAVIDROME_USER = _str("LYRA_NAVIDROME_USER")
+NAVIDROME_PASSWORD = _str("LYRA_NAVIDROME_PASSWORD")
+
+# --- Site --------------------------------------------------------------------
+BIND = _str("LYRA_BIND", "0.0.0.0")
+PORT = _int("LYRA_PORT", 8095, 1, 65535)
+TRUSTED_PROXIES = _networks("LYRA_TRUSTED_PROXIES")
+USERS = _names("LYRA_USERS")
+ADMINS = _names("LYRA_ADMINS", NAVIDROME_USER)
+SIGNUP = _bool("LYRA_SIGNUP", True)
+SESSION_DAYS = _int("LYRA_SESSION_DAYS", 90, 1)
+UPLOAD_MAX_MB = _int("LYRA_UPLOAD_MAX_MB", 25, 1)
+PUBLIC_URL = _str("LYRA_PUBLIC_URL").rstrip("/")     # adresse du site
+LISTEN_URL = _str("LYRA_LISTEN_URL").rstrip("/")     # adresse de Navidrome pour les applis
+PLAYER_URL = _str("LYRA_PLAYER_URL", LISTEN_URL)     # lecteur web
+
+# --- Identification et téléchargement ----------------------------------------
+_near = Path(sys.executable).with_name("yt-dlp")     # installé dans le même venv
+YTDLP = _str("LYRA_YTDLP", str(_near) if _near.exists() else "yt-dlp")
+YTDLP_COOKIES = _str("LYRA_YTDLP_COOKIES")
+YT_PLAYER_CLIENTS = _str("LYRA_YT_PLAYER_CLIENTS", "android,web_safari,tv")
+SOUNDCLOUD_TRIES = _int("LYRA_SOUNDCLOUD_TRIES", 5, 1)
+CONFIDENCE = _int("LYRA_CONFIDENCE", 88, 0, 100)
+TITLE_FLOOR = _int("LYRA_TITLE_FLOOR", 70, 0, 100)
+PENDING_DAYS = _int("LYRA_PENDING_DAYS", 7, 1)
+SHAZAM_FIRST = _bool("LYRA_SHAZAM_FIRST", True)
+DEMUCS = _bool("LYRA_DEMUCS", True)
+LYRICS = _bool("LYRA_LYRICS", True)
+LISTENBRAINZ_USER = _str("LYRA_LISTENBRAINZ_USER")
+
+# --- Demandes et playlists ---------------------------------------------------
+PREVIEW_SECONDS = _int("LYRA_PREVIEW_SECONDS", 30, 5)
+ARTIST_MAX = _int("LYRA_ARTIST_MAX", 100, 1)
+SPOTIFY_MAX = _int("LYRA_SPOTIFY_MAX", 50, 1)
+PLAYLIST_NAME = _str("LYRA_PLAYLIST_NAME", "Mes demandes")
+PLAYLIST_MAX = _int("LYRA_PLAYLIST_MAX", 100, 1)
+PLAYLIST_SYNC_MAX = _int("LYRA_PLAYLIST_SYNC_MAX", 30, 1)
+DISCOVER_WEEKLY = _int("LYRA_DISCOVER_WEEKLY", 15, 1)
+DISCOVER_KEEP_DAYS = _int("LYRA_DISCOVER_KEEP_DAYS", 28, 7)
+HOLIDAY_OWNER = _str("LYRA_HOLIDAY_OWNER").lower()
+NIGHT_HOUR = _int("LYRA_NIGHT_HOUR", 5, 0, 23)
+TIMEZONE = _str("LYRA_TIMEZONE")                     # vide = fuseau du système
+
+
+def timezone():
+    """Fuseau des tâches de nuit (None = celui du système)."""
+    if not TIMEZONE:
+        return None
+    from zoneinfo import ZoneInfo
+    return ZoneInfo(TIMEZONE)
+
+
+def _writable(folder):
+    try:
+        with tempfile.TemporaryFile(dir=folder):
+            return True
+    except OSError:
+        return False
+
+
+def problems():
+    """Ce qui empêche Lyra de démarrer, en phrases claires (liste vide = tout va bien)."""
+    out = []
+    for key, value in (("LYRA_NAVIDROME_URL", NAVIDROME_URL),
+                       ("LYRA_NAVIDROME_USER", NAVIDROME_USER),
+                       ("LYRA_NAVIDROME_PASSWORD", NAVIDROME_PASSWORD)):
+        if not value:
+            out.append(f"{key} n'est pas rempli.")
+    if NAVIDROME_URL and not NAVIDROME_URL.startswith(("http://", "https://")):
+        out.append("LYRA_NAVIDROME_URL doit commencer par http:// ou https://.")
+    if not MUSIC_DIR.is_dir():
+        out.append(f"Le dossier de musique {MUSIC_DIR} n'existe pas (LYRA_MUSIC_DIR).")
+    elif not _writable(MUSIC_DIR):
+        out.append(f"Lyra n'a pas le droit d'écrire dans le dossier de musique {MUSIC_DIR}.")
+    for folder in (DATA_DIR, TRASH_DIR, TMP_DIR):
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass
+        if not _writable(folder):
+            out.append(f"Lyra n'a pas le droit d'écrire dans {folder}.")
+    if TRASH_DIR.resolve().is_relative_to(MUSIC_DIR.resolve()):
+        out.append("La corbeille (LYRA_TRASH_DIR) ne doit pas être dans le dossier de musique.")
+    for tool in (YTDLP, "ffmpeg", "ffprobe"):
+        if not shutil.which(tool):
+            out.append(f"Le programme {tool} est introuvable.")
+    try:
+        timezone()
+    except Exception:
+        out.append(f"LYRA_TIMEZONE={TIMEZONE} est inconnu (exemple : Europe/Paris).")
+    return out
+
+
+def secret():
+    """Clé qui signe les connexions : créée au premier démarrage, gardée avec les données."""
+    path = DATA_DIR / "secret"
+    try:
+        value = path.read_text(encoding="ascii").strip()
+        if len(value) >= 32:
+            return value.encode()
+    except FileNotFoundError:
+        pass
+    value = secrets.token_hex(32)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+        f.write(value)
+    tmp.replace(path)
+    return value.encode()
