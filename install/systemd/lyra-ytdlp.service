@@ -1,0 +1,15 @@
+[Unit]
+Description=Mise à jour de yt-dlp pour Lyra
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=lyra-ytdlp
+ExecStart=/bin/bash /opt/lyra/current/install/update-ytdlp
+Environment=PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes
+CapabilityBoundingSet=

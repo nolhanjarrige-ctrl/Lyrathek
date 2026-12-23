@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# La commande « lyra », dans le conteneur ou sur le serveur.
+# shellcheck disable=SC1091,SC1111
+set -euo pipefail
+umask 022
+. "$(dirname "$(readlink -f "$0")")/common.sh"
+OUT=/var/backups/lyra
+
+usage() {
+  t "Commandes :
+  lyra status            état de Lyra, de Navidrome et de yt-dlp
+  lyra link              adresse de l'assistant de démarrage
+  lyra logs              journal (Ctrl+C pour quitter)
+  lyra restart           redémarre Lyra
+  lyra update [fichier]  met Lyra à jour, après une sauvegarde
+  lyra rollback [--data] revient à la version d'avant (--data : et à ses données)
+  lyra ytdlp             met yt-dlp à jour tout de suite
+  lyra backup [fichier]  sauvegarde complète : Lyra, réglages et comptes Navidrome
+  lyra restore fichier   restaure une sauvegarde
+  lyra invites …         codes d'invitation
+" "Commands:
+  lyra status            state of Lyra, Navidrome and yt-dlp
+  lyra link              address of the setup assistant
+  lyra logs              log (Ctrl+C to quit)
+  lyra restart           restarts Lyra
+  lyra update [file]     updates Lyra, after a backup
+  lyra rollback [--data] goes back to the previous version (--data: and its data)
+  lyra ytdlp             updates yt-dlp now
+  lyra backup [file]     full backup: Lyra, settings and Navidrome accounts
+  lyra restore file      restores a backup
+  lyra invites …         invitation codes
+"
+}
+
+CLEAN=$(mktemp -d); trap 'rm -rf "$CLEAN"' EXIT
+tmpdir() { mktemp -d -p "$CLEAN"; }
+included() { [ -f "$ND_MARK" ]; }
+address() { local a; for a in $(hostname -I); do case "$a" in *:*) ;; *) echo "$a"; return ;; esac; done; hostname; }
+
+link() {
+  local l; l=$(as_lyra link) || { say "Lyra est déjà installé : http://$(address):$(port)/" "Lyra is already set up: http://$(address):$(port)/"; return; }
+  printf '%s\n' "${l/\{ip\}/$(address)}"
+}
+
+status() {
+  local s; s=$(curl -s -m 8 "http://127.0.0.1:$(port)/api/status" || true)
+  case "$s" in
+    *'"ok"'*) say "✓ Lyra fonctionne : http://$(address):$(port)/" "✓ Lyra is running: http://$(address):$(port)/" ;;
+    *'"setup"'*) say "… Lyra attend l'assistant de démarrage :" "… Lyra is waiting for the setup assistant:"; printf '    '; link ;;
+    *'"error"'*) say "✗ Lyra tourne mais Navidrome ne répond pas." "✗ Lyra is running but Navidrome does not answer." ;;
+    *) say "✗ Lyra ne répond pas. Regarde « lyra logs »." "✗ Lyra does not answer. See “lyra logs”." ;;
+  esac
+  if included; then
+    if systemctl is-active -q navidrome; then say "✓ Navidrome fonctionne" "✓ Navidrome is running"
+    else say "✗ Navidrome est arrêté : systemctl start navidrome" "✗ Navidrome is stopped: systemctl start navidrome"; fi
+  fi
+  say "Lyra $(basename "$(readlink -f "$BASE/current")"), yt-dlp $("$BASE/yt-dlp/bin/yt-dlp" --version)" "Lyra $(basename "$(readlink -f "$BASE/current")"), yt-dlp $("$BASE/yt-dlp/bin/yt-dlp" --version)"
+  say "Place libre pour la musique : $(df -h --output=avail /music | tail -n 1 | tr -d ' ')" "Free space for music: $(df -h --output=avail /music | tail -n 1 | tr -d ' ')"
+  case "$s" in *'"ok"'*|*'"setup"'*) return 0 ;; *) return 1 ;; esac
+}
+
+update() {
+  local from=${1:-${LYRA_SOURCE:-}} dir
+  [ -n "$from" ] || die "Lyra n'a pas encore d'adresse publique : donne le fichier de la nouvelle version, « lyra update fichier.tar.gz »." \
+    "Lyra has no public address yet: give the file of the new version, “lyra update file.tar.gz”."
+  dir=$(tmpdir)
+  case "$from" in https://*) curl -fsSL --retry 3 -o "$dir/lyra.tar.gz" "$from"; from=$dir/lyra.tar.gz ;; esac
+  mkdir "$dir/src"
+  tar -C "$dir/src" --no-same-owner --strip-components=1 -xzf "$from" && [ -f "$dir/src/install/install.sh" ] ||
+    die "Ce fichier n'est pas une version de Lyra." "This file is not a Lyra version."
+  bash "$dir/src/install/install.sh"
+}
+
+rollback() {
+  [ -e "$BASE/previous" ] || die "Aucune version précédente n'est gardée." "No previous version is kept."
+  local old now; old=$(readlink -f "$BASE/previous"); now=$(readlink -f "$BASE/current")
+  if [ "${1:-}" = --data ]; then as_lyra restore "$(cat "$BASE/avant-mise-a-jour")"; fi
+  systemctl stop lyra
+  activate "$old"; ln -sfn "$now" "$BASE/previous"
+  install -m 644 "$BASE"/current/install/systemd/* /etc/systemd/system/
+  systemctl daemon-reload
+  restart_lyra || die "Lyra ne répond pas. Regarde « lyra logs »." "Lyra does not answer. See “lyra logs”."
+  say "Retour à Lyra $(basename "$old"). « lyra rollback » de nouveau pour revenir à $(basename "$now")." \
+    "Back to Lyra $(basename "$old"). Run “lyra rollback” again to return to $(basename "$now")."
+}
+
+backup() {
+  local dir out=${1:-$OUT/lyra-complet-$(date +%Y%m%d-%H%M%S).tar.gz}
+  dir=$(tmpdir)
+  cp "$(as_lyra backup)" "$dir/lyra.zip"
+  cp "$ENV_FILE" "$dir/lyra.env"
+  if included; then
+    # Navidrome doit pouvoir écrire dans son dossier de sauvegarde, pas ailleurs
+    runuser -u navidrome -- navidrome backup create --configfile "$ND_TOML" --nobanner >/dev/null 2>&1
+    cp "$(find /var/lib/navidrome/backup -name '*.db' -printf '%T@ %p\n' | sort -n | tail -n 1 | cut -d' ' -f2-)" "$dir/navidrome.db"
+  fi
+  install -d -m 700 "$(dirname "$out")"
+  (umask 077; tar -C "$dir" -czf "$out" .)
+  say "Sauvegarde faite : $out" "Backup done: $out"
+  say "Elle contient des mots de passe : garde-la en lieu sûr. La musique n'y est pas." "It contains passwords: keep it safe. The music is not in it."
+}
+
+restore() {
+  local from=${1:-} dir zip
+  [ -f "$from" ] || die "Donne le fichier à restaurer." "Give the file to restore."
+  dir=$(tmpdir)
+  case "$from" in *.zip) cp "$from" "$dir/lyra.zip" ;; *) tar -C "$dir" --no-same-owner -xzf "$from" ;; esac
+  zip=$dir/lyra.zip
+  [ -f "$zip" ] || die "Ce fichier n'est pas une sauvegarde de Lyra." "This file is not a Lyra backup."
+  chmod 755 "$CLEAN" "$dir"; chown lyra "$zip"; as_lyra restore "$zip" || exit 1
+  if [ -f "$dir/navidrome.db" ] && included; then
+    systemctl stop lyra navidrome
+    install -m 600 -o navidrome -g navidrome "$dir/navidrome.db" /var/lib/navidrome/restore.db
+    runuser -u navidrome -- navidrome backup restore --backup-file /var/lib/navidrome/restore.db --force \
+      --configfile "$ND_TOML" --nobanner >/dev/null 2>&1
+    rm -f /var/lib/navidrome/restore.db
+    systemctl start navidrome
+  fi
+  if [ -f "$dir/lyra.env" ]; then install -m 600 -o lyra -g lyra "$dir/lyra.env" "$ENV_FILE"; fi
+  restart_lyra || die "Lyra ne répond pas. Regarde « lyra logs »." "Lyra does not answer. See “lyra logs”."
+  say "Sauvegarde restaurée." "Backup restored."
+}
+
+# Navidrome n'écoute que sur ce serveur tant qu'il n'a pas d'administrateur.
+open_navidrome() {
+  included && grep -q '^Address = "127.0.0.1"' "$ND_TOML" || return 0
+  [ -n "$(setting LYRA_NAVIDROME_PASSWORD)" ] || return 0        # assistant pas fini
+  case "$(setting LYRA_NAVIDROME_URL)" in http://localhost:4533|http://127.0.0.1:4533) ;; *) return 0 ;; esac
+  for _ in $(seq 60); do
+    if [[ $(curl -s -m 5 http://127.0.0.1:4533/app/) =~ firstTime[\\]?\":\ *false ]]; then
+      sed -i 's/^Address = "127.0.0.1"/Address = "0.0.0.0"/' "$ND_TOML"
+      systemctl restart navidrome
+      systemctl disable --now lyra-navidrome-open.path
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
+}
+
+cmd=${1:-}; [ $# = 0 ] || shift
+case "$cmd" in ''|help|-h|--help) usage; exit 0 ;; esac
+[ "$(id -u)" = 0 ] || die "Lance cette commande en root." "Run this command as root."
+case "$cmd" in
+  status) status ;;
+  link) link ;;
+  logs) exec journalctl -u lyra -n 100 -f ;;
+  restart) restart_lyra && say "Lyra a redémarré." "Lyra has restarted." ;;
+  update) update "$@" ;;
+  rollback) rollback "$@" ;;
+  ytdlp) say "Un instant…" "One moment…"
+    systemctl start lyra-ytdlp.service || die "La mise à jour a échoué : journalctl -u lyra-ytdlp" "The update failed: journalctl -u lyra-ytdlp"
+    say "yt-dlp $("$BASE/yt-dlp/bin/yt-dlp" --version) est en place." "yt-dlp $("$BASE/yt-dlp/bin/yt-dlp" --version) is in place." ;;
+  backup) backup "$@" ;;
+  restore) restore "$@" ;;
+  invites) as_lyra invites "$@" ;;
+  open-navidrome) open_navidrome ;;
+  *) usage; exit 1 ;;
+esac

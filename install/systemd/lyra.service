@@ -1,0 +1,31 @@
+[Unit]
+Description=Lyra : demander, ranger et écouter sa musique
+After=network-online.target navidrome.service
+Wants=network-online.target
+
+[Service]
+User=lyra
+Group=lyra
+WorkingDirectory=/opt/lyra/current
+ExecStart=/opt/lyra/current/venv/bin/python -m lyra
+Environment=PATH=/opt/lyra/yt-dlp/bin:/usr/local/bin:/usr/bin:/bin
+Environment=LYRA_YTDLP=/opt/lyra/yt-dlp/bin/yt-dlp LYRA_MUSIC_DIR=/music
+Environment=PYTHONUNBUFFERED=1 XDG_CACHE_HOME=/var/cache/lyra
+CacheDirectory=lyra
+UMask=0022
+Restart=on-failure
+RestartSec=5
+
+# Lyra n'écrit que dans ses données, ses réglages et la musique
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes
+ReadWritePaths=/etc/lyra
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

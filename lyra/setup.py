@@ -197,6 +197,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):
         # Sans les paramètres de l'adresse : le code de démarrage peut y être
+        if self.path.startswith("/api/status"):
+            return
         line = re.sub(r"\?\S*", "", str(args[0])) if args else ""
         print(f"[assistant] {self.client_address[0]} {line}", flush=True)
 
@@ -230,6 +232,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/icon.svg":
             from .web import ICON
             return self._send(200, ICON, "image/svg+xml")
+        if url.path == "/api/status":            # pour la supervision
+            return self._send(200, {"status": "setup", "version": __version__})
         if url.path.startswith("/api/"):
             return self._send(503, {"error": tr("Lyra n'est pas encore installé."), "setup": True})
         return self._send(303, "", "text/plain; charset=utf-8", {"Location": "/"})
@@ -287,13 +291,17 @@ class Handler(BaseHTTPRequestHandler):
         raise Problem("code", tr("requête refusée"))
 
 
+def link(value):
+    """Adresse de l'assistant, avec le code. {ip} si l'adresse du serveur n'est pas réglée."""
+    return f"{config.PUBLIC_URL or f'http://{{ip}}:{config.PORT}'}/?code={value}"
+
+
 def main():
     value = code()
     server = ThreadingHTTPServer((config.BIND, config.PORT), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    place = config.PUBLIC_URL or f"http://<adresse du serveur>:{config.PORT}"
     print(f"\n  Lyra {__version__} est prêt à être installé. Ouvre cette adresse :\n\n"
-          f"    {place}/?code={value}\n\n"
+          f"    {link(value).replace('{ip}', '<adresse du serveur>')}\n\n"
           f"  Code de démarrage : {value} (gardé dans {CODE_FILE})\n", flush=True)
     _DONE.wait()
     time.sleep(1)                                # la dernière réponse part d'abord

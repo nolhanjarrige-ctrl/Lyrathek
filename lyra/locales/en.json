@@ -569,5 +569,19 @@
 "Créer maintenant": "Create now",
 "Retirée": "Removed",
 "⏳ Dans la file…": "⏳ In the queue…",
-"Fichier trop gros ({0} Mo max).": "File too large ({0} MB max)."
+"Fichier trop gros ({0} Mo max).": "File too large ({0} MB max).",
+"💾 Sauvegardes de Lyra": "💾 Lyra backups",
+"Demandes, playlists suivies, invitations et réglages des comptes. La musique et les mots de passe n'y sont pas. Une par nuit, les 10 dernières sont gardées.": "Requests, followed playlists, invitations and account settings. Music and passwords are not included. One per night, the last 10 are kept.",
+"Sauvegarde": "Backup",
+"Aucune sauvegarde pour l'instant.": "No backup yet.",
+"Sauvegarder maintenant": "Back up now",
+"Télécharger": "Download",
+"Restaurer": "Restore",
+"Restaurer un fichier": "Restore a file",
+"Remplacer les données actuelles de Lyra par cette sauvegarde ? Les données actuelles sont d'abord sauvegardées. La musique ne change pas.": "Replace Lyra's current data with this backup? The current data is backed up first. The music does not change.",
+"Restauration en cours, Lyra redémarre…": "Restoring, Lyra is restarting…",
+"✅ Sauvegarde faite.": "✅ Backup done.",
+"Ce fichier n'est pas une sauvegarde de Lyra.": "This file is not a Lyra backup.",
+"Cette sauvegarde est trop grosse.": "This backup is too large.",
+"Cette sauvegarde est abîmée.": "This backup is damaged."
 }

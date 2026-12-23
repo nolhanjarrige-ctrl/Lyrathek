@@ -256,8 +256,9 @@ async function waitForLyra() {
     try {
       const r = await fetch("/api/me");
       if (!r.ok) continue;
-      await fetch("/api/login", { method: "POST", headers: { "X-Lyra": "1", "Content-Type": "application/json" },
+      const got = await fetch("/api/login", { method: "POST", headers: { "X-Lyra": "1", "Content-Type": "application/json" },
         body: JSON.stringify({ user: $("#user").value.trim(), pass: $("#pw").value }) });
+      if (got.status === 502) continue;          /* Navidrome redémarre */
       location.replace("/"); return;
     } catch (e) {}
   }

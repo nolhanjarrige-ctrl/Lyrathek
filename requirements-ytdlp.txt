@@ -1,0 +1,3 @@
+# À part : yt-dlp change souvent et se met à jour tout seul (voir install/update-ytdlp).
+# default : ce que YouTube demande aujourd'hui ; deno : le moteur JavaScript qui va avec
+yt-dlp[default,deno]

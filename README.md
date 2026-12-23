@@ -3,7 +3,7 @@
 Demander, ranger et écouter sa musique, chez soi, avec [Navidrome](https://www.navidrome.org/).
 
 > En construction : Lyra fonctionne et se règle dans le navigateur, en français et en anglais.
-> L'installation automatique (Proxmox, Docker) arrive ensuite.
+> Il s'installe sur Proxmox avec un script. L'image Docker arrive ensuite.
 
 On écrit un titre, on colle un lien ou on fait écouter un son. Lyra identifie le morceau, le
 télécharge, écrit ses tags et sa pochette, le range dans `Artiste/Album/` et prévient Navidrome.
@@ -22,15 +22,54 @@ Lyra est prévu pour un usage personnel. Vous êtes responsable de ce que vous t
 lentement exprès : 20 morceaux seuls par heure et par compte, 100 par heure en tout, et des pauses
 de 5 à 15 minutes dans les gros lots. Un morceau seul passe avant un gros lot.
 
+## Installer sur Proxmox
+
+Il faut Proxmox VE 8 ou plus récent. Copier `lyra-proxmox.sh` sur le serveur, puis dans son Shell,
+en root :
+
+```sh
+bash lyra-proxmox.sh
+```
+
+Le script montre ce qu'il va créer (un conteneur Debian non privilégié, avec Lyra et Navidrome),
+puis donne l'adresse à ouvrir dans le navigateur. Rien n'est créé avant la touche Entrée. La musique
+a son propre volume, `/music`, que les mises à jour ne touchent jamais.
+
+`install/build.sh` fabrique ce fichier. Pour installer sans questions, voir l'en-tête de
+[install/proxmox.sh](install/proxmox.sh). Sur un serveur Debian sans Proxmox, lancer en root
+`bash install/install.sh` depuis le dossier du code.
+
+### Au quotidien
+
+Dans la console du conteneur (ou `pct exec <numéro> -- lyra …` sur le serveur) :
+
+| Commande | Effet |
+|---|---|
+| `lyra status` | dit si tout fonctionne |
+| `lyra link` | redonne l'adresse de l'assistant |
+| `lyra logs` | montre le journal |
+| `lyra update <fichier>` | met à jour, après une sauvegarde ; revient seul en arrière si la nouvelle version ne démarre pas |
+| `lyra rollback` | revient à la version d'avant ; avec `--data`, à ses données aussi |
+| `lyra backup` | sauvegarde complète : Lyra, réglages, comptes Navidrome (pas la musique) |
+| `lyra restore <fichier>` | restaure une sauvegarde, même dans un conteneur neuf |
+| `lyra ytdlp` | met yt-dlp à jour tout de suite (il l'est aussi chaque nuit) |
+
+Depuis le serveur Proxmox, `bash lyra-proxmox.sh update <numéro>` met à jour avec la version jointe
+au fichier. L'onglet Admin sauvegarde et restaure aussi les données de Lyra. Pour la supervision,
+`/api/status` répond 200 si tout va bien et 503 si Navidrome ne répond plus.
+
+`lyra rollback` ne ramène pas Navidrome en arrière : sa base est sauvegardée avant chaque mise à jour,
+dans `/var/lib/navidrome/backup`.
+
 ## Lancer Lyra à la main
 
 Il faut Python 3.11 ou plus récent, `ffmpeg` et un Navidrome qui lit le même dossier de musique.
 
 ```sh
 python3 -m venv venv
-venv/bin/pip install -r requirements.txt
+venv/bin/pip install -r requirements.txt -r requirements-ytdlp.txt
 sudo mkdir -p /etc/lyra /var/lib/lyra /music     # à donner au compte qui lance Lyra
-venv/bin/python -m lyra
+PATH=$PWD/venv/bin:$PATH venv/bin/python -m lyra
 ```
 
 Au premier démarrage, Lyra affiche une adresse avec un code. On l'ouvre dans le navigateur (port
@@ -59,6 +98,7 @@ Tous les réglages sont décrits dans [lyra.env.example](lyra.env.example).
 | `config.py` | tous les réglages, lus à un seul endroit |
 | `core.py` | d'une demande à un morceau tagué : identifier, vérifier, télécharger |
 | `library.py` | ranger, retrouver, mettre à la corbeille, paroles, relecture par Navidrome |
+| `backup.py` | sauvegarde et restauration des données |
 | `setup.py`, `setup.html` | l'assistant de démarrage |
 | `pace.py` | accord pour télécharger, limites par heure et pauses |
 | `i18n.py`, `locales/` | les langues : le français est dans le code, les autres dans `locales/` |

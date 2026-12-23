@@ -1,0 +1,293 @@
+#!/usr/bin/env bash
+# Crée un conteneur Proxmox avec Lyra et Navidrome, ou met à jour un Lyra installé
+# ainsi. À lancer en root sur le serveur Proxmox VE (8 ou plus récent) :
+#
+#   bash lyra-proxmox.sh                      installer
+#   bash lyra-proxmox.sh update <numéro>      mettre à jour le conteneur
+#
+# Sans questions : LYRA_YES=1, et au besoin LYRA_CTID, LYRA_HOSTNAME, LYRA_STORAGE,
+# LYRA_DISK et LYRA_MUSIC_DISK (Go), LYRA_RAM (Mo), LYRA_CORES, LYRA_BRIDGE, LYRA_VLAN,
+# LYRA_IP (dhcp ou 192.0.2.10/24), LYRA_GATEWAY, LYRA_DNS, LYRA_WITH_NAVIDROME (1 ou 0).
+# Les réglages de Lyra (LYRA_LANGUAGE, LYRA_NAVIDROME_USER, LYRA_NAVIDROME_PASSWORD…)
+# sont transmis au conteneur : avec un compte, l'assistant n'est plus nécessaire.
+# shellcheck disable=SC1111,SC2015,SC2086,SC2329
+set -euo pipefail
+umask 022                                    # pct create extrait le modèle avec ce masque
+export LC_ALL=C.UTF-8 PERL_BADLANG=0
+
+UI_LANG=${LYRA_LANGUAGE:-}
+[ -n "$UI_LANG" ] || case "${LANG:-}" in fr*) UI_LANG=fr ;; esac
+t() { if [ "$UI_LANG" = fr ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+say() { printf '  %s\n' "$(t "$1" "$2")"; }
+die() { printf '\n  ✗ %s\n' "$(t "$1" "$2")" >&2; exit 1; }
+
+YES=${LYRA_YES:-0}
+if [ "$YES" != 1 ] && ! { : </dev/tty; } 2>/dev/null; then
+  die "Pas de clavier disponible : ajoute LYRA_YES=1 pour installer sans questions." \
+    "No keyboard available: add LYRA_YES=1 to install without questions."
+fi
+ask() {                                      # ask VARIABLE "question" "question en"
+  local answer
+  printf '  %s [%s] : ' "$(t "$2" "$3")" "${!1}"
+  read -r answer </dev/tty
+  [ -z "$answer" ] || printf -v "$1" '%s' "$answer"
+}
+
+WORK=$(mktemp -d)
+CREATED=
+finish() {
+  local rc=$?
+  rm -rf "$WORK"
+  if [ $rc != 0 ] && [ -n "$CREATED" ]; then
+    printf '\n'
+    say "L'installation s'est arrêtée. Le conteneur $CREATED est resté en place pour comprendre pourquoi." \
+      "The installation stopped. Container $CREATED was left in place to find out why."
+    say "Pour l'effacer et recommencer : pct stop $CREATED; pct destroy $CREATED" \
+      "To delete it and start again: pct stop $CREATED; pct destroy $CREATED"
+  fi
+}
+trap finish EXIT
+
+# Le code de Lyra : LYRA_SOURCE (fichier ou adresse https), sinon celui joint à la
+# fin de ce fichier par install/build.sh
+fetch_code() {
+  local out=$WORK/lyra.tar.gz line
+  case "${LYRA_SOURCE:-}" in
+    https://*) curl -fsSL --retry 3 -o "$out" "$LYRA_SOURCE" ;;
+    ?*) cp "$LYRA_SOURCE" "$out" ;;
+    *)
+      line=$(grep -an -m1 '^__LYRA__$' "$0" 2>/dev/null | cut -d: -f1 || true)
+      [ -n "$line" ] || die "Le code de Lyra n'est pas joint à ce fichier : utilise lyra-proxmox.sh, ou donne LYRA_SOURCE." \
+        "Lyra's code is not attached to this file: use lyra-proxmox.sh, or set LYRA_SOURCE."
+      tail -n "+$((line + 1))" "$0" | base64 -d > "$out" ;;
+  esac
+  gzip -t "$out" 2>/dev/null || die "Le fichier est incomplet : copie-le de nouveau." "The file is incomplete: copy it again."
+}
+
+inside() { pct exec "$CTID" -- env LC_ALL=C.UTF-8 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin "$@"; }
+
+[ "$(id -u)" = 0 ] || die "Lance cette commande en root." "Run this command as root."
+command -v pct >/dev/null && command -v pveversion >/dev/null ||
+  die "Ce script se lance sur le serveur Proxmox lui-même (menu du serveur, puis Shell)." \
+    "This script runs on the Proxmox server itself (server menu, then Shell)."
+ARCH=$(dpkg --print-architecture)
+PVE=$(pveversion | sed -n 's|^pve-manager/\([0-9]*\).*|\1|p')
+[ "${PVE:-0}" -ge 8 ] || die "Proxmox VE 8 ou plus récent est nécessaire." "Proxmox VE 8 or newer is required."
+
+# --- Mise à jour ---------------------------------------------------------------------
+if [ "${1:-}" = update ]; then
+  CTID=${2:-}
+  [[ $CTID =~ ^[0-9]+$ ]] && pct status "$CTID" >/dev/null 2>&1 ||
+    die "Donne le numéro du conteneur de Lyra : update 120" "Give the number of Lyra's container: update 120"
+  inside test -x /usr/local/bin/lyra || die "Lyra n'est pas dans le conteneur $CTID, ou il est arrêté." \
+    "Lyra is not in container $CTID, or it is stopped."
+  fetch_code
+  pct push "$CTID" "$WORK/lyra.tar.gz" /root/lyra.tar.gz
+  inside /usr/local/bin/lyra update /root/lyra.tar.gz
+  inside rm -f /root/lyra.tar.gz
+  exit 0
+fi
+[ $# = 0 ] || die "Commande inconnue : $1" "Unknown command: $1"
+
+# --- Installation : réglages de départ -------------------------------------------------
+fetch_code
+printf '\n  ✦ Lyra\n\n'
+if [ -z "$UI_LANG" ]; then
+  UI_LANG=en
+  if [ "$YES" != 1 ]; then
+    CHOICE=1
+    ask CHOICE "1 = English, 2 = Français" "1 = English, 2 = Français"
+    case "$CHOICE" in 2|f*|F*) UI_LANG=fr ;; esac
+  fi
+fi
+
+# Les emplacements qui acceptent un conteneur : nom et place libre (Kio)
+stores() { pvesm status --content "$1" 2>/dev/null | awk 'NR > 1 && $3 == "active" {print $1, $6}'; }
+pick_store() {                               # le premier des noms préférés, sinon le plus libre
+  local list=$1 name; shift
+  for name in "$@"; do
+    if awk -v n="$name" '$1 == n {f = 1} END {exit !f}' <<<"$list"; then echo "$name"; return; fi
+  done
+  sort -k2 -n -r <<<"$list" | awk 'NR == 1 {print $1}'
+}
+ROOT_STORES=$(stores rootdir)
+[ -n "$ROOT_STORES" ] || die "Aucun stockage n'accepte de conteneur. Active « Conteneur » dans Centre de données > Stockage." \
+  "No storage accepts containers. Enable “Container” in Datacenter > Storage."
+TPL_STORES=$(stores vztmpl)
+[ -n "$TPL_STORES" ] || die "Aucun stockage n'accepte de modèle. Active « Modèle de conteneur » dans Centre de données > Stockage." \
+  "No storage accepts templates. Enable “Container template” in Datacenter > Storage."
+TPL_STORE=$(pick_store "$TPL_STORES" local)
+BRIDGES=$(ip -o link show type bridge 2>/dev/null | awk -F': ' '{print $2}' | grep -v '^fwbr' || true)
+
+CTID=${LYRA_CTID:-$(pvesh get /cluster/nextid)}
+NAME=${LYRA_HOSTNAME:-lyra}
+STORE=${LYRA_STORAGE:-$(pick_store "$ROOT_STORES" local-lvm local-zfs)}
+DISK=${LYRA_DISK:-8}
+MUSIC=${LYRA_MUSIC_DISK:-32}
+RAM=${LYRA_RAM:-1024}
+CORES=${LYRA_CORES:-2}
+BRIDGE=${LYRA_BRIDGE:-$(grep -x vmbr0 <<<"$BRIDGES" || head -n 1 <<<"$BRIDGES")}
+VLAN=${LYRA_VLAN:-}
+IP=${LYRA_IP:-dhcp}
+GATEWAY=${LYRA_GATEWAY:-}
+DNS=${LYRA_DNS:-}
+WITH_ND=${LYRA_WITH_NAVIDROME:-1}
+
+summary() {
+  local nd; nd=$(t "installé avec Lyra" "installed with Lyra")
+  [ "$WITH_ND" = 1 ] || nd=$(t "le tien, ailleurs" "yours, elsewhere")
+  cat <<S
+  $(t "Conteneur" "Container")      $CTID ($NAME)
+  $(t "Stockage " "Storage  ")      $STORE
+  $(t "Musique  " "Music    ")      $MUSIC $(t "Go (agrandissable plus tard)" "GB (can grow later)")
+  $(t "Système  " "System   ")      $DISK $(t "Go" "GB"), $RAM $(t "Mo de mémoire" "MB of memory"), $CORES $(t "cœurs" "cores")
+  $(t "Réseau   " "Network  ")      $BRIDGE${VLAN:+, VLAN $VLAN}, $([ "$IP" = dhcp ] && t "adresse automatique" "automatic address" || echo "$IP")${GATEWAY:+, $(t "passerelle" "gateway") $GATEWAY}
+  Navidrome      $nd
+
+S
+}
+
+# Vide si tout va bien, sinon ce qu'il faut corriger
+wrong() {
+  local ipre='^([0-9]{1,3}\.){3}[0-9]{1,3}' free n
+  [[ $CTID =~ ^[1-9][0-9]{2,8}$ ]] && pvesh get /cluster/nextid --vmid "$CTID" >/dev/null 2>&1 ||
+    { t "Le numéro $CTID est déjà pris ou n'est pas valide." "Number $CTID is already used or not valid."; return; }
+  [[ $NAME =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$ ]] ||
+    { t "Le nom ne peut contenir que des lettres, des chiffres et des tirets." "The name can only contain letters, digits and hyphens."; return; }
+  for n in "$DISK" "$MUSIC" "$RAM" "$CORES"; do
+    [[ $n =~ ^[1-9][0-9]{0,6}$ ]] || { t "« $n » n'est pas un nombre entier." "“$n” is not a whole number."; return; }
+  done
+  [ "$DISK" -ge 5 ] || { t "Le système a besoin de 5 Go au moins." "The system needs at least 5 GB."; return; }
+  [ "$RAM" -ge 1024 ] || { t "Lyra a besoin de 1024 Mo de mémoire au moins." "Lyra needs at least 1024 MB of memory."; return; }
+  free=$(awk -v n="$STORE" '$1 == n {print int($2 / 1048576)}' <<<"$ROOT_STORES")
+  [ -n "$free" ] || { t "Le stockage $STORE n'existe pas ou n'accepte pas de conteneur. Possibles : $(awk '{print $1}' <<<"$ROOT_STORES" | xargs)." \
+    "Storage $STORE does not exist or does not accept containers. Possible: $(awk '{print $1}' <<<"$ROOT_STORES" | xargs)."; return; }
+  [ $((DISK + MUSIC)) -le "$free" ] || { t "Il reste $free Go sur $STORE, il en faut $((DISK + MUSIC)). Baisse la place pour la musique ou change de stockage." \
+    "$STORE has $free GB left, $((DISK + MUSIC)) are needed. Lower the space for music or change storage."; return; }
+  [ -n "$BRIDGE" ] && ip link show "$BRIDGE" >/dev/null 2>&1 ||
+    { t "Le réseau « $BRIDGE » n'existe pas. Possibles : $(xargs <<<"$BRIDGES")." "Network “$BRIDGE” does not exist. Possible: $(xargs <<<"$BRIDGES")."; return; }
+  [[ $VLAN =~ ^[0-9]{0,4}$ ]] || { t "Le VLAN doit être un nombre." "The VLAN must be a number."; return; }
+  if [ "$IP" != dhcp ]; then
+    [[ $IP =~ $ipre/[0-9]{1,2}$ ]] || { t "L'adresse doit ressembler à 192.0.2.10/24, ou dhcp." "The address must look like 192.0.2.10/24, or dhcp."; return; }
+    [[ $GATEWAY =~ $ipre$ ]] || { t "Avec une adresse fixe, donne aussi la passerelle (l'adresse de ta box)." \
+      "With a fixed address, also give the gateway (your router's address)."; return; }
+  fi
+  [[ -z $DNS || $DNS =~ $ipre( |$) ]] || { t "Le DNS doit être une adresse IP." "The DNS must be an IP address."; return; }
+}
+
+change() {
+  say "Entrée garde la valeur entre crochets." "Enter keeps the value in brackets."
+  ask CTID "Numéro du conteneur" "Container number"
+  ask NAME "Nom" "Name"
+  ask STORE "Stockage ($(awk '{print $1}' <<<"$ROOT_STORES" | xargs))" "Storage ($(awk '{print $1}' <<<"$ROOT_STORES" | xargs))"
+  ask MUSIC "Place pour la musique, en Go (10 Go = environ 2000 morceaux)" "Space for music, in GB (10 GB = about 2000 songs)"
+  ask RAM "Mémoire, en Mo" "Memory, in MB"
+  ask CORES "Cœurs de processeur" "Processor cores"
+  ask BRIDGE "Réseau ($(xargs <<<"$BRIDGES"))" "Network ($(xargs <<<"$BRIDGES"))"
+  ask VLAN "VLAN (vide si tu ne sais pas)" "VLAN (empty if unsure)"
+  ask IP "Adresse : dhcp, ou par exemple 192.0.2.10/24" "Address: dhcp, or for example 192.0.2.10/24"
+  if [ "$IP" = dhcp ]; then GATEWAY=; else ask GATEWAY "Passerelle (l'adresse de ta box)" "Gateway (your router's address)"; fi
+  ask DNS "Serveur DNS (vide = celui de Proxmox)" "DNS server (empty = Proxmox's)"
+  ask WITH_ND "Installer Navidrome avec Lyra : 1 = oui, 0 = j'en ai déjà un" "Install Navidrome with Lyra: 1 = yes, 0 = I already have one"
+  printf '\n'
+}
+
+while :; do
+  summary
+  BAD=$(wrong)
+  if [ "$YES" = 1 ]; then
+    [ -z "$BAD" ] || die "$BAD" "$BAD"
+    break
+  fi
+  if [ -n "$BAD" ]; then printf '  ✗ %s\n\n' "$BAD"; change; continue; fi
+  CHOICE=
+  printf '  %s ' "$(t "Entrée = installer, m = modifier, q = quitter :" "Enter = install, m = change, q = quit:")"
+  read -r CHOICE </dev/tty
+  case "$CHOICE" in q|Q) exit 0 ;; m|M) printf '\n'; change ;; '') break ;; esac
+done
+
+# --- Création --------------------------------------------------------------------------
+LOG=/var/log/lyra-proxmox-$CTID.log
+: > "$LOG"; chmod 600 "$LOG"
+step() {
+  local text; text=$(t "$1" "$2"); shift 2
+  printf '  … %s' "$text"
+  if "$@" >>"$LOG" 2>&1; then printf '\r  ✓ %s\n' "$text"; return 0; fi
+  printf '\r  ✗ %s\n\n' "$text"; tail -n 10 "$LOG" | sed 's/^/    /'
+  printf '\n'; say "Détail complet : $LOG" "Full log: $LOG"
+  exit 1
+}
+
+# Debian 13 demande un Proxmox 9 : la 12 convient aux deux
+DEBIAN=13; [ "$PVE" -ge 9 ] || DEBIAN=12
+template() {
+  pveam update || true                       # sans réseau, un modèle déjà là suffit
+  TEMPLATE=$({ pveam available --section system | awk '{print $2}'
+    pveam list "$TPL_STORE" | awk 'NR > 1 {sub(/.*vztmpl\//, "", $1); print $1}'; } |
+    grep -E "^debian-$DEBIAN-standard_.*_$ARCH\.tar\." | sort -V | tail -n 1)
+  [ -n "$TEMPLATE" ] || { echo "Aucun modèle Debian $DEBIAN pour $ARCH."; return 1; }
+  # Pas de « grep -q » après pveam : il le couperait en pleine écriture
+  case "$(pveam list "$TPL_STORE")" in *"/$TEMPLATE "*) ;; *) pveam download "$TPL_STORE" "$TEMPLATE" ;; esac
+}
+create() {
+  local net="name=eth0,bridge=$BRIDGE,ip=$IP${GATEWAY:+,gw=$GATEWAY}${VLAN:+,tag=$VLAN}"
+  pct create "$CTID" "$TPL_STORE:vztmpl/$TEMPLATE" --hostname "$NAME" --ostype debian --arch "$ARCH" \
+    --unprivileged 1 --features nesting=1 --cores "$CORES" --memory "$RAM" --swap 512 \
+    --rootfs "$STORE:$DISK" --mp0 "$STORE:$MUSIC,mp=/music,backup=1" --net0 "$net" \
+    ${DNS:+--nameserver "$DNS"} --timezone host --onboot 1 --tags lyra || return 1
+  CREATED=$CTID
+  pct start "$CTID"
+}
+online() {
+  for _ in $(seq 45); do
+    if inside getent ahosts deb.debian.org; then return 0; fi
+    sleep 2
+  done
+  echo "Le conteneur n'a pas accès à Internet : vérifie le réseau $BRIDGE, l'adresse et le DNS."
+  echo "The container has no Internet access: check network $BRIDGE, the address and the DNS."
+  return 1
+}
+upgrade() { inside env DEBIAN_FRONTEND=noninteractive sh -c 'apt-get update && apt-get -y upgrade'; }
+send() {
+  # Tout réglage LYRA_* de Lyra va au conteneur dans un fichier : un mot de passe ne
+  # doit pas apparaître dans la liste des programmes
+  local v
+  (umask 077
+    for v in $(compgen -e | grep '^LYRA_' | grep -Ev '^LYRA_(YES|SOURCE|CTID|HOSTNAME|STORAGE|DISK|MUSIC_DISK|RAM|CORES|BRIDGE|VLAN|IP|GATEWAY|DNS|WITH_NAVIDROME|LANGUAGE)$' || true); do
+      printf '%s=%q\n' "$v" "${!v}"
+    done > "$WORK/answers"
+    printf 'LYRA_LANGUAGE=%s\nLYRA_WITH_NAVIDROME=%s\n' "$UI_LANG" "$WITH_ND" >> "$WORK/answers")
+  pct push "$CTID" "$WORK/answers" /root/lyra-answers --perms 600 &&
+    pct push "$CTID" "$WORK/lyra.tar.gz" /root/lyra.tar.gz &&
+    inside sh -c 'rm -rf /root/lyra && tar -C /root --no-same-owner -xzf /root/lyra.tar.gz'
+}
+
+printf '\n'
+step "Modèle Debian $DEBIAN" "Debian $DEBIAN template" template
+step "Création du conteneur $CTID" "Creating container $CTID" create
+step "Connexion à Internet" "Internet connection" online
+step "Mises à jour de Debian" "Debian updates" upgrade
+step "Envoi de Lyra" "Sending Lyra" send
+printf '\n'
+RC=0
+inside env LYRA_ANSWERS=/root/lyra-answers bash /root/lyra/install/install.sh || RC=$?
+inside rm -rf /root/lyra /root/lyra.tar.gz /root/lyra-answers || true
+[ $RC = 0 ] || exit 1
+CREATED=
+
+LINK=$(inside /usr/local/bin/lyra link | tail -n 1 | sed 's/^ *//')
+SITE=${LINK%%\?*}; SITE=${SITE##*: }
+pct set "$CTID" --description "$(printf '# Lyra\n\n%s\n\n%s' "$SITE" \
+  "$(t "Commandes, dans la console du conteneur : \`lyra status\`, \`lyra link\`, \`lyra backup\`, \`lyra help\`." \
+    "Commands, in the container's console: \`lyra status\`, \`lyra link\`, \`lyra backup\`, \`lyra help\`.")")" >>"$LOG" 2>&1 || true
+
+printf '\n'
+case "$LINK" in
+  http*) say "Ouvre cette adresse dans ton navigateur pour terminer :" "Open this address in your browser to finish:"
+    printf '\n    %s\n\n' "$LINK"
+    say "Elle contient un code : ne la partage pas. Pour la revoir : pct exec $CTID -- lyra link" \
+      "It contains a code: do not share it. To see it again: pct exec $CTID -- lyra link" ;;
+  *) printf '  %s\n' "$LINK" ;;
+esac
+say "Agrandir la place pour la musique : pct resize $CTID mp0 +10G" "To add space for music: pct resize $CTID mp0 +10G"
+exit 0

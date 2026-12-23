@@ -35,7 +35,7 @@ from pathlib import Path
 from mutagen import File as MutagenFile
 from mutagen import MutagenError
 
-from . import (__version__, config, core, db, i18n, library, navidrome, pace,
+from . import (__version__, backup, config, core, db, i18n, library, navidrome, pace,
                playlist_cover)
 from .i18n import tr
 from . import fetes as FT            # playlists de fêtes
@@ -2526,6 +2526,10 @@ def nightly():
             continue
         done = now.date()
         print("[playlists] tâches de nuit", flush=True)
+        try:
+            backup.create()
+        except Exception as e:
+            print(f"[sauvegarde] {e}", flush=True)
         enqueue("", lambda _u: core.purge_pending())
         for user in list(TOKENS.data):
             i18n.set_lang(lang_of(user))
@@ -2775,7 +2779,8 @@ def admin_view():
     busy = busy_info("")
     return {"users": out, "queue": WORK.waiting(),
             "running": _STATE["current"], "busy": busy["busy"], "fetes": fetes_view(),
-            "downloads": downloads_view()}
+            "downloads": downloads_view(),
+            "backups": backup.listing()}
 
 
 # --- HTTP --------------------------------------------------------------------
@@ -2847,7 +2852,7 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "LyraWeb"
 
     def log_message(self, fmt, *args):     # journal plus sobre
-        if not self.path.startswith(("/api/feed", "/api/preview")):
+        if not self.path.startswith(("/api/feed", "/api/preview", "/api/status")):
             print(f"[web] {self.client_ip()} {fmt % args}", flush=True)
 
     def client_ip(self):
@@ -2925,6 +2930,8 @@ class Handler(BaseHTTPRequestHandler):
             except FileNotFoundError:
                 return self._send(500, "web.html manquant",
                                   "text/plain; charset=utf-8")
+        if path == "/api/status":
+            return self.api_status()
         if path == "/manifest.webmanifest":
             return self._send(200, {**MANIFEST, "lang": i18n.lang()}, "application/manifest+json")
         if path == "/icon.svg":
@@ -2967,6 +2974,8 @@ class Handler(BaseHTTPRequestHandler):
             if user not in WEB_ADMINS:
                 return self._send(403, {"error": tr("réservé aux admins")})
             return self._send(200, admin_view())
+        if path == "/api/admin/backup":
+            return self.api_backup_get(user)
         if path == "/api/playlists":
             return self._send(200, playlists_view(user))
         if path == "/api/admin/invites":
@@ -3018,6 +3027,13 @@ class Handler(BaseHTTPRequestHandler):
                     why = core.test_download()
                     return self._send(200, {"ok": not why, "why": why})
                 return self.api_downloads(user, bool(self._json_body().get("on")))
+            if path in ("/api/admin/backup", "/api/admin/restore"):
+                if user not in WEB_ADMINS:
+                    return self._send(403, {"error": tr("réservé aux admins")})
+                if path.endswith("backup"):
+                    backup.create()
+                    return self._send(200, {"backups": backup.listing()})
+                return self.api_restore(user)
             if path == "/api/action":
                 return self.api_action(user)
             if path == "/api/key":
@@ -3313,6 +3329,55 @@ class Handler(BaseHTTPRequestHandler):
         if left:
             raise ValueError(tr("L'envoi a été coupé. Réessaie."))
         return tmp
+
+    def api_status(self):
+        """Pour la supervision, sans compte : 200 si tout répond, 503 sinon.
+        Ne dit rien de la bibliothèque ni des comptes."""
+        up = navidrome.answers()
+        return self._send(200 if up else 503, {"status": "ok" if up else "error",
+                                               "version": __version__, "navidrome": up})
+
+    def api_backup_get(self, user):
+        """Une sauvegarde à garder ailleurs."""
+        if user not in WEB_ADMINS:
+            return self._send(403, {"error": tr("réservé aux admins")})
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        name = (q.get("name") or [""])[0]
+        if name not in [b["name"] for b in backup.listing()]:
+            return self._send(404, {"error": tr("introuvable")})
+        with open(backup.FOLDER / name, "rb") as f:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/zip")
+            self.send_header("Content-Length", str(os.fstat(f.fileno()).st_size))
+            self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            shutil.copyfileobj(f, self.wfile)
+
+    def api_restore(self, user):
+        """Restaure une sauvegarde du serveur (?name=) ou envoyée, puis relance Lyra."""
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        name = (q.get("name") or [""])[0]
+        if name:
+            if name not in [b["name"] for b in backup.listing()]:
+                return self._send(404, {"error": tr("introuvable")})
+            backup.restore(backup.FOLDER / name)
+        else:
+            n = int(self.headers.get("Content-Length") or 0)
+            if n <= 0:
+                raise ValueError(tr("rien reçu"))
+            if n > backup.MAX_SIZE:
+                raise ValueError(tr("Cette sauvegarde est trop grosse."))
+            tmp = self._receive(n, ".zip")
+            try:
+                backup.restore(tmp)
+            finally:
+                Path(tmp).unlink(missing_ok=True)
+        print(f"[web] restauration demandée par {user} : Lyra redémarre", flush=True)
+        self._send(200, {"ok": True})
+        threading.Timer(1, lambda: os.execv(
+            sys.executable, [sys.executable, *sys.orig_argv[1:]])).start()
 
     def api_downloads(self, user, on):
         """L'administrateur active ou coupe les téléchargements."""

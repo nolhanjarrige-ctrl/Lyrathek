@@ -58,6 +58,15 @@ def is_new(url):
     return m[1] == "true" if m else None
 
 
+def answers():
+    """Navidrome répond-il ? (sans compte)"""
+    try:
+        with urllib.request.urlopen(config.NAVIDROME_URL + "/ping", timeout=5) as r:
+            return r.status == 200
+    except (OSError, ValueError):
+        return False
+
+
 def create_first(url, user, password):
     """Premier compte, administrateur. Navidrome refuse dès qu'un compte existe."""
     return request(url, "/auth/createAdmin", {"username": user, "password": password})

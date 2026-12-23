@@ -98,7 +98,7 @@ textarea{resize:none;min-height:52px;max-height:140px}
 /* Invitations (onglet Admin) */
 .inv-form{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .inv-form input{flex:1;min-width:140px}
-.inv-form select{background:rgba(5,6,15,.6);color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit}
+.inv-form select,#bkList{background:rgba(5,6,15,.6);color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit}
 .inv{padding:10px 0;border-top:1px solid var(--line)}
 .inv .acts{display:flex;gap:6px;margin-top:6px}
 .inv .acts .btn{flex:1}
@@ -1374,7 +1374,7 @@ async function loadAdmin() {
   box.innerHTML = `<div class="hint">${T`Chargement…`}</div>`;
   try {
     const r = await api("/api/admin");
-    box.innerHTML = `<div class="card" id="invites" style="margin-bottom:12px"><div class="hint">${T`Chargement…`}</div></div>` + downloadsHtml(r.downloads) + fetesHtml(r.fetes) +
+    box.innerHTML = `<div class="card" id="invites" style="margin-bottom:12px"><div class="hint">${T`Chargement…`}</div></div>` + downloadsHtml(r.downloads) + backupsHtml(r.backups) + fetesHtml(r.fetes) +
       `<div class="card" style="margin-bottom:12px"><b>${T`File d'attente`}</b> : ${r.running ? T`en cours pour ${esc(r.running)}` : T`libre`}${r.queue ? T` · ${r.queue} en attente` : ""}</div>` +
       (r.users.length ? r.users.map(u => `<details class="card urow"><summary><div style="flex:1">
           <div class="u">${esc(u.user)}</div><div class="hint">${T`vu ${ago(u.last)}`}</div>
@@ -1392,6 +1392,50 @@ async function loadAdmin() {
     loadInvites();
   } catch (err) { box.innerHTML = `<div class="err">${esc(err.message)}</div>`; }
 }
+
+/* ---- Admin : sauvegardes ---- */
+function backupsHtml(list) {
+  const when = ts => new Date(ts * 1000).toLocaleString(LOCALE, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return `<div class="card" id="bkBox" style="margin-bottom:12px"><b>${T`💾 Sauvegardes de Lyra`}</b>
+    <div class="hint" style="margin-top:4px">${T`Demandes, playlists suivies, invitations et réglages des comptes. La musique et les mots de passe n'y sont pas. Une par nuit, les 10 dernières sont gardées.`}</div>
+    ${list.length ? `<select id="bkList" aria-label="${T`Sauvegarde`}" style="margin-top:8px;width:100%">${list.map(b => `<option value="${esc(b.name)}">${esc(when(b.ts))} · ${Math.ceil(b.size / (b.size < 1e6 ? 1e3 : 1e6)).toLocaleString(LOCALE, { style: "unit", unit: b.size < 1e6 ? "kilobyte" : "megabyte" })}</option>`).join("")}</select>` : `<div class="hint" style="margin-top:6px">${T`Aucune sauvegarde pour l'instant.`}</div>`}
+    <div class="acts" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn small" data-bk="new">${T`Sauvegarder maintenant`}</button>
+      ${list.length ? `<button class="btn ghost small" data-bk="get">${T`Télécharger`}</button><button class="btn ghost small" data-bk="back">${T`Restaurer`}</button>` : ""}
+      <button class="btn ghost small" data-bk="file">${T`Restaurer un fichier`}</button></div>
+    <input type="file" id="bkFile" accept=".zip,application/zip" class="hidden">
+    <div class="hint" id="bkRes" role="status" style="margin-top:6px"></div></div>`;
+}
+async function restoreBackup(query, opts) {
+  if (!confirm(T`Remplacer les données actuelles de Lyra par cette sauvegarde ? Les données actuelles sont d'abord sauvegardées. La musique ne change pas.`)) return;
+  $("#bkRes").textContent = T`Restauration en cours, Lyra redémarre…`;
+  try { await api("/api/admin/restore" + query, opts); }
+  catch (err) { $("#bkRes").textContent = err.message; return; }
+  for (let i = 0; i < 40; i++) {
+    await new Promise(ok => setTimeout(ok, 1500));
+    try { await fetch("/api/me"); location.reload(); return; } catch (e) {}
+  }
+}
+$("#admin").addEventListener("click", async e => {
+  const b = e.target.closest("[data-bk]");
+  if (!b) return;
+  const name = $("#bkList") ? encodeURIComponent($("#bkList").value) : "";
+  if (b.dataset.bk === "file") $("#bkFile").click();
+  else if (b.dataset.bk === "get") location.href = "/api/admin/backup?name=" + name;
+  else if (b.dataset.bk === "back") restoreBackup("?name=" + name, { body: {} });
+  else {
+    b.disabled = true;
+    try {
+      $("#bkBox").outerHTML = backupsHtml((await api("/api/admin/backup", { body: {} })).backups);
+      $("#bkRes").textContent = T`✅ Sauvegarde faite.`;
+    } catch (err) { $("#bkRes").textContent = err.message; b.disabled = false; }
+  }
+});
+$("#admin").addEventListener("change", e => {
+  if (e.target.id !== "bkFile" || !e.target.files[0]) return;
+  const f = e.target.files[0]; e.target.value = "";
+  restoreBackup("", { body: f, raw: true });
+});
 
 /* ---- Admin : téléchargements ---- */
 function downloadsHtml(d) {

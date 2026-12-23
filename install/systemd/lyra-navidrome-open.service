@@ -1,0 +1,6 @@
+[Unit]
+Description=Ouvre Navidrome au réseau une fois son administrateur créé
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/lyra/current/install/lyra open-navidrome
