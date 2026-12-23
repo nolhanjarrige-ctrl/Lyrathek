@@ -12,3 +12,5 @@ music
 tests
 compose*.yaml
 docker/Caddyfile
+docs
+*.md

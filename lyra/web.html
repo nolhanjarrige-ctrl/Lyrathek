@@ -11,9 +11,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg">
 <link rel="apple-touch-icon" href="/icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="/f/fonts.css" rel="stylesheet">
 <style>
 :root{
   --space:#05060f; --space-2:#090c1c;
@@ -1554,7 +1552,7 @@ async function loadMe() {
   }
   try{
     var sc=document.createElement("script");
-    sc.src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+    sc.src="/f/qrcode.js";
     sc.onload=function(){try{new QRCode(box,{text:url,width:150,height:150,colorDark:"#05060f",colorLight:"#ffffff"})}catch(e){noQr()}};
     sc.onerror=noQr; document.head.appendChild(sc);
   }catch(e){noQr()}

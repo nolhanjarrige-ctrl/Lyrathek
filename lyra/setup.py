@@ -22,7 +22,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import __version__, config, core, i18n, navidrome
+from . import __version__, config, core, files, i18n, navidrome
 from .i18n import tr
 
 PAGE = Path(__file__).resolve().parent / "setup.html"
@@ -292,15 +292,15 @@ class Handler(BaseHTTPRequestHandler):
     def _send(self, status, body, ctype="application/json; charset=utf-8", headers=None):
         if isinstance(body, dict):
             body = json.dumps(body, ensure_ascii=False)
-        body = body.encode("utf-8")
+        if isinstance(body, str):
+            body = body.encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
-        for k, v in (headers or {}).items():
+        for k, v in {"Cache-Control": "no-store", **(headers or {})}.items():
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
@@ -316,6 +316,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/":
             return self._send(200, i18n.page(PAGE.read_text(encoding="utf-8")),
                               "text/html; charset=utf-8")
+        if served := files.find(url.path):
+            return self._send(200, *served)
         if url.path == "/icon.svg":
             from .web import ICON
             return self._send(200, ICON, "image/svg+xml")

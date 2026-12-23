@@ -1,5 +1,6 @@
 # Fonctions communes à install.sh et à la commande lyra.
 # shellcheck shell=bash disable=SC2034,SC1111
+RELEASES=https://github.com/nolhanjarrige-ctrl/Lyrathek/releases/latest/download
 BASE=/opt/lyra
 DATA=/var/lib/lyra
 ENV_FILE=/etc/lyra/lyra.env

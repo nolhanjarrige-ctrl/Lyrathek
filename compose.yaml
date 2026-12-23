@@ -1,5 +1,5 @@
 # Lyrathek et Navidrome. Dans ce dossier :
-#   docker compose up -d --build            démarrer
+#   docker compose up -d                    démarrer (--build : avec le code de ce dossier)
 #   docker compose exec lyra lyra link      adresse de l'assistant de démarrage
 #
 # Rien n'est à modifier ici : les réglages vont dans un fichier .env à côté (voir
@@ -10,7 +10,7 @@ name: lyrathek
 services:
   # Donne les dossiers au compte PUID:PGID, puis s'arrête. Le reste tourne sans root
   prepare:
-    image: ${LYRA_IMAGE:-lyrathek:local}
+    image: ${LYRA_IMAGE:-ghcr.io/nolhanjarrige-ctrl/lyrathek:latest}
     build: .
     command: prepare
     network_mode: none
@@ -22,7 +22,7 @@ services:
       - ${MUSIC_DIR:-./music}:/music
 
   lyra:
-    image: ${LYRA_IMAGE:-lyrathek:local}
+    image: ${LYRA_IMAGE:-ghcr.io/nolhanjarrige-ctrl/lyrathek:latest}
     build: .
     restart: unless-stopped
     depends_on:

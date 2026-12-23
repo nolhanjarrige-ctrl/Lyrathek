@@ -62,11 +62,14 @@ status() {
 }
 
 update() {
-  local from=${1:-${LYRA_SOURCE:-}} dir
-  [ -n "$from" ] || die "Lyrathek n'a pas encore d'adresse publique : donne le fichier de la nouvelle version, « lyra update fichier.tar.gz »." \
-    "Lyrathek has no public address yet: give the file of the new version, “lyra update file.tar.gz”."
+  local from=${1:-${LYRA_SOURCE:-$RELEASES/lyrathek.tar.gz}} dir
   dir=$(tmpdir)
-  case "$from" in https://*) curl -fsSL --retry 3 -o "$dir/lyra.tar.gz" "$from"; from=$dir/lyra.tar.gz ;; esac
+  case "$from" in https://*)
+    curl -fsSL --retry 3 -o "$dir/lyra.tar.gz" "$from" ||
+      die "Impossible de télécharger $from. Vérifie l'accès à Internet, ou donne un fichier : « lyra update fichier.tar.gz »." \
+        "Could not download $from. Check the Internet access, or give a file: “lyra update file.tar.gz”."
+    from=$dir/lyra.tar.gz ;;
+  esac
   mkdir "$dir/src"
   tar -C "$dir/src" --no-same-owner --strip-components=1 -xzf "$from" && [ -f "$dir/src/install/install.sh" ] ||
     die "Ce fichier n'est pas une version de Lyrathek." "This file is not a Lyrathek version."

@@ -1,172 +1,184 @@
 # Lyrathek
 
-Demander, ranger et écouter sa musique, chez soi, avec [Navidrome](https://www.navidrome.org/).
+**English** · [Français](README.fr.md)
 
-> En construction : Lyrathek fonctionne et se règle dans le navigateur, en français et en anglais.
-> Il s'installe sur Proxmox avec un script, ou partout ailleurs avec Docker.
+Request, organise and listen to your own music at home, with [Navidrome](https://www.navidrome.org/).
 
-On écrit un titre, on colle un lien ou on fait écouter un son. Lyrathek identifie le morceau, le
-télécharge, écrit ses tags et sa pochette, le range dans `Artiste/Album/` et prévient Navidrome.
-Quand Lyrathek n'est pas sûr, il demande : rien n'entre dans la bibliothèque sans accord.
+![The setup assistant and the request page](docs/apercu.png)
 
-Chaque compte choisit sa langue et sa présentation : le mode simple ne montre que Demander, Mes
-ajouts et Écouter. On peut aussi envoyer ses propres fichiers (MP3, M4A, FLAC, OGG, OPUS).
+> Version 0.1, the first one. It installs on Proxmox with a script, or anywhere else with Docker, and is
+> set up in the browser, in English or French.
 
-## Téléchargements
+- [Install on Proxmox](#install-on-proxmox)
+- [Install with Docker](#install-with-docker)
+- [Use music and a Navidrome you already have](#use-music-and-a-navidrome-you-already-have)
+- [Listening](#listening) · [Troubleshooting](#troubleshooting) · [Privacy](#privacy) · [License](#license)
 
-Ils sont coupés au départ. L'administrateur lit un avertissement puis les active lui-même, pendant
-l'installation ou dans l'onglet Admin. Sans eux, Lyrathek range les fichiers envoyés et garde les
-comptes, les playlists et l'écoute.
+Type a title, paste a link or let it hear a song. Lyrathek identifies the track, downloads it, writes its
+tags and cover, files it under `Artist/Album/` and tells Navidrome. When it is not sure, it asks: nothing
+enters the library without your consent.
 
-Lyrathek est prévu pour un usage personnel. Vous êtes responsable de ce que vous téléchargez. Lyrathek va
-lentement exprès : 20 morceaux seuls par heure et par compte, 100 par heure en tout, et des pauses
-de 5 à 15 minutes dans les gros lots. Un morceau seul passe avant un gros lot.
+Each account picks its language and layout: simple mode only shows Request, My additions and Listen. You
+can also upload your own files (MP3, M4A, FLAC, OGG, OPUS).
 
-## Installer sur Proxmox
+## Downloads
 
-Il faut Proxmox VE 8 ou plus récent. Copier `lyrathek-proxmox.sh` sur le serveur, puis dans son Shell,
-en root :
+They are off at first. The administrator reads a warning, then turns them on, during setup or in the Admin
+tab. Without them, Lyrathek still files uploaded music and keeps accounts, playlists and listening.
+
+Lyrathek is meant for personal use. You are responsible for what you download. It is slow on purpose:
+20 single tracks per hour and per account, 100 per hour overall, and 5 to 15 minute breaks in large
+batches. A single track goes ahead of a large batch.
+
+## Install on Proxmox
+
+You need Proxmox VE 8 or newer. In the server's Shell, as root:
 
 ```sh
-bash lyrathek-proxmox.sh
+curl -fLO https://github.com/nolhanjarrige-ctrl/Lyrathek/releases/latest/download/lyrathek-proxmox.sh && bash lyrathek-proxmox.sh
 ```
 
-Le script montre ce qu'il va créer (un conteneur Debian non privilégié, avec Lyrathek et Navidrome),
-puis donne l'adresse à ouvrir dans le navigateur. Rien n'est créé avant la touche Entrée. La musique
-a son propre volume, `/music`, que les mises à jour ne touchent jamais.
+The script shows what it will create (an unprivileged Debian container with Lyrathek and Navidrome), then
+gives the address to open in your browser. Nothing is created before you press Enter. Music has its own
+volume, `/music`, which updates never touch.
 
-`install/build.sh` fabrique ce fichier. Pour installer sans questions, voir l'en-tête de
-[install/proxmox.sh](install/proxmox.sh). Sur un serveur Debian sans Proxmox, lancer en root
-`bash install/install.sh` depuis le dossier du code.
+To install without questions, set variables before the command, for example
+`LYRA_YES=1 LYRA_LANGUAGE=en LYRA_MUSIC_DISK=100 bash lyrathek-proxmox.sh`. The top of
+[install/proxmox.sh](install/proxmox.sh) lists them all. On a Debian server without Proxmox, run
+`bash install/install.sh` as root from the code folder.
 
-### Utiliser une musique et un Navidrome déjà là
+### Use music and a Navidrome you already have
 
-**La musique est dans un dossier du serveur Proxmox** (disque branché, NAS déjà monté) : répondre `m` au
-script puis donner le dossier, ou `LYRA_MUSIC_FOLDER=/srv/musique`. Les morceaux restent où ils
-sont. Le compte de Lyrathek prend le numéro de celui à qui appartient le dossier ; le script ajoute au
-besoin les lignes `lxc.idmap` du conteneur et l'autorisation dans `/etc/subuid` et `/etc/subgid`.
+**The music is in a folder of the Proxmox server** (disk, or NAS already mounted): answer `m` to the script
+and give the folder, or set `LYRA_MUSIC_FOLDER=/srv/music`. Your tracks stay where they are. Lyrathek's
+account takes the number of the folder's owner; if needed, the script adds the container's `lxc.idmap`
+lines and the matching permission in `/etc/subuid` and `/etc/subgid`.
 
-- **Dossier qui appartient à root :** un conteneur non privilégié ne peut pas y écrire. Le script
-  propose de le donner à Lyrathek (`LYRA_MUSIC_CHOWN=1`) : seul le propriétaire des fichiers change.
-- **Partage Windows ou Samba monté par root :** le remonter avec les options `uid=101500,gid=101500`.
-- **Sauvegardes :** celles de Proxmox ne contiennent pas ce dossier.
+- **Folder owned by root:** an unprivileged container cannot write to it. The script offers to give it to
+  Lyrathek (`LYRA_MUSIC_CHOWN=1`): only the files' owner changes.
+- **Windows or Samba share mounted by root:** remount it with the options `uid=101500,gid=101500`.
+- **Backups:** Proxmox backups do not include this folder.
 
-**Navidrome est déjà installé ailleurs :** répondre `0` à « Installer Navidrome », ou
-`LYRA_WITH_NAVIDROME=0`. L'assistant demande son adresse et un compte administrateur. Lyrathek ne crée
-et ne change aucun compte de ce Navidrome pendant l'installation. Les deux doivent lire le même
-dossier : l'assistant compare et prévient si ce n'est pas le cas.
+**Navidrome is already installed elsewhere:** answer `0` to “Install Navidrome”, or set
+`LYRA_WITH_NAVIDROME=0`. The assistant asks for its address and an administrator account. Lyrathek neither
+creates nor changes accounts in that Navidrome during setup. Both must read the same folder: the assistant
+compares them and warns you if they do not.
 
-**Disque ou NAS débranché :** Lyrathek ne range plus rien tant que le dossier est vide, `lyra status` le
-dit et `/api/status` répond 503. Rebrancher, puis redémarrer le conteneur. Pour repartir exprès d'un
-dossier vidé à la main, y créer un dossier quelconque.
+**Disk or NAS unplugged:** Lyrathek files nothing while the folder is empty, `lyra status` says so and
+`/api/status` answers 503. Plug it back in, then restart the container. If you emptied the folder yourself,
+create any folder in it to start again.
 
-### Au quotidien
+### Day to day
 
-Dans la console du conteneur (ou `pct exec <numéro> -- lyra …` sur le serveur) :
+In the container's console (or `pct exec <number> -- lyra …` on the server):
 
-| Commande | Effet |
+| Command | What it does |
 |---|---|
-| `lyra status` | dit si tout fonctionne |
-| `lyra link` | redonne l'adresse de l'assistant |
-| `lyra logs` | montre le journal |
-| `lyra update <fichier>` | met à jour, après une sauvegarde ; revient seul en arrière si la nouvelle version ne démarre pas |
-| `lyra rollback` | revient à la version d'avant ; avec `--data`, à ses données aussi |
-| `lyra backup` | sauvegarde complète : Lyrathek, réglages, comptes Navidrome (pas la musique) |
-| `lyra restore <fichier>` | restaure une sauvegarde, même dans un conteneur neuf |
-| `lyra ytdlp` | met yt-dlp à jour tout de suite (il l'est aussi chaque nuit) |
+| `lyra status` | tells whether everything works |
+| `lyra link` | shows the assistant's address again |
+| `lyra logs` | shows the log |
+| `lyra update` | downloads the latest version (or takes the file you give) and updates, after a backup; goes back by itself if the new version does not start |
+| `lyra rollback` | goes back to the previous version; with `--data`, to its data too |
+| `lyra backup` | full backup: Lyrathek, settings, Navidrome accounts (not the music) |
+| `lyra restore <file>` | restores a backup, even in a new container |
+| `lyra ytdlp` | updates yt-dlp now (it is also updated every night) |
 
-Depuis le serveur Proxmox, `bash lyrathek-proxmox.sh update <numéro>` met à jour avec la version jointe
-au fichier. L'onglet Admin sauvegarde et restaure aussi les données de Lyrathek. Pour la supervision,
-`/api/status` répond 200 si tout va bien et 503 si Navidrome ou la musique manque.
+From the Proxmox server, `bash lyrathek-proxmox.sh update <number>` updates to the version attached to the
+file. The Admin tab can also back up and restore Lyrathek's data. For monitoring, `/api/status` answers 200
+when all is well and 503 when Navidrome or the music is missing.
 
-`lyra rollback` ne ramène pas Navidrome en arrière : sa base est sauvegardée avant chaque mise à jour,
-dans `/var/lib/navidrome/backup`.
+`lyra rollback` does not take Navidrome back: its database is backed up before each update, in
+`/var/lib/navidrome/backup`.
 
-## Installer avec Docker
+## Install with Docker
 
-Pour un serveur loué, un NAS ou un ordinateur sans Proxmox, classique ou ARM. Il faut Docker avec
-Compose 2.24 ou plus récent. Dans le dossier du code :
+For a rented server, a NAS or a computer without Proxmox, regular or ARM. You need Docker with Compose 2.24
+or newer:
 
 ```sh
-docker compose up -d --build
-docker compose exec lyra lyra link      # adresse de l'assistant de démarrage
+git clone https://github.com/nolhanjarrige-ctrl/Lyrathek.git && cd Lyrathek
+docker compose up -d
+docker compose exec lyra lyra link      # the setup assistant's address
 ```
 
-La musique va dans `./music`, les données de Lyrathek et de Navidrome dans `./data`. Pour changer un
-dossier, un port ou le compte propriétaire des fichiers, copier
-[docker/env.example](docker/env.example) en `.env` à côté de `compose.yaml` et le remplir.
+Music goes to `./music`, Lyrathek's and Navidrome's data to `./data`. To change a folder, a port or the
+account that owns the files, copy [docker/env.example](docker/env.example) to `.env` next to `compose.yaml`
+and fill it in.
 
-- **Navidrome déjà installé ailleurs :**
-  `docker compose -f compose.navidrome-ailleurs.yaml up -d --build`. Mettre dans `MUSIC_DIR` le
-  dossier que lit ce Navidrome. S'il est sur le même serveur, son adresse dans l'assistant est
-  `http://host.docker.internal:4533`.
-- **Musique déjà là :** mettre son dossier dans `MUSIC_DIR`, et dans `PUID` et `PGID` les numéros du
-  compte à qui elle appartient (`stat -c '%u %g' dossier`). Un dossier de root doit d'abord changer de
-  propriétaire.
-- **Serveur ouvert sur Internet :** ne pas laisser les mots de passe passer sans HTTPS. Avec deux noms
-  de domaine qui mènent au serveur, notés dans `.env`,
-  `docker compose -f compose.yaml -f compose.https.yaml up -d --build` s'occupe des certificats.
-- **Derrière un proxy ou un tunnel déjà là :** mettre `LYRA_HTTP=127.0.0.1:8095` et
-  `NAVIDROME_HTTP=127.0.0.1:4533` dans `.env`, puis `LYRA_PUBLIC_URL`, `LYRA_LISTEN_URL` et
+- **Navidrome already installed elsewhere:** `docker compose -f compose.navidrome-ailleurs.yaml up -d`. Set
+  `MUSIC_DIR` to the folder that Navidrome reads. If it is on the same server, its address in the assistant
+  is `http://host.docker.internal:4533`.
+- **Music already there:** set `MUSIC_DIR` to its folder, and `PUID` and `PGID` to the numbers of the account
+  that owns it (`stat -c '%u %g' folder`). A folder owned by root must change owner first.
+- **Server open to the Internet:** never let passwords travel without HTTPS. With two domain names pointing
+  to the server, written in `.env`,
+  `docker compose -f compose.yaml -f compose.https.yaml up -d` takes care of the certificates.
+- **Behind a proxy or tunnel you already have:** set `LYRA_HTTP=127.0.0.1:8095` and
+  `NAVIDROME_HTTP=127.0.0.1:4533` in `.env`, then `LYRA_PUBLIC_URL`, `LYRA_LISTEN_URL` and
   `LYRA_TRUSTED_PROXIES`.
-- **Sans questions :** donner `LYRA_NAVIDROME_URL`, `LYRA_NAVIDROME_USER` et
-  `LYRA_NAVIDROME_PASSWORD` dans `.env`.
+- **Without questions:** set `LYRA_NAVIDROME_URL`, `LYRA_NAVIDROME_USER` and `LYRA_NAVIDROME_PASSWORD` in
+  `.env`.
 
-YouTube refuse souvent les serveurs loués. L'assistant et l'onglet Admin testent les
-téléchargements ; le reste de Lyrathek marche sans eux.
+YouTube often refuses rented servers. The assistant and the Admin tab test downloads; the rest of Lyrathek
+works without them.
 
-**Mettre à jour :** remplacer le code, puis `docker compose up -d --build`. Les données de Lyrathek sont
-sauvegardées avant le premier démarrage de la nouvelle version. yt-dlp se met à jour seul chaque jour.
+**Update:** `git pull && docker compose pull && docker compose up -d`. Lyrathek's data is backed up before the
+new version starts for the first time. yt-dlp updates itself every day.
 
-**Revenir en arrière :** remettre l'ancien code, relancer la même commande, et au besoin restaurer la
-sauvegarde dans l'onglet Admin.
+**Go back:** set `LYRA_IMAGE=ghcr.io/nolhanjarrige-ctrl/lyrathek:<version>` in `.env`, run
+`docker compose up -d`, and restore the backup in the Admin tab if needed.
 
-**Tout sauvegarder :** `docker compose stop`, copier `data`, `docker compose start`.
+**Build the image yourself:** `docker compose up -d --build`.
 
-## Lancer Lyrathek à la main
+**Back up everything:** `docker compose stop`, copy `data`, `docker compose start`.
 
-Il faut Python 3.11 ou plus récent, `ffmpeg` et un Navidrome qui lit le même dossier de musique.
+## Listening
+
+Lyrathek has no player: listen in Navidrome (port 4533) or in a Subsonic app, with the same username and
+password. The address to give the app is Navidrome's, not Lyrathek's. To listen away from home you need HTTPS
+or a VPN.
+
+Other people sign up with an invitation code, created in the Admin tab.
+
+## Troubleshooting
+
+| What happens | What to do |
+|---|---|
+| The assistant's address is lost | `lyra link` shows it again |
+| “blocked by YouTube” | common on a rented server; otherwise wait a little, then run `lyra ytdlp` |
+| An added track does not show up | Navidrome and Lyrathek must read the same folder; Navidrome takes a minute to scan it |
+| The app refuses to connect | give it Navidrome's address (port 4533) |
+| “disk or NAS unplugged” | plug it back in, then restart the container |
+| Something else | `lyra logs`, or `docker compose logs lyra`, then open an issue without pasting any password |
+
+## Privacy
+
+Lyrathek sends no data to the project, and its pages load no font or script from other sites. The small
+pictures of search results do come from YouTube and Deezer. To do its job, the server queries YouTube and YouTube Music, Shazam (the fingerprint of the sound to recognise), the sites of
+the links you paste, and cover and lyrics services. `LYRA_LYRICS=0` turns lyrics off.
+
+## Run it by hand
+
+You need Python 3.11 or newer, `ffmpeg` and a Navidrome that reads the same music folder.
 
 ```sh
 python3 -m venv venv
 venv/bin/pip install -r requirements.txt -r requirements-ytdlp.txt
-sudo mkdir -p /etc/lyra /var/lib/lyra /music     # à donner au compte qui lance Lyrathek
+sudo mkdir -p /etc/lyra /var/lib/lyra /music     # give them to the account that runs Lyrathek
 PATH=$PWD/venv/bin:$PATH venv/bin/python -m lyra
 ```
 
-Au premier démarrage, Lyrathek affiche une adresse avec un code. On l'ouvre dans le navigateur (port
-8095) et l'assistant demande la langue, le compte administrateur, le dossier de musique, les
-téléchargements et la présentation. Il s'arrête dès que le compte existe, et sans le code personne
-d'autre ne peut faire l'installation.
+At first start, Lyrathek prints an address with a code. Open it in your browser (port 8095). The assistant
+stops as soon as the account exists, and nobody can install without the code. Every setting is described, in
+French, in [lyra.env.example](lyra.env.example).
 
-Pour installer sans questions, donner `LYRA_NAVIDROME_URL`, `LYRA_NAVIDROME_USER` et
-`LYRA_NAVIDROME_PASSWORD` dans le fichier de réglages ou en variables d'environnement. Si le
-Navidrome est neuf, Lyrathek y crée ce compte administrateur.
+## Contributing
 
-## Emplacements
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report a vulnerability in private: [SECURITY.md](SECURITY.md).
 
-| Quoi | Où | Réglage |
-|---|---|---|
-| Réglages | `/etc/lyra/lyra.env` | variable `LYRA_CONFIG` |
-| Données de Lyrathek | `/var/lib/lyra` | `LYRA_DATA_DIR` |
-| Musique | `/music` | `LYRA_MUSIC_DIR` |
+## License
 
-Tous les réglages sont décrits dans [lyra.env.example](lyra.env.example).
-
-## Le code
-
-| Fichier | Rôle |
-|---|---|
-| `config.py` | tous les réglages, lus à un seul endroit |
-| `core.py` | d'une demande à un morceau tagué : identifier, vérifier, télécharger |
-| `library.py` | ranger, retrouver, mettre à la corbeille, paroles, relecture par Navidrome |
-| `backup.py` | sauvegarde et restauration des données |
-| `setup.py`, `setup.html` | l'assistant de démarrage |
-| `pace.py` | accord pour télécharger, limites par heure et pauses |
-| `i18n.py`, `locales/` | les langues : le français est dans le code, les autres dans `locales/` |
-| `web.py`, `web.html` | le site, la file d'attente, les tâches de nuit |
-| `playlists.py`, `fetes.py`, `playlist_cover.py` | playlists importées, automatiques, de fêtes, et leurs pochettes |
-| `smart_search.py`, `shazam_id.py`, `title_tidy.py`, `cover_art.py`, `lyrics.py` | recherche, reconnaissance, titres, pochettes, paroles |
-| `navidrome.py`, `db.py`, `invites.py` | Navidrome, inscriptions, codes d'invitation |
-
-Tests : `pip install pytest`, puis `python -m pytest`.
+Lyrathek's code is under the [MIT license](LICENSE). It uses [mutagen](https://github.com/quodlibet/mutagen),
+which is under GPL-2.0-or-later: the assembled program, such as the Docker image, is therefore distributed
+under the terms of the GPL. The Inter and Fraunces fonts are under the SIL Open Font License, and qrcodejs is
+under MIT; their texts are next to the files. Navidrome (GPL-3.0), ffmpeg and yt-dlp are separate programs.

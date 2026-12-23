@@ -35,7 +35,7 @@ from pathlib import Path
 from mutagen import File as MutagenFile
 from mutagen import MutagenError
 
-from . import (__version__, backup, config, core, db, i18n, library, navidrome, pace,
+from . import (__version__, backup, config, core, db, files, i18n, library, navidrome, pace,
                playlist_cover)
 from .i18n import tr
 from . import fetes as FT            # playlists de fêtes
@@ -2960,10 +2960,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        for k, v in (headers or {}).items():
+        for k, v in {"Cache-Control": "no-store", **(headers or {})}.items():
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
@@ -3031,6 +3030,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.api_status()
         if path == "/manifest.webmanifest":
             return self._send(200, {**MANIFEST, "lang": i18n.lang()}, "application/manifest+json")
+        if served := files.find(path):
+            return self._send(200, *served)
         if path == "/icon.svg":
             return self._send(200, ICON, "image/svg+xml")
         if path in ("/icon-192.png", "/icon-512.png"):
