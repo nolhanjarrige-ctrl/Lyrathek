@@ -14,6 +14,8 @@ import unicodedata
 import urllib.parse
 from datetime import date, timedelta
 
+from .i18n import mark, tr
+
 DAYS_BEFORE = 7
 DAYS_AFTER = 3
 LIB_MAX = 60                  # morceaux de la bibliothèque au plus
@@ -42,46 +44,46 @@ def _day(m, d):
 # clé, nom de la playlist, (début, fin) de l'événement pour l'année y,
 # mots-clés (titre / album / genre), recherche Deezer, phrase d'annonce
 FETES = [
-    {"key": "noel", "name": "🎄 Noël", "when": _day(12, 25),
+    {"key": "noel", "name": mark("🎄 Noël"), "when": _day(12, 25),
      "words": ["christmas", "xmas", "noel", "santa", "jingle", "sleigh", "reindeer",
                "mistletoe", "snowman", "let it snow", "winter wonderland", "navidad",
                "feliz navidad", "weihnacht", "petit papa", "vive le vent", "douce nuit",
                "silent night", "holy night", "white christmas", "sapin"],
      "genres": ["christmas", "holiday", "noel"],
-     "deezer": "noel", "msg": "pour les fêtes de fin d'année"},
-    {"key": "nouvel-an", "name": "🥂 Nouvel An", "when": _day(1, 1),
+     "deezer": "noel", "msg": mark("pour les fêtes de fin d'année")},
+    {"key": "nouvel-an", "name": mark("🥂 Nouvel An"), "when": _day(1, 1),
      "words": ["new year", "nouvel an", "bonne annee", "auld lang syne", "countdown",
                "celebrate", "celebration", "champagne", "midnight", "tonight",
                "party", "feel so close", "fireworks", "firework"],
-     "genres": [], "deezer": "nouvel an soiree", "msg": "pour le réveillon"},
-    {"key": "saint-valentin", "name": "💘 Saint-Valentin", "when": _day(2, 14),
+     "genres": [], "deezer": "nouvel an soiree", "msg": mark("pour le réveillon")},
+    {"key": "saint-valentin", "name": mark("💘 Saint-Valentin"), "when": _day(2, 14),
      "words": ["love", "amour", "valentine", "je t aime", "i love you", "my heart",
                "mon coeur", "kiss", "bisou", "darling", "baby i", "romance", "romantic",
                "amoureux", "amoureuse", "perfect", "all of me", "lover"],
      "genres": ["romance", "love"], "deezer": "saint valentin love songs",
-     "msg": "pour la Saint-Valentin"},
-    {"key": "paques", "name": "🐣 Pâques", "when": lambda y: (easter(y), easter(y) + timedelta(days=1)),
+     "msg": mark("pour la Saint-Valentin")},
+    {"key": "paques", "name": mark("🐣 Pâques"), "when": lambda y: (easter(y), easter(y) + timedelta(days=1)),
      "words": ["easter", "paques", "spring", "printemps", "bunny", "lapin", "fleur",
                "flower", "sunshine", "here comes the sun", "bloom"],
-     "genres": [], "deezer": "printemps", "msg": "pour Pâques"},
-    {"key": "fete-musique", "name": "🎶 Fête de la musique", "when": _day(6, 21),
+     "genres": [], "deezer": "printemps", "msg": mark("pour Pâques")},
+    {"key": "fete-musique", "name": mark("🎶 Fête de la musique"), "when": _day(6, 21),
      "words": ["dance", "danse", "fete", "party", "musique", "music", "festival", "dj"],
      "genres": ["dance", "edm", "electro", "house", "pop", "disco", "funk"],
      "top": True,                       # + les morceaux les plus écoutés de Lyra
-     "deezer": "fete de la musique", "msg": "pour la Fête de la musique"},
-    {"key": "ete", "name": "☀️ Été", "when": lambda y: (date(y, 7, 1), date(y, 8, 31)),
+     "deezer": "fete de la musique", "msg": mark("pour la Fête de la musique")},
+    {"key": "ete", "name": mark("☀️ Été"), "when": lambda y: (date(y, 7, 1), date(y, 8, 31)),
      "words": ["summer", "ete", "sun", "soleil", "beach", "plage", "holiday", "vacances",
                "island", "ocean", "sea", "mer", "tropical", "sunny", "despacito",
                "summertime", "hot", "palm", "surf", "bikini", "sunset", "coucher de soleil"],
      "genres": ["reggaeton", "latin", "tropical", "reggae", "dancehall"],
-     "deezer": "tubes de l ete", "msg": "pour les vacances d'été"},
-    {"key": "halloween", "name": "🎃 Halloween", "when": _day(10, 31),
+     "deezer": "tubes de l ete", "msg": mark("pour les vacances d'été")},
+    {"key": "halloween", "name": mark("🎃 Halloween"), "when": _day(10, 31),
      "words": ["halloween", "spooky", "ghost", "ghosts", "zombie", "zombies", "witch",
                "vampire", "haunted", "scary", "horror", "thriller", "nightmare",
                "monster mash", "skeleton", "pumpkin", "sorciere", "fantome", "citrouille",
                "dead", "grave", "devil", "demon", "this is halloween", "creep", "boo"],
      "genres": ["horror", "halloween", "darkwave"],
-     "deezer": "halloween", "msg": "pour Halloween"},
+     "deezer": "halloween", "msg": mark("pour Halloween")},
 ]
 BY_KEY = {f["key"]: f for f in FETES}
 
@@ -113,7 +115,7 @@ def upcoming(today=None):
         for y in (today.year - 1, today.year, today.year + 1):
             s, e = window(f, y)
             if e >= today:
-                out.append({"key": f["key"], "name": f["name"], "start": s.isoformat(),
+                out.append({"key": f["key"], "name": tr(f["name"]), "start": s.isoformat(),
                              "end": e.isoformat(), "active": s <= today <= e,
                              "tag": str(y)})
                 break

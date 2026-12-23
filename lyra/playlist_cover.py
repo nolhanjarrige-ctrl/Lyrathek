@@ -21,6 +21,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+from .i18n import mark, tr
+
 FONTS = Path(__file__).resolve().parent / "fonts"
 SPACE = (5, 6, 15)
 STAR = (255, 216, 135)
@@ -492,12 +494,12 @@ def render_mix(images, title, colors=None, badge=None, sub=None, size=600, quali
 
 # Titres affichés sur les pochettes des playlists de Lyra
 LYRA_TITLES = {
-    "top": "Mes incontournables", "again": "À redécouvrir", "new": "Nouveautés pour toi",
-    "mix": "Mix découverte", "discover": "Découvertes", "demandes": "Mes demandes",
-    "noel": "Noël", "nouvel-an": "Nouvel An", "saint-valentin": "Saint-Valentin",
-    "paques": "Pâques", "fete-musique": "Fête de la musique", "ete": "Été", "halloween": "Halloween",
+    "top": mark("Mes incontournables"), "again": mark("À redécouvrir"), "new": mark("Nouveautés pour toi"),
+    "mix": mark("Mix découverte"), "discover": mark("Découvertes"), "demandes": mark("Mes demandes"),
+    "noel": mark("Noël"), "nouvel-an": mark("Nouvel An"), "saint-valentin": mark("Saint-Valentin"),
+    "paques": mark("Pâques"), "fete-musique": mark("Fête de la musique"), "ete": mark("Été"), "halloween": mark("Halloween"),
 }
 
 
 def lyra_mix(key, images, badge=None):
-    return render_mix(images, LYRA_TITLES.get(key, key), colors=LYRA_COLORS.get(key), badge=badge)
+    return render_mix(images, tr(LYRA_TITLES.get(key, key)), colors=LYRA_COLORS.get(key), badge=badge)

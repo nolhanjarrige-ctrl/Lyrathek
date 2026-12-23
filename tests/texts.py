@@ -1,0 +1,68 @@
+"""Relève tous les textes à traduire : tr() et mark() en Python, [[…]] et T`…` dans les pages."""
+import ast
+import re
+from pathlib import Path
+
+from lyra import i18n
+
+LYRA = Path(i18n.__file__).parent
+
+
+def in_python(path):
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in ("tr", "mark") \
+                and n.args and isinstance(n.args[0], ast.Constant):
+            yield n.args[0].value
+
+
+def in_page(path):
+    head, _, code = path.read_text(encoding="utf-8").partition("<script>")
+    for m in re.finditer(r"\[\[(.+?)\]\]", head, re.S):
+        yield i18n.key_of(m[1])
+    for start in (m.end() for m in re.finditer(r"\bT`", code)):
+        yield _template(code, start)
+
+
+def _template(code, i):
+    """Clé du gabarit T`…` qui commence en i : chaque ${…} devient {0}, {1}…"""
+    out, n = "", 0
+    while code[i] != "`":
+        if code.startswith("${", i):
+            i, depth = i + 2, 1
+            while depth:
+                if code[i] == "`":                       # gabarit dans l'expression
+                    i = _skip(code, i + 1)
+                depth += {"{": 1, "}": -1}.get(code[i], 0)
+                i += 1
+            out, n = out + f"{{{n}}}", n + 1
+        elif code[i] == "\\":
+            out, i = out + {"n": "\n"}.get(code[i + 1], code[i + 1]), i + 2
+        else:
+            out, i = out + code[i], i + 1
+    return out
+
+
+def _skip(code, i):
+    while code[i] != "`":
+        if code.startswith("${", i):
+            i, depth = i + 2, 1
+            while depth:
+                if code[i] == "`":
+                    i = _skip(code, i + 1)
+                depth += {"{": 1, "}": -1}.get(code[i], 0)
+                i += 1
+        else:
+            i += 2 if code[i] == "\\" else 1
+    return i + 1
+
+
+def all_texts():
+    out = {}
+    for path in sorted(LYRA.glob("*.py")):
+        for text in in_python(path):
+            out.setdefault(text, path.name)
+    for path in sorted(LYRA.glob("*.html")):
+        for text in in_page(path):
+            out.setdefault(text, path.name)
+    return out

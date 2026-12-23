@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="{{LANG}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>[[Installer Lyra]]</title>
+<meta name="theme-color" content="#05060f">
+<link rel="icon" href="/icon.svg">
+<style>
+:root{
+  --space:#05060f; --space-2:#090c1c; --card:rgba(20,24,52,.62);
+  --line:rgba(140,150,220,.16); --txt:#eef1ff; --muted:#99a1c9;
+  --star:#ffd887; --violet:#8b7cff; --ok:#5ee6a0; --bad:#ff7a8a; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--space);color:var(--txt);font-size:17px;line-height:1.5;
+  font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:
+  radial-gradient(60vmax 50vmax at 18% -8%,rgba(139,124,255,.26),transparent 60%),
+  radial-gradient(55vmax 45vmax at 95% 8%,rgba(255,119,194,.15),transparent 60%),
+  linear-gradient(180deg,var(--space),var(--space-2) 60%,var(--space))}
+.wrap{max-width:620px;margin:0 auto;padding:28px 18px 60px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+header svg{width:44px;height:44px}
+h1{font-size:24px;margin:0;line-height:1.2}
+h2{font-size:21px;margin:0 0 6px}
+.hint{color:var(--muted);font-size:15px;margin:0 0 14px}
+.steps{display:flex;gap:6px;margin-bottom:18px;padding:0;list-style:none}
+.steps li{flex:1;height:5px;border-radius:9px;background:var(--line)}
+.steps li.on{background:var(--star)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
+label.f{display:block;font-size:15px;color:var(--muted);margin:14px 0 5px}
+input[type=text],input[type=password],input[type=url]{width:100%;padding:13px 14px;border-radius:12px;
+  border:1px solid var(--line);background:rgba(5,6,15,.6);color:var(--txt);font:inherit}
+input:focus-visible,button:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+.btn{border:0;border-radius:12px;padding:12px 20px;background:var(--star);color:#1b1503;font:inherit;font-weight:700;cursor:pointer}
+.btn.ghost{background:rgba(140,150,220,.12);color:var(--txt);border:1px solid var(--line);font-weight:600}
+.btn:disabled{opacity:.5;cursor:default}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:22px}
+.nav .btn:last-child{margin-left:auto}
+.opt{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin:0 0 10px;cursor:pointer}
+.opt:has(input:checked){border-color:var(--star);background:rgba(255,216,135,.07)}
+.opt:has(input:disabled){opacity:.55;cursor:default}
+.opt input{margin:5px 0 0;width:18px;height:18px;flex:none;accent-color:var(--star)}
+.opt b{display:block}.opt span span{color:var(--muted);font-size:15px}
+.err{color:var(--bad);margin-top:14px;overflow-wrap:anywhere}.err:empty{display:none}
+.good{color:var(--ok)}.warn{color:var(--star)}
+.box{border:1px solid rgba(255,216,135,.45);border-radius:14px;padding:14px;margin:0 0 14px}
+.box p{margin:0 0 8px}.box p:last-child{margin:0}
+.res{margin-top:10px;overflow-wrap:anywhere}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#0b0e22"/><path d="M50 14l7 25 25 7-25 7-7 25-7-25-25-7 25-7z" fill="#ffd887"/></svg>
+    <h1>[[Installer Lyra]]</h1>
+  </header>
+  <ol class="steps" id="dots" aria-hidden="true"></ol>
+  <form class="card" id="form" autocomplete="off">
+
+    <section data-step="code">
+      <h2>[[Code de démarrage]]</h2>
+      <p class="hint">[[Il prouve que ce serveur est à toi. Il est affiché à la fin de l'installation et dans le journal de Lyra.]]</p>
+      <label class="f" for="code">[[Code de démarrage]]</label>
+      <input type="text" id="code" autocapitalize="none" autocorrect="off" spellcheck="false">
+    </section>
+
+    <section data-step="lang" class="hidden">
+      <h2>[[Bienvenue]]</h2>
+      <p class="hint">[[Quelques questions, et Lyra est prêt. Quelle langue préfères-tu ? Chaque personne pourra changer la sienne.]]</p>
+      <label class="opt"><input type="radio" name="lang" value="fr"><span><b lang="fr">Français</b></span></label>
+      <label class="opt"><input type="radio" name="lang" value="en"><span><b lang="en">English</b></span></label>
+    </section>
+
+    <section data-step="account" class="hidden">
+      <h2>[[Le compte administrateur]]</h2>
+      <p class="hint">[[Lyra travaille avec Navidrome, qui lit la musique et la joue dans les applications.]]</p>
+      <label class="opt" id="optNew"><input type="radio" name="kind" value="included"><span><b>[[Navidrome inclus]]</b><span>[[Installé avec Lyra. C'est le plus simple.]]</span></span></label>
+      <label class="opt"><input type="radio" name="kind" value="existing"><span><b>[[J'ai déjà un Navidrome]]</b><span>[[Lyra s'y branche. Tes comptes et tes morceaux ne changent pas.]]</span></span></label>
+      <div data-kind="existing">
+        <label class="f" for="url">[[Adresse de Navidrome, vue depuis ce serveur]]</label>
+        <input type="url" id="url" placeholder="http://192.0.2.10:4533">
+        <p class="hint" style="margin:14px 0 0">[[Donne un compte administrateur de ce Navidrome. Lyra garde son mot de passe dans son fichier de réglages, lisible par lui seul.]]</p>
+      </div>
+      <p class="hint" data-kind="included" style="margin:14px 0 0">[[Crée ton compte. Il servira sur ce site et dans l'application de musique.]]</p>
+      <label class="f" for="user">[[Identifiant]]</label>
+      <input type="text" id="user" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
+      <label class="f" for="pw">[[Mot de passe]]</label>
+      <input type="password" id="pw" autocomplete="new-password">
+      <div data-kind="included">
+        <label class="f" for="pw2">[[Le même mot de passe, encore une fois]]</label>
+        <input type="password" id="pw2" autocomplete="new-password">
+      </div>
+    </section>
+
+    <section data-step="music" class="hidden">
+      <h2>[[Le dossier de musique]]</h2>
+      <p class="hint">[[C'est là que Lyra range les morceaux. Navidrome doit lire ce même dossier.]]</p>
+      <label class="f" for="music">[[Chemin du dossier sur ce serveur]]</label>
+      <input type="text" id="music" autocapitalize="none" autocorrect="off" spellcheck="false">
+      <p class="hint" style="margin:10px 0 0">[[Garde la valeur proposée si tu n'as pas de raison d'en changer. Un disque ou un NAS doit déjà être branché au serveur.]]</p>
+      <label class="opt hidden" id="sureBox" style="margin-top:14px"><input type="checkbox" id="sure"><span><b>[[Je suis sûr que c'est le bon dossier]]</b></span></label>
+    </section>
+
+    <section data-step="downloads" class="hidden">
+      <h2>[[Les téléchargements]]</h2>
+      <div class="box">
+        <p><b>[[À lire avant d'activer]]</b></p>
+        <p>[[Lyra peut chercher sur Internet les morceaux demandés et les télécharger, pour un usage personnel. Le droit d'auteur et les conditions des sites s'appliquent, et ils changent selon les pays.]]</p>
+        <p>[[Tu es responsable de ce que ton serveur télécharge et des personnes que tu invites.]]</p>
+        <p id="limits"></p>
+      </div>
+      <label class="opt"><input type="checkbox" id="dl"><span><b>[[J'ai lu et j'active les téléchargements]]</b><span>[[Tu peux changer d'avis à tout moment dans l'onglet Admin.]]</span></span></label>
+      <p class="hint">[[Sans téléchargement, Lyra range les fichiers que tu lui envoies et garde les comptes, les playlists et l'écoute.]]</p>
+      <button type="button" class="btn ghost" id="test">[[Tester les téléchargements]]</button>
+      <div class="res" id="testRes" role="status"></div>
+    </section>
+
+    <section data-step="look" class="hidden">
+      <h2>[[La présentation]]</h2>
+      <label class="opt"><input type="radio" name="mode" value="simple"><span><b>[[Mode simple]]</b><span>[[Demander, Mes ajouts et Écouter, rien de plus.]]</span></span></label>
+      <label class="opt"><input type="radio" name="mode" value="full"><span><b>[[Mode complet]]</b><span>[[Avec les playlists suivies, les artistes suivis et les découvertes.]]</span></span></label>
+      <p class="hint">[[C'est le réglage de départ. Chaque personne peut en changer.]]</p>
+      <label class="f" for="listen">[[Adresse de Navidrome pour les applications (facultatif)]]</label>
+      <input type="url" id="listen" placeholder="https://">
+      <p class="hint" style="margin:8px 0 0">[[L'adresse à taper dans l'application du téléphone. Elle est montrée aux personnes que tu invites.]]</p>
+    </section>
+
+    <section data-step="end" class="hidden">
+      <h2>[[C'est prêt]]</h2>
+      <p class="hint" id="endText" role="status">[[Lyra redémarre avec tes réglages. Cette page s'ouvrira toute seule.]]</p>
+      <a class="btn hidden" id="open" href="/" style="text-decoration:none;display:inline-block">[[Ouvrir Lyra]]</a>
+    </section>
+
+    <div class="err" id="err" role="alert"></div>
+    <div class="nav" id="nav">
+      <button type="button" class="btn ghost" id="back">[[Retour]]</button>
+      <button type="submit" class="btn" id="next">[[Continuer]]</button>
+    </div>
+  </form>
+</div>
+<script>
+const TEXTS = {{TEXTS}};
+function T(parts, ...vals) {
+  const key = parts.reduce((a, p, i) => a + "{" + (i - 1) + "}" + p);
+  return (TEXTS[key] || key).replace(/\{(\d+)\}/g, (_, i) => vals[i]);
+}
+const $ = s => document.querySelector(s);
+const STEPS = ["code", "lang", "account", "music", "downloads", "look", "end"];
+let step = "code", info = {};
+
+$("#dots").innerHTML = STEPS.slice(1, -1).map(() => "<li></li>").join("");
+const picked = name => (document.querySelector(`input[name="${name}"]:checked`) || {}).value;
+const pick = (name, value) => { document.querySelector(`input[name="${name}"][value="${value}"]`).checked = true; };
+
+function show(name) {
+  step = name;
+  document.querySelectorAll("[data-step]").forEach(s => s.classList.toggle("hidden", s.dataset.step !== name));
+  document.querySelectorAll("#dots li").forEach((d, i) => d.classList.toggle("on", i < STEPS.indexOf(name)));
+  $("#back").classList.toggle("hidden", STEPS.indexOf(name) < 2);
+  $("#nav").classList.toggle("hidden", name === "end");
+  $("#next").textContent = name === "look" ? T`Terminer` : T`Continuer`;
+  $("#err").textContent = "";
+  const first = document.querySelector(`[data-step="${name}"] input:not([type=radio]):not([type=checkbox])`);
+  if (first && first.offsetParent) first.focus();
+}
+function kindShown() {
+  const k = picked("kind");
+  document.querySelectorAll("[data-kind]").forEach(x => x.classList.toggle("hidden", x.dataset.kind !== k));
+}
+document.querySelectorAll("input[name=kind]").forEach(x => x.addEventListener("change", kindShown));
+
+function answers() {
+  return { code: $("#code").value.trim(), included: picked("kind") === "included", url: $("#url").value,
+           user: $("#user").value, password: $("#pw").value, music: $("#music").value,
+           music_sure: $("#sure").checked, downloads: $("#dl").checked, mode: picked("mode"),
+           listen: $("#listen").value };
+}
+async function post(path) {
+  let r;
+  try {
+    r = await fetch("/api/setup/" + path, { method: "POST", body: JSON.stringify(answers()),
+      headers: { "X-Lyra": "1", "Content-Type": "application/json" } });
+  } catch (e) { throw new Error(T`Lyra ne répond pas. Vérifie qu'il est démarré, puis réessaie.`); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(d.error || T`Erreur ${r.status}`); e.step = d.step; throw e; }
+  return d;
+}
+async function loadState() {
+  info = await post("state");
+  $("#optNew input").disabled = !info.included;
+  pick("kind", info.included ? "included" : "existing"); kindShown();
+  $("#url").value = info.included ? "" : info.url;
+  $("#music").value = info.music; $("#music").disabled = info.music_locked;
+  $("#dl").checked = info.downloads; $("#dl").disabled = info.downloads_locked;
+  $("#limits").textContent = T`Lyra reste lent exprès : ${info.hourly_user} morceaux par heure et par compte, ${info.hourly_total} au total.`;
+  pick("mode", "simple");
+  $("#listen").value = info.listen || (info.included ? `http://${location.hostname}:4533` : "");
+}
+const LEAVE = {
+  code: async () => { await loadState(); try { sessionStorage.setItem("lyraSetup", $("#code").value.trim()); } catch (e) {} },
+  lang: async () => {
+    if (picked("lang") === document.documentElement.lang) return;
+    document.cookie = "lyra_lang=" + picked("lang") + "; Path=/; Max-Age=31536000; SameSite=Lax";
+    try { sessionStorage.setItem("lyraStep", "account"); } catch (e) {}
+    location.reload();
+    await new Promise(() => {});
+  },
+  account: async () => {
+    if (picked("kind") === "included" && $("#pw").value !== $("#pw2").value) throw new Error(T`Les deux mots de passe sont différents.`);
+    await post("account");
+    if (picked("kind") === "existing" && !$("#listen").value && !/localhost|127\.0\.0\.1/.test($("#url").value)) $("#listen").value = $("#url").value;
+  },
+  music: async () => {
+    const r = await post("music");
+    if (r.doubt && !$("#sure").checked) { $("#sureBox").classList.remove("hidden"); throw new Error(r.doubt); }
+  },
+  downloads: async () => {},
+  look: async () => { await post("finish"); },
+};
+$("#music").addEventListener("input", () => { $("#sure").checked = false; $("#sureBox").classList.add("hidden"); });
+$("#form").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (step === "end") return;
+  $("#err").textContent = ""; $("#next").disabled = true;
+  const now = step;
+  try {
+    await LEAVE[now]();
+    show(STEPS[STEPS.indexOf(now) + 1]);
+    if (step === "end") waitForLyra();
+  } catch (err) {
+    if (err.step && err.step !== now) show(err.step);
+    if (err.step === "music") $("#sureBox").classList.remove("hidden");
+    $("#err").textContent = err.message;
+  }
+  $("#next").disabled = false;
+});
+$("#back").addEventListener("click", () => show(STEPS[STEPS.indexOf(step) - 1]));
+$("#test").addEventListener("click", async () => {
+  const box = $("#testRes");
+  $("#test").disabled = true; box.className = "res"; box.textContent = T`Essai en cours…`;
+  try {
+    const r = await post("test");
+    box.className = "res " + (r.ok ? "good" : "warn");
+    box.textContent = r.ok ? T`✅ Les téléchargements marchent depuis ce serveur.`
+      : T`⚠️ Les téléchargements sont refusés : ${r.why}. C'est fréquent sur un serveur loué. Le reste de Lyra fonctionne.`;
+  } catch (err) { box.className = "res warn"; box.textContent = err.message; }
+  $("#test").disabled = false;
+});
+async function waitForLyra() {
+  try { sessionStorage.removeItem("lyraSetup"); } catch (e) {}
+  for (let i = 0; i < 40; i++) {
+    await new Promise(ok => setTimeout(ok, 1500));
+    try {
+      const r = await fetch("/api/me");
+      if (!r.ok) continue;
+      await fetch("/api/login", { method: "POST", headers: { "X-Lyra": "1", "Content-Type": "application/json" },
+        body: JSON.stringify({ user: $("#user").value.trim(), pass: $("#pw").value }) });
+      location.replace("/"); return;
+    } catch (e) {}
+  }
+  $("#endText").textContent = T`Lyra met plus de temps que prévu à redémarrer. Regarde son journal, puis ouvre-le.`;
+  $("#open").classList.remove("hidden");
+}
+(async () => {
+  pick("lang", document.documentElement.lang);
+  const given = new URLSearchParams(location.search).get("code");
+  let kept = null, at = null;
+  try { kept = sessionStorage.getItem("lyraSetup"); at = sessionStorage.getItem("lyraStep"); sessionStorage.removeItem("lyraStep"); } catch (e) {}
+  if (given) history.replaceState(null, "", "/");
+  $("#code").value = given || kept || "";
+  show("code");
+  if (!$("#code").value) return;
+  try { await LEAVE.code(); show(at || "lang"); } catch (err) { $("#err").textContent = err.message; }
+})();
+</script>
+</body>
+</html>

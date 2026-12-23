@@ -7,6 +7,7 @@ adresse n'ont de valeur par défaut : voir lyra.env.example.
 """
 import ipaddress
 import os
+import re
 import secrets
 import shutil
 import sys
@@ -63,6 +64,14 @@ def _bool(key, default):
     return _str(key, "1" if default else "0").lower() not in ("0", "no", "non", "false", "off")
 
 
+def _choice(key, default, allowed):
+    value = _str(key, default).lower()
+    if value not in allowed:
+        sys.exit(f"Lyra : {key}={value} n'est pas valide "
+                 f"(choix possibles : {', '.join(x for x in allowed if x)}).")
+    return value
+
+
 def _names(key, default=""):
     return {x.strip().lower() for x in _str(key, default).split(",") if x.strip()}
 
@@ -87,6 +96,10 @@ TRASH_DIR = Path(_str("LYRA_TRASH_DIR", str(DATA_DIR / "trash")))
 # Pas /tmp : c'est souvent de la mémoire vive, trop petite pour les téléchargements
 TMP_DIR = Path(_str("LYRA_TMP_DIR", str(DATA_DIR / "tmp")))
 
+# --- Langue et présentation --------------------------------------------------
+LANGUAGE = _choice("LYRA_LANGUAGE", "", ("", "fr", "en"))   # vide = celle du navigateur
+MODE = _choice("LYRA_MODE", "full", ("simple", "full"))
+
 # --- Navidrome ---------------------------------------------------------------
 NAVIDROME_URL = _str("LYRA_NAVIDROME_URL").rstrip("/")
 NAVIDROME_USER = _str("LYRA_NAVIDROME_USER")
@@ -100,12 +113,17 @@ USERS = _names("LYRA_USERS")
 ADMINS = _names("LYRA_ADMINS", NAVIDROME_USER)
 SIGNUP = _bool("LYRA_SIGNUP", True)
 SESSION_DAYS = _int("LYRA_SESSION_DAYS", 90, 1)
-UPLOAD_MAX_MB = _int("LYRA_UPLOAD_MAX_MB", 25, 1)
+UPLOAD_MAX_MB = _int("LYRA_UPLOAD_MAX_MB", 25, 1)     # extrait à reconnaître
+FILE_MAX_MB = _int("LYRA_FILE_MAX_MB", 200, 1)       # morceau ajouté à la bibliothèque
 PUBLIC_URL = _str("LYRA_PUBLIC_URL").rstrip("/")     # adresse du site
 LISTEN_URL = _str("LYRA_LISTEN_URL").rstrip("/")     # adresse de Navidrome pour les applis
 PLAYER_URL = _str("LYRA_PLAYER_URL", LISTEN_URL)     # lecteur web
 
 # --- Identification et téléchargement ----------------------------------------
+# Rien n'est téléchargé tant que l'administrateur ne l'a pas activé lui-même
+DOWNLOADS = _bool("LYRA_DOWNLOADS", False)
+HOURLY_USER = _int("LYRA_HOURLY_USER", 20, 1)
+HOURLY_TOTAL = _int("LYRA_HOURLY_TOTAL", 100, 1)
 _near = Path(sys.executable).with_name("yt-dlp")     # installé dans le même venv
 YTDLP = _str("LYRA_YTDLP", str(_near) if _near.exists() else "yt-dlp")
 YTDLP_COOKIES = _str("LYRA_YTDLP_COOKIES")
@@ -123,7 +141,7 @@ LISTENBRAINZ_USER = _str("LYRA_LISTENBRAINZ_USER")
 PREVIEW_SECONDS = _int("LYRA_PREVIEW_SECONDS", 30, 5)
 ARTIST_MAX = _int("LYRA_ARTIST_MAX", 100, 1)
 SPOTIFY_MAX = _int("LYRA_SPOTIFY_MAX", 50, 1)
-PLAYLIST_NAME = _str("LYRA_PLAYLIST_NAME", "Mes demandes")
+PLAYLIST_NAME = _str("LYRA_PLAYLIST_NAME", "My requests" if LANGUAGE == "en" else "Mes demandes")
 PLAYLIST_MAX = _int("LYRA_PLAYLIST_MAX", 100, 1)
 PLAYLIST_SYNC_MAX = _int("LYRA_PLAYLIST_SYNC_MAX", 30, 1)
 DISCOVER_WEEKLY = _int("LYRA_DISCOVER_WEEKLY", 15, 1)
@@ -141,6 +159,51 @@ def timezone():
     return ZoneInfo(TIMEZONE)
 
 
+def fixed(key):
+    """Réglage imposé par une variable d'environnement : le fichier n'y peut rien."""
+    return bool(os.environ.get(key))
+
+
+def save(values):
+    """Écrit des réglages dans le fichier, sans toucher aux autres lignes ni aux
+    commentaires. Ils sont lus au prochain démarrage."""
+    for key, value in values.items():
+        if "\n" in value or "\r" in value or "\0" in value:
+            raise ValueError(f"{key} : retour à la ligne interdit")
+    lines = CONFIG_FILE.read_text(encoding="utf-8").splitlines() if CONFIG_FILE.exists() else []
+    left = dict(values)
+    out = []
+    for line in lines:
+        m = re.match(r"\s*#?\s*(LYRA_\w+)\s*=", line)
+        active = m and not line.lstrip().startswith("#")
+        if m and m[1] in left:
+            out.append(f'{m[1]}="{left.pop(m[1])}"')
+        elif not (active and m[1] in values):            # doublon d'une ligne déjà écrite
+            out.append(line)
+    out += [f'{key}="{value}"' for key, value in left.items()]
+    CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = CONFIG_FILE.with_name(CONFIG_FILE.name + ".tmp")
+    with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w",
+              encoding="utf-8") as f:
+        f.write("\n".join(out) + "\n")
+    tmp.replace(CONFIG_FILE)
+    _FILE.update(values)
+
+
+def can_save():
+    """Le fichier de réglages peut-il être écrit ?"""
+    try:
+        CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return False
+    return _writable(CONFIG_FILE.parent)
+
+
+def needs_setup():
+    """Pas encore de compte Navidrome : l'assistant de démarrage prend la main."""
+    return not (NAVIDROME_URL and NAVIDROME_USER and NAVIDROME_PASSWORD)
+
+
 def _writable(folder):
     try:
         with tempfile.TemporaryFile(dir=folder):
@@ -149,20 +212,31 @@ def _writable(folder):
         return False
 
 
-def problems():
-    """Ce qui empêche Lyra de démarrer, en phrases claires (liste vide = tout va bien)."""
+def music_problems(folder):
+    if not folder.is_absolute() or not folder.is_dir():
+        return [f"Le dossier de musique {folder} n'existe pas (LYRA_MUSIC_DIR)."]
+    if not _writable(folder):
+        return [f"Lyra n'a pas le droit d'écrire dans le dossier de musique {folder}."]
+    return []
+
+
+def problems(setup=False):
+    """Ce qui empêche Lyra de démarrer, en phrases claires (liste vide = tout va bien).
+    `setup` : avant l'assistant de démarrage, qui demandera le reste."""
     out = []
-    for key, value in (("LYRA_NAVIDROME_URL", NAVIDROME_URL),
-                       ("LYRA_NAVIDROME_USER", NAVIDROME_USER),
-                       ("LYRA_NAVIDROME_PASSWORD", NAVIDROME_PASSWORD)):
-        if not value:
-            out.append(f"{key} n'est pas rempli.")
-    if NAVIDROME_URL and not NAVIDROME_URL.startswith(("http://", "https://")):
-        out.append("LYRA_NAVIDROME_URL doit commencer par http:// ou https://.")
-    if not MUSIC_DIR.is_dir():
-        out.append(f"Le dossier de musique {MUSIC_DIR} n'existe pas (LYRA_MUSIC_DIR).")
-    elif not _writable(MUSIC_DIR):
-        out.append(f"Lyra n'a pas le droit d'écrire dans le dossier de musique {MUSIC_DIR}.")
+    if setup:
+        if not can_save():
+            out.append(f"Lyra n'a pas le droit d'écrire son fichier de réglages {CONFIG_FILE}. "
+                       "Choisis un autre emplacement avec la variable LYRA_CONFIG.")
+    else:
+        for key, value in (("LYRA_NAVIDROME_URL", NAVIDROME_URL),
+                           ("LYRA_NAVIDROME_USER", NAVIDROME_USER),
+                           ("LYRA_NAVIDROME_PASSWORD", NAVIDROME_PASSWORD)):
+            if not value:
+                out.append(f"{key} n'est pas rempli.")
+        if NAVIDROME_URL and not NAVIDROME_URL.startswith(("http://", "https://")):
+            out.append("LYRA_NAVIDROME_URL doit commencer par http:// ou https://.")
+        out += music_problems(MUSIC_DIR)
     for folder in (DATA_DIR, TRASH_DIR, TMP_DIR):
         try:
             folder.mkdir(parents=True, exist_ok=True)

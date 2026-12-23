@@ -33,6 +33,7 @@ from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
 
 from . import core, title_tidy
+from .i18n import mark, tr
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/130.0 Safari/537.36")
@@ -162,8 +163,8 @@ def fetch_deezer(pid, get=_get):
     """API publique Deezer (sans clé)."""
     meta = json.loads(get(f"https://api.deezer.com/playlist/{pid}"))
     if meta.get("error"):
-        raise RuntimeError(f"Deezer : {meta['error'].get('message', 'playlist introuvable')}"
-                           " (elle doit être publique)")
+        raise RuntimeError(tr("Deezer : {message} (elle doit être publique)",
+                              message=meta['error'].get('message', 'playlist introuvable')))
     name = meta.get("title") or "Playlist Deezer"
     tracks, index = [], 0
     while len(tracks) < PLAYLIST_LIMIT:
@@ -209,7 +210,7 @@ def fetch_ytdlp_flat(url):
                           "--playlist-end", str(PLAYLIST_LIMIT), url],
                          capture_output=True, text=True, timeout=180)
     if out.returncode != 0:
-        raise RuntimeError("playlist illisible (privée ou supprimée ?)")
+        raise RuntimeError(tr("playlist illisible (privée ou supprimée ?)"))
     data = json.loads(out.stdout)
     tracks = []
     for e in data.get("entries") or []:
@@ -263,7 +264,8 @@ def fetch_apple(url, get=_get):
         m = re.search(r'<meta property="og:title" content="([^"]+)"', page)
         name = _html.unescape(m.group(1)) if m else "Playlist Apple Music"
     if not tracks:
-        raise RuntimeError("Apple Music : titres illisibles (playlist privée ou page changée)")
+        raise RuntimeError(tr("Apple Music : titres illisibles (playlist privée ou page "
+                              "changée)"))
     return name, tracks[:PLAYLIST_LIMIT]
 
 
@@ -343,10 +345,10 @@ def best_match(want_artist, want_title, songs, floor=0.86):
 # 4) Playlists automatiques (calcul pur, à partir des morceaux d'un compte)
 # =============================================================================
 AUTO = [
-    ("top", "🔁 Mes incontournables", "Tes morceaux les plus écoutés."),
-    ("again", "🕰️ À redécouvrir", "Tu les écoutais beaucoup… plus depuis 2 mois."),
-    ("new", "🆕 Nouveautés pour toi", "Arrivés récemment dans Lyra, proches de ce que tu écoutes."),
-    ("mix", "🎲 Mix découverte", "Jamais écoutés par toi, proches de tes goûts. Change chaque semaine."),
+    ("top", mark("🔁 Mes incontournables"), mark("Tes morceaux les plus écoutés.")),
+    ("again", mark("🕰️ À redécouvrir"), mark("Tu les écoutais beaucoup… plus depuis 2 mois.")),
+    ("new", mark("🆕 Nouveautés pour toi"), mark("Arrivés récemment dans Lyra, proches de ce que tu écoutes.")),
+    ("mix", mark("🎲 Mix découverte"), mark("Jamais écoutés par toi, proches de tes goûts. Change chaque semaine.")),
 ]
 AUTO_MIN = 5                         # en dessous : la playlist n'est pas créée
 
@@ -454,7 +456,7 @@ def _cap_artist(ids, songs, limit, per_artist):
 # À partir des artistes les plus écoutés par le compte : artistes proches
 # (« related » de l'API publique Deezer, sans compte ni clé) -> leurs titres
 # phares -> ceux qui ne sont PAS déjà dans Lyra. Tirage stable sur la semaine.
-DISCOVER_NAME = "🌍 Découvertes de la semaine"
+DISCOVER_NAME = mark("🌍 Découvertes de la semaine")
 DISCOVER_MIN_PLAYS = 5               # écoutes minimum du compte pour se lancer
 DZ = "https://api.deezer.com"
 

@@ -15,7 +15,6 @@ import io
 import ipaddress
 import json
 import os
-import queue
 import re
 import secrets
 import shutil
@@ -33,7 +32,12 @@ from difflib import SequenceMatcher
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import __version__, config, core, db, library, playlist_cover
+from mutagen import File as MutagenFile
+from mutagen import MutagenError
+
+from . import (__version__, config, core, db, i18n, library, navidrome, pace,
+               playlist_cover)
+from .i18n import tr
 from . import fetes as FT            # playlists de fêtes
 from . import playlists as PL        # import, suivi et playlists automatiques
 
@@ -57,6 +61,7 @@ ARTIST_LIST = 300                    # morceaux listés au plus pour un artiste
 TRACK_EVERY = 90                     # s entre deux vérifications Navidrome
 TRACK_DAYS = 7                       # on suit un ajout pendant 7 jours
 COOKIE = "lyra_session"
+OWN_FILES = (".mp3", ".m4a", ".flac", ".ogg", ".opus")   # morceaux qu'on peut ajouter
 
 
 # --- Fil de messages par compte ------------------------------------------------
@@ -167,50 +172,160 @@ FETES = Store(STATE_DIR / "fetes.json")
 COVERS = Store(STATE_DIR / "covers.json")
 
 
+# File en cours, pour la reprendre après un redémarrage
+SAVED = Store(STATE_DIR / "queue.json")
+# Choix de chaque compte : compte -> {lang, mode}
+PREFS = Store(STATE_DIR / "prefs.json")
+
+
 core.set_notifier(FEED.add)
 
 
+def lang_of(user):
+    return (PREFS.data.get(user) or {}).get("lang")
+
+
+def set_pref(user, **values):
+    with PREFS.lock:
+        PREFS.data.setdefault(user, {}).update(values)
+        PREFS.save()
+
+
 # --- File de travail : un seul traitement à la fois (yt-dlp, Shazam…) --------
-JOBS = queue.Queue()
-_STATE = {"current": None}          # compte en cours de traitement
-_QLOCK = threading.Lock()
-_QUEUED = []                        # comptes en attente (ordre)
+class Work:
+    """Deux files : les demandes courtes, puis les gros lots. Une demande remise à
+    plus tard (limite horaire) retourne d'elle-même dans la première."""
+    def __init__(self):
+        self.cond = threading.Condition()
+        self.short, self.lots, self.later = [], [], []
+        self.lot = None                          # gros lot en cours
+
+    def put(self, job, lot=False):
+        with self.cond:
+            (self.lots if lot else self.short).append(job)
+            self.cond.notify()
+            self._save()
+
+    def postpone(self, job, until):
+        with self.cond:
+            self.later.append((until, job))
+            self.cond.notify()
+            self._save()
+
+    def finished(self, job):
+        with self.cond:
+            if job is self.lot:
+                self.lot = None
+                self._save()
+
+    def _save(self):
+        """Lots et demandes remises à plus tard : ils durent, donc ils survivent à
+        un redémarrage. Les refaire est sans danger, ce qui est rangé est sauté."""
+        jobs = ([self.lot] if self.lot else []) + self.lots
+        rows = {"lots": [[u, f.__name__, a] for u, f, a in jobs if f.__name__ != "<lambda>"],
+                "later": [[t, u, f.__name__, a] for t, (u, f, a) in self.later]}
+        if rows != SAVED.data:
+            SAVED.data = json.loads(json.dumps(rows))
+            SAVED.save()
+
+    def restore(self, functions):
+        known = {f.__name__: f for f in functions}
+        for u, name, args in SAVED.data.get("lots") or []:
+            if name in known:
+                self.lots.append((u, known[name], args))
+        for until, u, name, args in SAVED.data.get("later") or []:
+            if name in known:
+                self.later.append((until, (u, known[name], args)))
+
+    def get(self, lots=True, until=None):
+        """(travail, gros lot ?) ; None si rien n'est arrivé avant l'heure `until`."""
+        with self.cond:
+            while True:
+                now = time.time()
+                due = [x for x in self.later if x[0] <= now]
+                self.later = [x for x in self.later if x[0] > now]
+                self.short += [job for _, job in due]
+                if self.short:
+                    return self.short.pop(0), False
+                if lots and self.lots:
+                    self.lot = self.lots.pop(0)
+                    return self.lot, True
+                if until is not None and now >= until:
+                    return None
+                ends = [x[0] for x in self.later] + ([until] if until is not None else [])
+                self.cond.wait(max(0.01, min(ends) - now) if ends else None)
+
+    def waiting(self, user=None):
+        with self.cond:
+            jobs = self.short + self.lots + [job for _, job in self.later]
+        return sum(1 for job in jobs if user is None or job[0] == user)
+
+
+WORK = Work()
+_STATE = {"current": None, "lot": False, "pause": None}   # travail en cours
 
 
 def enqueue(user, fn, *args):
-    with _QLOCK:
-        ahead = len(_QUEUED) + (1 if _STATE["current"] else 0)
-        _QUEUED.append(user)
-    JOBS.put((user, fn, args))
+    """Demande courte. Renvoie le nombre de demandes qui passent avant elle."""
+    ahead = len(WORK.short) + (1 if _STATE["current"] is not None and not _STATE["lot"] else 0)
+    WORK.put((user, fn, args))
     return ahead
+
+
+def enqueue_lot(user, fn, *args):
+    """Gros lot : passe après les demandes courtes, et au rythme de pace.py."""
+    WORK.put((user, fn, args), lot=True)
+
+
+def run_job(job, lot):
+    user, fn, args = job
+    before = dict(_STATE)                        # le lot qu'une demande courte interrompt
+    _STATE.update(current=user, lot=lot, pause=None)
+    with i18n.speaking(lang_of(user)), pace.batch(lot):
+        try:
+            fn(user, *args)
+        except pace.Later as e:
+            FEED.add(user, str(e))
+            WORK.postpone(job, e.until)
+        except pace.Refused as e:
+            if user:
+                FEED.add(user, str(e))
+        except subprocess.TimeoutExpired:
+            FEED.add(user, tr("⏱️ Trop long, abandonné. Réessaie."))
+        except Exception as e:
+            traceback.print_exc()
+            FEED.add(user, tr("❌ Échec : {why}", why=core.fail_reason(str(e))))
+        finally:
+            _STATE.update(before)
+            WORK.finished(job)
 
 
 def worker():
     while True:
-        user, fn, args = JOBS.get()
-        with _QLOCK:
-            if user in _QUEUED:
-                _QUEUED.remove(user)
-            _STATE["current"] = user
-        try:
-            fn(user, *args)
-        except subprocess.TimeoutExpired:
-            FEED.add(user, "⏱️ Trop long, abandonné. Réessaie.")
-        except Exception as e:
-            traceback.print_exc()
-            FEED.add(user, f"❌ Échec : {core.fail_reason(str(e))}")
-        finally:
-            with _QLOCK:
-                _STATE["current"] = None
-            JOBS.task_done()
+        run_job(*WORK.get())
+
+
+def lot_wait(until, pause):
+    """Attente d'un gros lot : les demandes courtes passent pendant ce temps."""
+    if pause:
+        _STATE["pause"] = until
+        FEED.add(_STATE["current"], tr("☕ Pause jusqu'à {time}, pour ne pas télécharger trop vite. "
+                                       "La suite reprend toute seule.", time=pace.clock(until)))
+    while (work := WORK.get(lots=False, until=until)) is not None:
+        run_job(*work)
+    _STATE["pause"] = None
+
+
+pace.set_idle(lot_wait)
 
 
 def busy_info(user):
-    with _QLOCK:
-        mine_running = _STATE["current"] == user
-        waiting = _QUEUED.count(user)
-        return {"running": mine_running, "waiting": waiting,
-                "busy": bool(_STATE["current"]) or bool(_QUEUED)}
+    mine = _STATE["current"] == user
+    waiting = WORK.waiting(user)
+    pause = _STATE["pause"] if mine else None
+    return {"running": mine and not pause, "waiting": waiting,
+            "pause": pace.clock(pause) if pause else None,
+            "busy": _STATE["current"] is not None or WORK.waiting() > 0}
 
 
 # --- Traitements ---------------------------------------------------------------
@@ -220,10 +335,13 @@ def job_text(user, text, no_artist=False):
         return
     info = PL.detect(text, resolve=core.resolve_url)
     if info:
-        return job_playlist_import(user, info)
+        pace.allowed()
+        enqueue_lot(user, job_playlist_import, info)
+        return
     m = core.SPOTIFY_RE.search(text)
     if m:
-        core.handle_spotify(user, m.group(1), m.group(2))
+        pace.allowed()
+        (enqueue if m[1] == "track" else enqueue_lot)(user, core.handle_spotify, m[1], m[2])
         return
     if not no_artist and offer_artist(user, text):
         return
@@ -233,35 +351,85 @@ def job_text(user, text, no_artist=False):
         core.process_track(user, seed_artist, seed_title,
                          download_specs=specs, trusted=trusted)
     except core.ShortMusicUnknown:
-        FEED.add(user, "⚠️ Je n'ai pas réussi à identifier la musique de ce "
-                       "clip. Si tu connais son titre (souvent dans la légende), "
-                       "écris-le et je le récupère.")
+        FEED.add(user, tr("⚠️ Je n'ai pas réussi à identifier la musique de ce clip. Si tu "
+                          "connais son titre (souvent dans la légende), écris-le et je le "
+                          "récupère."))
 
 
 def job_listen(user, path):
     try:
         if not core.shazam_ok():
-            FEED.add(user, "🎧 Reconnaissance audio pas installée sur le serveur.")
+            FEED.add(user, tr("🎧 Reconnaissance audio pas installée sur le serveur."))
             return
-        FEED.add(user, "🎧 J'écoute…")
+        FEED.add(user, tr("🎧 J'écoute…"))
         hit = None
         try:
             hit = core.shazam_id.recognize_file(path)
         except Exception as e:
             print(f"[web] shazam : {e}", flush=True)
         if not hit:
-            FEED.add(user, "🤷 Pas reconnu. Essaie un passage plus long ou moins "
-                           "bruité (le refrain, sans parler par-dessus), ou "
-                           "tape le titre.")
+            FEED.add(user, tr("🤷 Pas reconnu. Essaie un passage plus long ou moins bruité "
+                              "(le refrain, sans parler par-dessus), ou tape le titre."))
             return
         if hit.get("sure") is False:
             FEED.add(user, core.unsure_msg(hit))
             return
-        FEED.add(user, f"🎯 Reconnu : {hit['artist']} — {hit['title']}"
-                       f"{core._speed_note(hit)}")
-        core.process_track(user, hit["artist"] or None, hit["title"], trusted=hit)
+        FEED.add(user, tr("🎯 Reconnu : {artist} — {title}{note}",
+                          artist=hit['artist'], title=hit['title'], note=core._speed_note(hit)))
+        enqueue(user, job_heard, hit)
     finally:
         Path(path).unlink(missing_ok=True)
+
+
+def job_heard(user, hit):
+    core.process_track(user, hit["artist"] or None, hit["title"], trusted=hit)
+
+
+def job_add_file(user, path, name):
+    """Range un morceau envoyé par la personne : ses propres tags d'abord, sinon
+    un nom de fichier « Artiste - Titre », sinon l'écoute (Shazam)."""
+    path = Path(path)
+    try:
+        try:
+            audio = MutagenFile(str(path), easy=True)
+        except MutagenError:
+            audio = None
+        if audio is None:
+            FEED.add(user, tr("⚠️ « {name} » n'est pas un fichier de musique lisible.", name=name))
+            return
+        tags = audio.tags or {}
+        meta = {k: str((tags.get(k) or [""])[0]).strip() for k in ("artist", "title", "album")}
+        if not (meta["artist"] and meta["title"]):
+            stem = re.sub(r"^\d{1,3}(?:\s*[.)\-_]\s*|\s+)(?=\D)", "", Path(name).stem)
+            artist, title = core._split_artist_title(stem.replace("_", " "))
+            meta["artist"], meta["title"] = meta["artist"] or artist or "", meta["title"] or title or ""
+        if not meta["artist"] and core.shazam_ok():
+            try:
+                hit = core.shazam_id.recognize_file(str(path))
+            except Exception as e:
+                print(f"[web] shazam : {e}", flush=True)
+                hit = None
+            if hit and hit.get("sure") is not False:
+                meta.update(artist=hit["artist"], title=hit["title"], album=hit.get("album") or "")
+        if not (meta["artist"] and meta["title"]):
+            FEED.add(user, tr("⚠️ Je ne sais pas de qui est « {name} ». Renomme le fichier "
+                              "« Artiste - Titre » et renvoie-le.", name=name))
+            return
+        own = core.already_owned(meta["artist"], meta["title"])
+        label = f"{meta['artist']} — {meta['title']}"
+        if own:
+            FEED.add(user, tr("📚 Déjà dans Lyra : {label}", label=label))
+            return
+        core.write_tags(path, meta["title"], meta["artist"], meta["album"] or meta["title"])
+        if path.suffix == ".mp3" and not core.has_cover(path):
+            data, _src = core.find_cover(path, meta)
+            if data:
+                core.embed_cover(path, data=data)
+        new = core.store(user, path, meta)
+        FEED.add(user, tr("✅ Ajouté : {label}", label=label) if new
+                 else tr("📚 Déjà dans Lyra : {label}", label=label))
+    finally:
+        path.unlink(missing_ok=True)
 
 
 def job_action(user, data, mid, label):
@@ -274,7 +442,7 @@ def job_action(user, data, mid, label):
         _, pid, idx = data.split(":", 2)
         core.pick_pending(user, pid, int(idx))
     elif data.startswith("all:"):
-        job_take_all(user, data[4:])
+        enqueue_lot(user, job_take_all, data[4:])
 
 
 # --- Plusieurs morceaux d'un coup ------------------------------------------------
@@ -284,6 +452,7 @@ def take_many(user, tracks, label):
     total = len(tracks)
     t0 = time.time()
     for i, (c, local) in enumerate(tracks, 1):
+        pace.between()
         try:
             if core.already_owned(c.get("artist"), c.get("title")):
                 owned += 1
@@ -291,6 +460,8 @@ def take_many(user, tracks, label):
                 ok += 1
             else:
                 owned += 1
+        except pace.Refused:
+            raise
         except Exception as e:
             fails.append((c, core.fail_reason(str(e))))
             print(f"[web] échec « {c.get('artist')} - {c.get('title')} » : {e}",
@@ -298,32 +469,29 @@ def take_many(user, tracks, label):
         if total > 3 and (i % 5 == 0) and i < total:
             FEED.add(user, f"… {i}/{total}  ·  ✅ {ok}  ·  📚 {owned}  ·  "
                            f"❌ {len(fails)}")
-        time.sleep(1)
     mins, secs = divmod(int(time.time() - t0), 60)
-    lines = [f"✅ {label} : {ok} ajouté(s), {owned} déjà dans Lyra"
-             f"{f', {len(fails)} échec(s)' if fails else ''} (en {mins}m{secs:02d})."]
+    lines = [tr("✅ {label} : {ok} ajouté(s), {owned} déjà dans Lyra, {n} échec(s) (en "
+                "{mins} min {secs} s).",
+                label=label, ok=ok, owned=owned, n=len(fails), mins=mins, secs=f"{secs:02d}")]
     for c, why in fails[:10]:
         lines.append(f"• {c.get('title')} — {why}")
     if ok:
-        lines.append("Ils arrivent dans l'application d'ici quelques minutes.")
+        lines.append(tr("Ils arrivent dans l'application d'ici quelques minutes."))
     FEED.add(user, "\n".join(lines))
 
 
 def job_take_all(user, pid):
     """« Tout prendre » sur un choix : toutes les propositions."""
-    d = core._load_pending()
-    info = d.pop(pid, None)
-    core._save_pending(d)
+    info = core._load_pending().get(pid)
     if not info:
-        FEED.add(user, "⚠️ Ce choix n'est plus en attente.")
+        FEED.add(user, tr("⚠️ Ce choix n'est plus en attente."))
         return
     cands = info.get("candidates") or []
     local = info.get("path") if not info.get("predl") else None
-    FEED.add(user, f"⬇️ Je prends les {len(cands)} versions…")
+    FEED.add(user, tr("⬇️ Je prends les {n} versions…", n=len(cands)))
     take_many(user, [(c, local if k == 0 else None) for k, c in enumerate(cands)],
-              "Toutes les versions")
-    if local:
-        Path(local).unlink(missing_ok=True)
+              tr("Toutes les versions"))
+    core._drop_pending(pid)
 
 
 # --- Mode artiste : « Angèle » -> tous ses morceaux --------------------------
@@ -431,7 +599,7 @@ def offer_artist(user, text):
 
 
 def show_artist(user, art, text):
-    FEED.add(user, f"🎤 {art['name']} : je cherche ses morceaux…")
+    FEED.add(user, tr("🎤 {name} : je cherche ses morceaux…", name=art['name']))
     try:
         tracks, cover, raw = artist_tracks(art)
     except Exception as e:
@@ -443,12 +611,12 @@ def show_artist(user, art, text):
     for t in tracks:
         t["owned"] = core._n(t["title"]) in have
     n_own = sum(t["owned"] for t in tracks)
-    FEED.add(user, f"🎤 {art['name']} : {len(tracks)} morceau(x) "
-                   f"({n_own} déjà dans Lyra).",
+    FEED.add(user, tr("🎤 {name} : {n} morceau(x) ({n_own} déjà dans Lyra).",
+                      name=art['name'], n=len(tracks), n_own=n_own),
              kind="artist",
              extra={"name": art["name"], "cover": cover, "query": text,
                     "browseId": art["browseId"], "alts": art.get("alts") or [],
-                    "sub": f"pour « {text.strip()} »" if art.get("typo") else None,
+                    "sub": tr("pour « {query} »", query=text.strip()) if art.get("typo") else None,
                     "tracks": tracks, "albums": artist_albums(raw)})
     return True
 
@@ -468,7 +636,7 @@ def artist_albums(a):
             continue
         out.append({"title": r["title"], "browseId": r["browseId"],
                     "year": str(r.get("year") or ""),
-                    "type": r.get("type") or "Album",
+                    "type": r.get("type") or tr("Album"),
                     "cover": _thumb(r.get("thumbnails"))})
     return out[:60]
 
@@ -479,7 +647,7 @@ def job_album(user, mid, k):
     ex = (it or {}).get("extra") or {}
     albums = ex.get("albums") or []
     if not (0 <= k < len(albums)):
-        FEED.add(user, "⚠️ Album introuvable.")
+        FEED.add(user, tr("⚠️ Album introuvable."))
         return
     al = albums[k]
     alb = core.ytm().get_album(al["browseId"])
@@ -496,12 +664,12 @@ def job_album(user, mid, k):
                        "album": alb.get("title") or al["title"], "cover": cover,
                        "duration": r.get("duration") or ""})
     if not tracks:
-        FEED.add(user, f"⚠️ Aucun titre lisible dans « {al['title']} ».")
+        FEED.add(user, tr("⚠️ Aucun titre lisible dans « {title} ».", title=al['title']))
         return
     have = owned_titles(ex.get("name") or artist)
     for t in tracks:
         t["owned"] = core._n(t["title"]) in have
-    FEED.add(user, f"📀 {al['title']} — {len(tracks)} titre(s)",
+    FEED.add(user, tr("📀 {title} — {n} titre(s)", title=al['title'], n=len(tracks)),
              kind="artist",
              extra={"name": al["title"], "sub": f"{al.get('type') or 'Album'} · "
                     f"{ex.get('name') or artist}{' · ' + al['year'] if al.get('year') else ''}",
@@ -516,20 +684,21 @@ def job_artist(user, mid, picks):
     chosen = [tracks[k] for k in picks if 0 <= k < len(tracks)
               and not tracks[k].get("owned")]
     if not chosen:
-        FEED.add(user, "Rien à télécharger : tout est déjà dans Lyra 👌")
+        FEED.add(user, tr("Rien à télécharger : tout est déjà dans Lyra 👌"))
         return
     if len(chosen) > ARTIST_MAX:
-        FEED.add(user, f"⚠️ {len(chosen)} morceaux, je prends les {ARTIST_MAX} "
-                       f"premiers (plafond). Redemande ensuite pour la suite.")
+        FEED.add(user, tr("⚠️ {n} morceaux, je prends les {artist_max} premiers (plafond). "
+                          "Redemande ensuite pour la suite.",
+                          n=len(chosen), artist_max=ARTIST_MAX))
         chosen = chosen[:ARTIST_MAX]
-    FEED.add(user, f"⬇️ {ex.get('name')} : {len(chosen)} morceau(x) en cours…")
-    take_many(user, [(c, None) for c in chosen], ex.get("name") or "Artiste")
+    FEED.add(user, tr("⬇️ {name} : {n} morceau(x) en cours…", name=ex.get('name'), n=len(chosen)))
+    take_many(user, [(c, None) for c in chosen], ex.get("name") or tr("Artiste"))
 
 
 def job_correct(user, pid, text, mid):
     FEED.mark_used(user, mid, f"✏️ {text}")
     if not core.correct_pending(user, pid, text):
-        FEED.add(user, "⚠️ Ce morceau n'est plus en attente.")
+        FEED.add(user, tr("⚠️ Ce morceau n'est plus en attente."))
 
 
 def job_undo(user, rid):
@@ -581,6 +750,7 @@ def _cut(src, dst):
 
 def _fetch_audio(cand, outdir):
     """Télécharge l'audio (sans conversion) de la version proposée."""
+    pace.allowed()
     urls = []
     if cand.get("videoId"):
         urls.append(f"https://music.youtube.com/watch?v={cand['videoId']}")
@@ -596,8 +766,8 @@ def _fetch_audio(cand, outdir):
         files = [f for f in Path(outdir).glob("src.*") if not f.name.endswith(".part")]
         if p.returncode == 0 and files:
             return files[0]
-        last = (p.stderr or p.stdout or "yt-dlp a échoué")[-300:]
-    raise RuntimeError(last or "aucune source pour l'extrait")
+        last = (p.stderr or p.stdout or tr("yt-dlp a échoué"))[-300:]
+    raise RuntimeError(last or tr("aucune source pour l'extrait"))
 
 
 def make_preview(cand, local=None):
@@ -755,7 +925,9 @@ def nd_admin_token():
     with urllib.request.urlopen(req, timeout=15) as r:
         res = json.loads(r.read().decode("utf-8"))
     if not res.get("isAdmin"):
-        raise RuntimeError(f"le compte {config.NAVIDROME_USER} n'est pas administrateur dans Navidrome")
+        raise RuntimeError(tr("le compte {navidrome_user} n'est pas administrateur dans "
+                              "Navidrome",
+                              navidrome_user=config.NAVIDROME_USER))
     return res["token"]
 
 
@@ -773,7 +945,7 @@ def nd_create_user(user, password, name):
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", "replace")
         if e.code in (400, 409, 422) or "exist" in body.lower() or "unique" in body.lower():
-            raise ValueError("Ce nom d'utilisateur est déjà pris, choisis-en un autre.")
+            raise ValueError(tr("Ce nom d'utilisateur est déjà pris, choisis-en un autre."))
         raise RuntimeError(f"Navidrome HTTP {e.code} : {body[:200]}")
 
 
@@ -785,10 +957,10 @@ def signup(code, user, password, birthday=None):
     code = (code or "").strip().upper()
     user = (user or "").strip().lower()
     if not USER_RE.match(user):
-        return ("Identifiant : 3 à 30 caractères, lettres minuscules, chiffres, "
-                "point, tiret (ex. « marie » ou « marie.d »).")
+        return (tr("Identifiant : 3 à 30 caractères, lettres minuscules, chiffres, point, "
+                   "tiret (ex. « marie » ou « marie.d »)."))
     if len(password or "") < 8:
-        return "Mot de passe : 8 caractères minimum."
+        return tr("Mot de passe : 8 caractères minimum.")
     if birthday and not re.match(r"^(\d{4}-)?\d{2}-\d{2}$", birthday):
         birthday = None
     with _SIGNUP_LOCK:                       # un code = un compte, même en rafale
@@ -796,11 +968,11 @@ def signup(code, user, password, birthday=None):
         try:
             ok, why = db.validate_invite(conn, code)
             if not ok:
-                return {"code inconnu": "Ce code d'invitation n'existe pas. "
-                                        "Vérifie-le (format LYRA-XXXX-XXXX).",
-                        "code déjà utilisé": "Ce code a déjà servi. Demande-en un "
-                                             "nouveau à la personne qui gère Lyra.",
-                        "code expiré": "Ce code a expiré. Demande-en un nouveau."
+                return {"code inconnu": tr("Ce code d'invitation n'existe pas. Vérifie-le "
+                                           "(format LYRA-XXXX-XXXX)."),
+                        "code déjà utilisé": tr("Ce code a déjà servi. Demande-en un "
+                                                   "nouveau à la personne qui gère Lyra."),
+                        "code expiré": tr("Ce code a expiré. Demande-en un nouveau.")
                         }.get(why, why)
             try:
                 nd_create_user(user, password, user)
@@ -875,24 +1047,23 @@ def invite_revoke(admin, code):
 
 
 def welcome(user):
-    FEED.add(user, f"👋 Bienvenue sur Lyra, {user} !\n\n"
-                   f"1️⃣ Installe l'application : Amperfy sur iPhone "
-                   f"(https://apps.apple.com/app/amperfy-music/id1530145038), "
-                   f"Symfonium ou Substreamer sur Android.\n"
-                   f"2️⃣ Ajoute le serveur"
-                   f"{' ' + config.LISTEN_URL if config.LISTEN_URL else ''} avec ton "
-                   f"identifiant « {user} » et ton mot de passe.\n"
-                   f"3️⃣ Ici, demande les musiques que tu veux : écris un titre, "
-                   f"colle un lien ou fais écouter un son 🎧\n\n"
-                   f"Tes demandes arrivent toutes seules dans ta playlist "
-                   f"« {PLAYLIST_NAME} ».")
+    server = f" {config.LISTEN_URL}" if config.LISTEN_URL else ""
+    FEED.add(user, tr("👋 Bienvenue sur Lyra, {user} !\n\n1️⃣ Installe l'application : "
+                      "Amperfy sur iPhone "
+                      "(https://apps.apple.com/app/amperfy-music/id1530145038), Symfonium "
+                      "ou Substreamer sur Android.\n2️⃣ Ajoute le serveur{server} avec ton "
+                      "identifiant « {user} » et ton mot de passe.\n3️⃣ Ici, demande les "
+                      "musiques que tu veux : écris un titre, colle un lien ou fais écouter "
+                      "un son 🎧\n\nTes demandes arrivent toutes seules dans ta playlist « "
+                      "{playlist_name} ».",
+                      user=user, server=server, playlist_name=PLAYLIST_NAME))
 
 
 def user_call(user, endpoint, **params):
     """Appel Subsonic AU NOM du compte (jeton gardé à la connexion)."""
     tok = TOKENS.data.get(user)
     if not tok:
-        raise PermissionError("pas de jeton (reconnexion nécessaire)")
+        raise PermissionError(tr("pas de jeton (reconnexion nécessaire)"))
     q = {"u": user, "t": tok["t"], "s": tok["s"], "v": "1.16.1",
          "c": "lyra-web", "f": "json"}
     # plusieurs songIdToAdd possibles -> liste de tuples
@@ -925,7 +1096,7 @@ def playlist_id(user):
         return playlist_id(user)
     try:
         user_call(user, "updatePlaylist", playlistId=pid,
-                  comment="Les morceaux demandés à Lyra")
+                  comment=tr("Les morceaux demandés à Lyra"))
     except Exception:
         pass
     return pid
@@ -990,17 +1161,19 @@ def track_pass():
         with TRACK.lock:
             TRACK.save()
     for user, names in told.items():
-        pl = (f" Ils sont dans ta playlist « {PLAYLIST_NAME} »."
-              if user in TOKENS.data else "")
-        by = ""
-        if names and names[-1].startswith("@"):
-            by = f" de {names.pop()[1:]}"
-        if len(names) == 1:
-            FEED.add(user, f"🎵 Disponible dans l'appli : {names[0]}.{pl}")
-        else:
-            more = f" (+{len(names) - 5})" if len(names) > 5 else ""
-            FEED.add(user, f"🎵 {len(names)} morceaux{by} sont disponibles dans "
-                           f"l'appli : {', '.join(names[:5])}{more}.{pl}")
+        with i18n.speaking(lang_of(user)):
+            pl = (tr(" Ils sont dans ta playlist « {playlist_name} ».", playlist_name=PLAYLIST_NAME)
+                  if user in TOKENS.data else "")
+            by = ""
+            if names and names[-1].startswith("@"):
+                by = tr(" de {artist}", artist=names.pop()[1:])
+            if len(names) == 1:
+                FEED.add(user, tr("🎵 Disponible dans l'appli : {names}.{pl}", names=names[0], pl=pl))
+            else:
+                more = f" (+{len(names) - 5})" if len(names) > 5 else ""
+                FEED.add(user, tr("🎵 {n} morceaux{by} sont disponibles dans l'appli : "
+                                  "{names}{more}.{pl}",
+                                  n=len(names), by=by, names=', '.join(names[:5]), more=more, pl=pl))
 
 
 def tracker():
@@ -1098,8 +1271,8 @@ def pl_rebuild(fid, songs=None):
     user = f["user"]
     if f["pid"] not in nd_playlists(user):
         f["off"] = "supprimée dans l'appli"
-        FEED.add(user, f"📻 Tu as supprimé la playlist « {f['name']} » : je ne la "
-                       f"suis plus.")
+        FEED.add(user, tr("📻 Tu as supprimé la playlist « {name} » : je ne la suis plus.",
+                          name=f['name']))
         return None
     songs = songs if songs is not None else lib_songs(user)
     by_id = {s["id"]: s for s in songs}
@@ -1125,7 +1298,10 @@ def _download(user, tracks, f, budget, label):
     """Télécharge les titres absents (dans la file du site, au nom du compte)."""
     ok = quarantined = 0
     fails = []
+    if not config.DOWNLOADS:
+        return ok, quarantined, fails
     for i, (a, t) in enumerate(tracks[:budget], 1):
+        pace.between()
         t0 = time.time()
         f.setdefault("tried", {})[_key(a, t)] = int(t0)
         try:
@@ -1146,39 +1322,44 @@ def _download(user, tracks, f, budget, label):
                 ok += 1
             elif st == "quarantine":
                 quarantined += 1
+        except pace.Refused:
+            f["tried"].pop(_key(a, t), None)
+            raise
         except Exception as ex:
             fails.append(f"{a} – {t}" if a else t)
             print(f"[playlists] échec « {a} - {t} » : {ex}", flush=True)
         if i % 10 == 0 and i < min(len(tracks), budget):
-            FEED.add(user, f"… {label} : {i}/{min(len(tracks), budget)} téléchargés")
-        time.sleep(1)
+            FEED.add(user, tr("… {label} : {i}/{n} téléchargés",
+                              label=label, i=i, n=min(len(tracks), budget)))
     return ok, quarantined, fails
 
 
 def job_playlist_import(user, info):
     src = PL.SOURCES.get(info["source"], info["source"])
     if user not in TOKENS.data:
-        FEED.add(user, "⚠️ Pour créer la playlist dans l'appli, reconnecte-toi une "
-                       "fois (bouton « Se déconnecter » puis connexion).")
+        FEED.add(user, tr("⚠️ Pour créer la playlist dans l'appli, reconnecte-toi une fois "
+                          "(bouton « Se déconnecter » puis connexion)."))
         return
     for fid, f in FOLLOW.data.items():
         if f["user"] == user and f["source"] == info["source"] and f["sid"] == info["id"] \
                 and not f.get("off"):
-            FEED.add(user, f"📻 Je suis déjà cette playlist (« {f['name']} ») : "
-                           f"je la resynchronise.")
+            FEED.add(user, tr("📻 Je suis déjà cette playlist (« {name} ») : je la "
+                              "resynchronise.",
+                              name=f['name']))
             return job_playlist_sync(user, fid, manual=True)
-    FEED.add(user, f"📻 Lecture de la playlist {src}…")
+    FEED.add(user, tr("📻 Lecture de la playlist {src}…", src=src))
     try:
         name, items = PL.fetch(info)
     except Exception as e:
-        FEED.add(user, f"❌ Playlist {src} illisible : {str(e)[:200]}")
+        FEED.add(user, tr("❌ Playlist {src} illisible : {why}", src=src, why=str(e)[:200]))
         return
     tracks, urls = _norm_tracks(items)
     if not tracks:
-        FEED.add(user, f"❌ La playlist {src} est vide ou privée.")
+        FEED.add(user, tr("❌ La playlist {src} est vide ou privée.", src=src))
         return
-    pid, final = pl_make(user, name, f"Copie de « {name} » ({src}), "
-                                     f"resynchronisée chaque nuit par Lyra.")
+    pid, final = pl_make(user, name, tr("Copie de « {name} » ({src}), resynchronisée chaque "
+                                        "nuit par Lyra.",
+                                        name=name, src=src))
     fid = secrets.token_hex(5)
     f = {"user": user, "source": info["source"], "sid": info["id"], "url": info["url"],
          "name": final, "pid": pid, "tracks": tracks, "ids": {}, "final": {}, "urls": urls,
@@ -1189,20 +1370,27 @@ def job_playlist_import(user, info):
     songs = lib_songs(user)
     have = pl_rebuild(fid, songs)
     missing = [(a, t) for a, t in tracks if _key(a, t) not in f["ids"]]
-    FEED.add(user, f"📻 Playlist « {final} » créée dans l'appli : {len(tracks)} titres, "
-                   f"{have} déjà dans Lyra."
-                   + (f" Je télécharge les {min(len(missing), PL_MAX)} manquants"
-                      f"{f' (plafond {PL_MAX} ; les {len(missing) - PL_MAX} autres suivront, {PL_SYNC_MAX} par nuit)' if len(missing) > PL_MAX else ''}… "
-                      f"Ils s'ajouteront à la playlist au fur et à mesure."
-                      if missing else ""))
+    msg = tr("📻 Playlist « {final} » créée dans l'appli : {n} titres, {have} déjà dans Lyra.",
+             final=final, n=len(tracks), have=have)
+    if len(missing) > PL_MAX:
+        rest = len(missing) - PL_MAX
+        msg += (tr(" Je télécharge les {pl_max} premiers manquants (plafond). Les {rest} "
+                   "autres suivront, {pl_sync_max} par nuit.",
+                   pl_max=PL_MAX, rest=rest, pl_sync_max=PL_SYNC_MAX))
+    elif missing:
+        msg += (tr(" Je télécharge les {n} manquants. Ils s'ajouteront à la playlist au fur "
+                   "et à mesure.",
+                   n=len(missing)))
+    FEED.add(user, msg)
     with FOLLOW.lock:
         FOLLOW.save()
     if missing:
         ok, q, fails = _download(user, missing, f, PL_MAX, f"« {final} »")
-        msg = (f"✅ « {final} » : {ok} téléchargé(s)"
-               + (f", {q} à choisir (plus haut)" if q else "")
-               + (f", {len(fails)} introuvable(s)" if fails else "")
-               + ". Ils apparaissent dans la playlist dès leur rangement (quelques minutes).")
+        msg = (tr("✅ « {final} » : {ok} téléchargé(s)", final=final, ok=ok)
+               + (tr(", {q} à choisir (plus haut)", q=q) if q else "")
+               + (tr(", {n} introuvable(s)", n=len(fails)) if fails else "")
+               + tr(". Ils apparaissent dans la playlist dès leur rangement (quelques "
+                    "minutes)."))
         if fails:
             msg += "\n❌ " + " · ".join(fails[:8]) + (f" (+{len(fails) - 8})" if len(fails) > 8 else "")
         FEED.add(user, msg)
@@ -1221,7 +1409,8 @@ def job_playlist_sync(user, fid, manual=False):
     except Exception as e:
         print(f"[playlists] resynchro « {f['name']} » : {e}", flush=True)
         if manual:
-            FEED.add(user, f"❌ « {f['name']} » : source illisible ({str(e)[:150]}).")
+            FEED.add(user, tr("❌ « {name} » : source illisible ({why}).",
+                              name=f['name'], why=str(e)[:150]))
         return
     tracks, urls = _norm_tracks(items)
     if not tracks:
@@ -1242,14 +1431,17 @@ def job_playlist_sync(user, fid, manual=False):
     missing = [(a, t) for a, t in added if _key(a, t) not in f["ids"]]
     missing += [(a, t) for a, t in tracks if _key(a, t) not in f["ids"]
                 and _key(a, t) not in tried and (a, t) not in missing]
+    if not config.DOWNLOADS:
+        missing = []
     left = max(0, len(missing) - PL_SYNC_MAX)
     with FOLLOW.lock:
         FOLLOW.save()
     if added or removed or manual or missing:
-        FEED.add(user, f"📻 « {f['name']} » resynchronisée : {len(added)} nouveau(x), "
-                       f"{removed} retiré(s) à la source"
-                       + (f", {min(len(missing), PL_SYNC_MAX)} à télécharger"
-                          + (f" (encore {left} les nuits suivantes)" if left else "") + "…"
+        FEED.add(user, tr("📻 « {name} » resynchronisée : {n} nouveau(x), {removed} "
+                          "retiré(s) à la source",
+                          name=f['name'], n=len(added), removed=removed)
+                       + (tr(", {n} à télécharger", n=min(len(missing), PL_SYNC_MAX))
+                          + (tr(" (encore {left} les nuits suivantes)", left=left) if left else "") + "…"
                           if missing else "."))
     if missing:
         _download(user, missing, f, PL_SYNC_MAX, f"« {f['name']} »")
@@ -1269,6 +1461,7 @@ def pl_refresh_pending():
     for user, fids in by_user.items():
         if user not in TOKENS.data:
             continue
+        i18n.set_lang(lang_of(user))
         try:
             songs = lib_songs(user)
             for fid in fids:
@@ -1276,8 +1469,9 @@ def pl_refresh_pending():
                 n = pl_rebuild(fid, songs)
                 if n and n > before:
                     f = FOLLOW.data[fid]
-                    FEED.add(user, f"📻 {n - before} titre(s) de plus dans « {f['name']} » "
-                                   f"({n}/{f.get('total', n)}).")
+                    FEED.add(user, tr("📻 {more} titre(s) de plus dans « {name} » "
+                                      "({n}/{total}).",
+                                      more=n - before, name=f['name'], n=n, total=f.get('total', n)))
         except Exception as e:
             print(f"[playlists] rafraîchissement {user} : {e}", flush=True)
     if by_user:
@@ -1314,16 +1508,17 @@ def auto_playlists(user):
         if not pid:
             if len(ids) < PL.AUTO_MIN:
                 continue                         # pas assez d'écoutes pour l'instant
-            pid, _ = pl_make(user, name, comment + " Mise à jour chaque nuit par Lyra.")
+            name = tr(name)
+            pid, _ = pl_make(user, name, tr(comment) + tr(" Mise à jour chaque nuit par Lyra."))
             mine[key] = pid
             made.append(name)
         pl_set(user, pid, ids)
     with AUTOPL.lock:
         AUTOPL.save()
     if made:
-        FEED.add(user, "✨ Nouvelles playlists automatiques dans l'appli : "
-                       + ", ".join(made) + ". Elles se mettent à jour chaque nuit "
-                       "d'après tes écoutes.")
+        FEED.add(user, tr("✨ Nouvelles playlists automatiques dans l'appli : ")
+                       + ", ".join(made) + tr(". Elles se mettent à jour chaque nuit "
+                                              "d'après tes écoutes."))
 
 
 # --- Découvertes de la semaine (musique extérieure) ---------------------------
@@ -1345,13 +1540,15 @@ def disc_playlist(user, d):
         if d["pid"] in nd_playlists(user):
             return d["pid"]
         d["off"] = "supprimée dans l'appli"
-        FEED.add(user, f"🌍 Tu as supprimé « {PL.DISCOVER_NAME} » : je n'en propose plus. "
-                       f"(Bouton « Réactiver » dans Mes ajouts → Mes playlists.)")
+        FEED.add(user, tr("🌍 Tu as supprimé « {discover_name} » : je n'en propose plus. "
+                          "(Bouton « Réactiver » dans Mes ajouts → Mes playlists.)",
+                          discover_name=tr(PL.DISCOVER_NAME)))
         return None
-    d["pid"], _ = pl_make(user, PL.DISCOVER_NAME,
-                          f"{DISC_N} morceaux hors de Lyra, choisis d'après tes écoutes. "
-                          f"Renouvelée chaque lundi. Pas écoutés ni ❤️ en "
-                          f"{DISC_KEEP // 7} semaines : retirés de Lyra.")
+    d["pid"], _ = pl_make(user, tr(PL.DISCOVER_NAME),
+                          tr("{disc_n} morceaux hors de Lyra, choisis d'après tes écoutes. "
+                             "Renouvelée chaque lundi. Pas écoutés ni ❤️ en {more} semaines "
+                             ": retirés de Lyra.",
+                             disc_n=DISC_N, more=DISC_KEEP // 7))
     return d["pid"]
 
 
@@ -1417,16 +1614,17 @@ def disc_cleanup(user):
     with DISC.lock:
         DISC.save()
     if gone:
-        FEED.add(user, f"🧹 {len(gone)} découverte(s) jamais écoutée(s) retirée(s) de Lyra "
-                       f"(dans la corbeille, récupérables) : " + ", ".join(gone[:5])
+        FEED.add(user, tr("🧹 {n} découverte(s) jamais écoutée(s) retirée(s) de Lyra (dans "
+                          "la corbeille, récupérables) : ",
+                          n=len(gone)) + ", ".join(gone[:5])
                        + (f" (+{len(gone) - 5})" if len(gone) > 5 else "") + ".")
 
 
 def job_discover(user, manual=False):
     if user not in TOKENS.data:
         if manual:
-            FEED.add(user, "⚠️ Reconnecte-toi une fois (« Se déconnecter » puis "
-                           "connexion) pour recevoir des découvertes.")
+            FEED.add(user, tr("⚠️ Reconnecte-toi une fois (« Se déconnecter » puis "
+                              "connexion) pour recevoir des découvertes."))
         return
     d = _disc(user)
     if manual and d.get("off"):
@@ -1442,14 +1640,16 @@ def job_discover(user, manual=False):
     songs = lib_songs(user)
     done = {it["key"] for it in d["items"] if it.get("week") == week}
     if manual and len(done) >= DISC_N:
-        FEED.add(user, "🌍 Tes découvertes de cette semaine sont déjà là. Les suivantes : lundi.")
+        FEED.add(user, tr("🌍 Tes découvertes de cette semaine sont déjà là. Les suivantes : "
+                          "lundi."))
         return
     cands = PL.discover_candidates(songs, f"{user}|{week}",
                                    exclude=set(d["seen"]) | done)
     if not cands:
         if manual:
-            FEED.add(user, "🌍 Pas encore assez d'écoutes pour te proposer des découvertes : "
-                           "écoute quelques morceaux dans l'appli et réessaie.")
+            FEED.add(user, tr("🌍 Pas encore assez d'écoutes pour te proposer des "
+                              "découvertes : écoute quelques morceaux dans l'appli et "
+                              "réessaie."))
         return
     pid = disc_playlist(user, d)
     if not pid:
@@ -1462,17 +1662,20 @@ def job_discover(user, manual=False):
     with DISC.lock:
         DISC.save()
     want, ok, tries, because = DISC_N - len(done), 0, 0, []
-    FEED.add(user, f"🌍 Je cherche tes {want} découvertes de la semaine…")
+    FEED.add(user, tr("🌍 Je cherche tes {want} découvertes de la semaine…", want=want))
     for c in cands:
         if ok >= want or tries >= want * 2:
             break
         tries += 1
+        pace.between()
         t0 = time.time()
         d["seen"].append(c["key"])
         try:
             st = core.process_track(user, c["artist"], c["title"], announce=False,
                                   trusted={"artist": c["artist"], "title": c["title"],
                                            "album": c.get("album"), "cover": c.get("cover")})
+        except pace.Refused:
+            raise
         except Exception as ex:
             print(f"[découvertes] échec « {c['artist']} - {c['title']} » : {ex}", flush=True)
             continue
@@ -1487,17 +1690,17 @@ def job_discover(user, manual=False):
             ok += 1
             if c["because"] not in because:
                 because.append(c["because"])
-        time.sleep(1)
     d["seen"] = d["seen"][-1500:]
     with DISC.lock:
         DISC.save()
     if ok:
-        FEED.add(user, f"🌍 {ok} découverte(s) cette semaine, d'artistes proches de "
-                       f"{', '.join(because[:4])} : playlist « {PL.DISCOVER_NAME} » "
-                       f"(elles arrivent au fur et à mesure). Écoute ou ❤️ celles que tu "
-                       f"veux garder : les autres partiront dans {DISC_KEEP // 7} semaines.")
+        FEED.add(user, tr("🌍 {ok} découverte(s) cette semaine, d'artistes proches de "
+                          "{names} : playlist « {discover_name} » (elles arrivent au fur et "
+                          "à mesure). Écoute ou ❤️ celles que tu veux garder : les autres "
+                          "partiront dans {more} semaines.",
+                          ok=ok, names=', '.join(because[:4]), discover_name=tr(PL.DISCOVER_NAME), more=DISC_KEEP // 7))
     elif manual:
-        FEED.add(user, "🌍 Rien trouvé de neuf cette fois, je réessaie lundi.")
+        FEED.add(user, tr("🌍 Rien trouvé de neuf cette fois, je réessaie lundi."))
 
 
 def disc_view(user):
@@ -1530,7 +1733,7 @@ def artist_releases(browse_id):
     yt = core.ytm()
     a = yt.get_artist(browse_id)
     out, seen = [], set()
-    for key, kind in (("albums", "Album"), ("singles", "Single")):
+    for key, kind in (("albums", tr("Album")), ("singles", "Single")):
         sec = a.get(key) or {}
         raw = sec.get("results") or []
         if sec.get("browseId") and sec.get("params"):
@@ -1591,7 +1794,8 @@ def job_artist_check(user, fid, manual=False):
     except Exception as e:
         print(f"[artistes] {f['name']} : {e}", flush=True)
         if manual:
-            FEED.add(user, f"❌ {f['name']} : YouTube ne répond pas, je réessaie cette nuit.")
+            FEED.add(user, tr("❌ {name} : YouTube ne répond pas, je réessaie cette nuit.",
+                              name=f['name']))
         return
     known = set(f["known"])
     new = [r for r in rel if r["id"] not in known]
@@ -1609,7 +1813,7 @@ def job_artist_check(user, fid, manual=False):
         f["queue"].append(v)
         vnew.append(v["title"])
     if vnew:
-        news.append(f"{len(vnew)} nouvelle(s) vidéo(s) : " + ", ".join(f"« {t} »" for t in vnew[:4])
+        news.append(tr("{n} nouvelle(s) vidéo(s) : ", n=len(vnew)) + ", ".join(f"« {t} »" for t in vnew[:4])
                     + (f" (+{len(vnew) - 4})" if len(vnew) > 4 else ""))
     for r in new:
         try:
@@ -1633,32 +1837,48 @@ def job_artist_check(user, fid, manual=False):
                                "album": alb.get("title") or r["title"], "cover": cover})
             n += 1
         year = f", {r['year']}" if r.get("year") else ""
-        what = f", {n} titre(s)" if n else ", rien de nouveau"
+        what = tr(", {n} titre(s)", n=n) if n else ", rien de nouveau"
         news.append(f"« {r['title']} » ({r['type'].lower()}{year}{what})")
     f["checked"] = time.time()
     left = (f["cap"] - _week_n(f)) if f["cap"] else len(f["queue"])
-    batch, f["queue"] = f["queue"][:max(0, left)], f["queue"][max(0, left):]
+    batch = f["queue"][:max(0, left)]
     with ARTFOL.lock:
         ARTFOL.save()
     if news:
         FEED.add(user, f"🆕 {f['name']} : " + " · ".join(news[:5])
                        + (f" (+{len(news) - 5})" if len(news) > 5 else "") + ".")
     elif manual:
-        FEED.add(user, f"🔔 {f['name']} : rien de neuf pour l'instant"
-                       + (f" ({len(batch) + len(f['queue'])} titre(s) en attente du plafond)."
-                          if f["queue"] or batch else "."))
+        FEED.add(user, tr("🔔 {name} : rien de neuf pour l'instant", name=f['name'])
+                       + (tr(" ({more} titre(s) en attente du plafond).",
+                             more=len(f['queue']))
+                          if f["queue"] else "."))
     if not batch:
         if f["queue"] and news:
-            FEED.add(user, f"⏳ {f['name']} : plafond de la semaine atteint, "
-                           f"{len(f['queue'])} titre(s) arriveront lundi.")
+            FEED.add(user, tr("⏳ {name} : plafond de la semaine atteint, {n} titre(s) "
+                              "arriveront lundi.",
+                              name=f['name'], n=len(f['queue'])))
         return
     ok, fails = 0, []
+
+    def treated(new):                             # au fur et à mesure : un lot dure
+        with ARTFOL.lock:
+            if c not in f["queue"]:
+                return
+            f["queue"].remove(c)
+            f["week_n"] = _week_n(f) + new
+            f["got"] = f.get("got", 0) + new
+            if new:
+                f["last"] = time.time()
+            ARTFOL.save()
+
     for c in batch:
+        pace.between()
         t0 = time.time()
         try:
-            if core.already_owned(c.get("artist"), c.get("title")):
-                continue
-            if not core.fetch_candidate(user, c):
+            new = (not core.already_owned(c.get("artist"), c.get("title"))
+                   and core.fetch_candidate(user, c))
+            treated(1 if new else 0)
+            if not new:
                 continue
             ok += 1
             e = _last_added(user, t0)
@@ -1666,21 +1886,18 @@ def job_artist_check(user, fid, manual=False):
                 with TRACK.lock:
                     TRACK.data[e["id"]] = {"playlist": True}
                     TRACK.save()
+        except pace.Refused:
+            raise
         except Exception as ex:
+            treated(0)
             fails.append(c["title"])
             print(f"[artistes] échec « {c['artist']} - {c['title']} » : {ex}", flush=True)
-        time.sleep(1)
-    f["week_n"] = _week_n(f) + ok
-    f["got"] = f.get("got", 0) + ok
-    if ok:
-        f["last"] = time.time()
-    with ARTFOL.lock:
-        ARTFOL.save()
-    FEED.add(user, f"✅ {f['name']} : {ok} nouveau(x) titre(s) ajouté(s)"
-                   + (f", {len(fails)} introuvable(s)" if fails else "")
-                   + (f" ; {len(f['queue'])} autre(s) lundi (plafond {f['cap']}/semaine)"
+    FEED.add(user, tr("✅ {name} : {ok} nouveau(x) titre(s) ajouté(s)", name=f['name'], ok=ok)
+                   + (tr(", {n} introuvable(s)", n=len(fails)) if fails else "")
+                   + (tr(" ; {n} autre(s) lundi (plafond {cap}/semaine)",
+                         n=len(f['queue']), cap=f['cap'])
                       if f["queue"] else "")
-                   + ". Ils arrivent dans l'appli d'ici quelques minutes.")
+                   + tr(". Ils arrivent dans l'appli d'ici quelques minutes."))
 
 
 def artists_view(user):
@@ -1711,10 +1928,10 @@ def channel_videos(base):
                           base.rstrip("/") + "/videos"],
                          capture_output=True, text=True, timeout=180)
     if out.returncode != 0:
-        raise RuntimeError("chaîne illisible")
+        raise RuntimeError(tr("chaîne illisible"))
     data = json.loads(out.stdout)
     chan = (data.get("channel") or data.get("uploader") or data.get("title") or "")
-    chan = re.sub(r"\s+-\s+(Videos|Vidéos)$", "", chan).strip() or "Chaîne YouTube"
+    chan = re.sub(r"\s+-\s+(Videos|Vidéos)$", "", chan).strip() or tr("Chaîne YouTube")
     thumbs = data.get("thumbnails") or []
     avatar = next((t.get("url") for t in thumbs if "avatar" in (t.get("id") or "")), None) \
         or (thumbs[-1].get("url") if thumbs else None)
@@ -1735,7 +1952,7 @@ def channel_videos(base):
 
 
 def offer_channel(user, base):
-    FEED.add(user, "📺 Je lis la chaîne YouTube…")
+    FEED.add(user, tr("📺 Je lis la chaîne YouTube…"))
     try:
         name, avatar, vids = channel_videos(base)
     except Exception as e:
@@ -1750,10 +1967,10 @@ def offer_channel(user, base):
     have = owned_titles(main)
     for v in vids:
         v["owned"] = core._n(v["title"]) in have
-    FEED.add(user, f"📺 {name} : {len(vids)} vidéo(s) ({sum(v['owned'] for v in vids)} "
-                   f"déjà dans Lyra).", kind="artist",
+    FEED.add(user, tr("📺 {name} : {n} vidéo(s) ({n_own} déjà dans Lyra).",
+                      name=name, n=len(vids), n_own=sum(v['owned'] for v in vids)), kind="artist",
              extra={"name": name, "cover": avatar, "query": None, "channel": base,
-                    "sub": "Chaîne YouTube", "tracks": vids, "albums": []})
+                    "sub": tr("Chaîne YouTube"), "tracks": vids, "albums": []})
     return True
 
 
@@ -1878,12 +2095,18 @@ def job_pick(user, c):
         if own:
             FEED.add(user, f"📚 {core._owned_word(own)} : {own.get('artist')} — {own.get('title')}")
             return
-        FEED.add(user, f"⬇️ Téléchargement de « {c.get('artist')} — {c.get('title')} »…")
+        pace.check(user)
+        FEED.add(user, tr("⬇️ Téléchargement de « {artist} — {title} »…",
+                          artist=c.get('artist'), title=c.get('title')))
         if core.fetch_candidate(user, c):
-            FEED.add(user, f"✅ Ajouté : {c.get('artist')} — {c.get('title')}\n"
-                           "Il arrive dans l'application d'ici quelques minutes.")
+            FEED.add(user, tr("✅ Ajouté : {artist} — {title}\nIl arrive dans l'application "
+                              "d'ici quelques minutes.",
+                              artist=c.get('artist'), title=c.get('title')))
         else:
-            FEED.add(user, f"📚 Déjà dans Lyra : {c.get('artist')} — {c.get('title')}")
+            FEED.add(user, tr("📚 Déjà dans Lyra : {artist} — {title}",
+                              artist=c.get('artist'), title=c.get('title')))
+    except pace.Refused:
+        raise
     except Exception as e:
         FEED.add(user, f"❌ {c.get('title')} : {core.fail_reason(str(e))}")
 
@@ -1908,9 +2131,10 @@ def job_fete(owner, key, tag, manual=False):
     songs = lib_songs(owner)
     fresh = False
     if not st.get("pid") or st["pid"] not in nd_playlists(owner):
-        st["pid"], _ = pl_make(owner, f["name"],
-                               f"Playlist commune {f['msg']}, préparée par Lyra. "
-                               f"Elle disparaît quelques jours après.")
+        st["pid"], _ = pl_make(owner, tr(f["name"]),
+                               tr("Playlist commune {msg}, préparée par Lyra. Elle "
+                                  "disparaît quelques jours après.",
+                                  msg=tr(f['msg'])))
         st["owner"], fresh = owner, True
         try:
             user_call(owner, "updatePlaylist", playlistId=st["pid"], public="true")
@@ -1931,8 +2155,9 @@ def job_fete(owner, key, tag, manual=False):
                   if _key(c["artist"], c["title"]) not in st["tried"]][:FT.DL_MAX]
         if tracks:
             if manual:
-                FEED.add(owner, f"{f['name']} : je télécharge {len(tracks)} découverte(s)…")
-            _download(owner, tracks, st, FT.DL_MAX, f["name"])
+                FEED.add(owner, tr("{name} : je télécharge {n} découverte(s)…",
+                                   name=tr(f['name']), n=len(tracks)))
+            _download(owner, tracks, st, FT.DL_MAX, tr(f["name"]))
         st["dl_done"] = cands is not None
         with FETES.lock:
             FETES.save()
@@ -1940,8 +2165,9 @@ def job_fete(owner, key, tag, manual=False):
     if fresh:
         n = len(st.get("shown") or [])
         for u in list(TOKENS.data):
-            FEED.add(u, f"{f['name']} : nouvelle playlist commune dans l'appli {f['msg']} "
-                        f"({n} morceaux, d'autres arrivent). Elle repart quelques jours après.")
+            FEED.add(u, tr("{name} : nouvelle playlist commune dans l'appli {msg} ({n} "
+                           "morceaux, d'autres arrivent). Elle repart quelques jours après.",
+                           name=tr(f['name']), msg=tr(f['msg']), n=n))
 
 
 def fete_fill(key, songs=None):
@@ -1986,7 +2212,7 @@ def fete_tick(today=None):
         with FETES.lock:
             FETES.save()
     for key, tag in live.items():
-        enqueue(owner, job_fete, key, tag)
+        enqueue_lot(owner, job_fete, key, tag)
     for key, st in FETES.data.items():          # forcées depuis l'Admin
         if key not in live and st.get("pid") and (st.get("until") or 0) > now:
             enqueue(owner, lambda _u, k: fete_fill(k), key)
@@ -2073,7 +2299,7 @@ def _img_from_url(url):
         ctype = (r.headers.get("Content-Type") or "").split(";")[0]
         data = r.read(9 * 1024 * 1024 + 1)
     if not ctype.startswith("image/") or len(data) > 9 * 1024 * 1024:
-        raise ValueError(f"pas une image ({ctype})")
+        raise ValueError(tr("pas une image ({ctype})", ctype=ctype))
     return data, ctype
 
 
@@ -2158,6 +2384,7 @@ def cover_one(pid, kind, owner=None, name=None, badge=None):
     rec = _cover_tag(pid)
     if rec and rec.get("tag") == "manual":
         return False
+    i18n.set_lang(lang_of(owner))
     try:
         if isinstance(kind, tuple):              # playlist importée
             if rec:
@@ -2301,6 +2528,7 @@ def nightly():
         print("[playlists] tâches de nuit", flush=True)
         enqueue("", lambda _u: core.purge_pending())
         for user in list(TOKENS.data):
+            i18n.set_lang(lang_of(user))
             try:
                 auto_playlists(user)
             except Exception as e:
@@ -2311,18 +2539,18 @@ def nightly():
             print(f"[fêtes] {e}", flush=True)
         for fid, f in list(FOLLOW.data.items()):
             if not f.get("off"):
-                enqueue(f["user"], job_playlist_sync, fid)
+                enqueue_lot(f["user"], job_playlist_sync, fid)
         for fid, f in list(ARTFOL.data.items()):
-            if not f.get("off"):
-                enqueue(f["user"], job_artist_check, fid)
+            if config.DOWNLOADS and not f.get("off"):
+                enqueue_lot(f["user"], job_artist_check, fid)
         # découvertes : chaque lundi (ou tout de suite pour un compte qui n'en a
         # jamais eu) ; les autres nuits, seulement le ménage des anciennes
         for user in list(TOKENS.data):
             d = DISC.data.get(user) or {}
             if d.get("off"):
                 continue
-            if now.weekday() == 0 or not d.get("week"):
-                enqueue(user, job_discover)
+            if config.DOWNLOADS and (now.weekday() == 0 or not d.get("week")):
+                enqueue_lot(user, job_discover)
             elif d.get("items"):
                 enqueue(user, disc_cleanup)
 
@@ -2355,7 +2583,7 @@ def public_url(url):
 def pl_owned(user, pid):
     p = nd_playlists(user).get(pid)
     if not p:
-        raise PermissionError("playlist introuvable")
+        raise PermissionError(tr("playlist introuvable"))
     return p
 
 
@@ -2368,7 +2596,7 @@ def playlists_view(user):
                     "url": f["url"], "found": f.get("found", 0), "total": f.get("total", 0),
                     "synced": core._ago(f.get("synced") or f.get("created"))})
     out.sort(key=lambda x: x["name"].lower())
-    auto = [n for k, n, _ in PL.AUTO if (AUTOPL.data.get(user) or {}).get(k) not in (None, "off")]
+    auto = [tr(n) for k, n, _ in PL.AUTO if (AUTOPL.data.get(user) or {}).get(k) not in (None, "off")]
     mine, others, sharing = [], [], False
     if user in TOKENS.data:
         try:
@@ -2474,7 +2702,7 @@ def feed_view(user):
         choice = any(b["data"][:3] in ("ok:", "no:", "pk:") for b in it["buttons"])
         n_c = len((pending.get(pid) or {}).get("candidates") or []) if pid else 0
         if active and n_c >= 2:
-            btns.append({"text": f"⬇️ Tout prendre ({n_c})", "data": f"all:{pid}",
+            btns.append({"text": tr("⬇️ Tout prendre ({n_c})", n_c=n_c), "data": f"all:{pid}",
                          "cand": None})
         artist = None
         if it.get("kind") == "artist":
@@ -2516,6 +2744,11 @@ def recent_view(user):
     return out[:30]
 
 
+def downloads_view():
+    return {"on": config.DOWNLOADS, "locked": config.fixed("LYRA_DOWNLOADS"),
+            "hour": pace.usage(), "total": config.HOURLY_TOTAL, "user": config.HOURLY_USER}
+
+
 def admin_view():
     """Vue d'ensemble pour les comptes admin (lecture seule)."""
     now, week = time.time(), 7 * 86400
@@ -2540,8 +2773,9 @@ def admin_view():
                       "text": i["text"][:160]} for i in items[-25:]][::-1]})
     out.sort(key=lambda x: x["last"], reverse=True)
     busy = busy_info("")
-    return {"users": out, "queue": len(_QUEUED),
-            "running": _STATE["current"], "busy": busy["busy"], "fetes": fetes_view()}
+    return {"users": out, "queue": WORK.waiting(),
+            "running": _STATE["current"], "busy": busy["busy"], "fetes": fetes_view(),
+            "downloads": downloads_view()}
 
 
 # --- HTTP --------------------------------------------------------------------
@@ -2657,7 +2891,7 @@ class Handler(BaseHTTPRequestHandler):
     def _json_body(self, limit=64 * 1024):
         n = int(self.headers.get("Content-Length") or 0)
         if n > limit:
-            raise ValueError("trop gros")
+            raise ValueError(tr("trop gros"))
         return json.loads(self.rfile.read(n) or b"{}")
 
     def _cookie(self, value, max_age):
@@ -2671,12 +2905,20 @@ class Handler(BaseHTTPRequestHandler):
     def _user(self):
         return read_cookie(self.headers.get("Cookie"))
 
+    def _set_lang(self, user):
+        """Langue des réponses : choix du compte, sinon celui fait sur la page
+        d'accueil, sinon le réglage de Lyra, sinon celle du navigateur."""
+        picked = re.search(r"(?:^|;\s*)lyra_lang=(\w\w)", self.headers.get("Cookie") or "")
+        i18n.set_lang(lang_of(user) or (picked and picked[1]) or config.LANGUAGE
+                      or i18n.from_header(self.headers.get("Accept-Language")))
+
     # -- GET
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
+        self._set_lang(self._user())
         if path in ("/", "/index.html"):
             try:
-                return self._send(200, PAGE.read_text(encoding="utf-8")
+                return self._send(200, i18n.page(PAGE.read_text(encoding="utf-8"))
                                   .replace("{{LISTEN_URL}}", html.escape(config.LISTEN_URL))
                                   .replace("{{PLAYER_URL}}", html.escape(config.PLAYER_URL)),
                                   "text/html; charset=utf-8")
@@ -2684,7 +2926,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(500, "web.html manquant",
                                   "text/plain; charset=utf-8")
         if path == "/manifest.webmanifest":
-            return self._send(200, MANIFEST, "application/manifest+json")
+            return self._send(200, {**MANIFEST, "lang": i18n.lang()}, "application/manifest+json")
         if path == "/icon.svg":
             return self._send(200, ICON, "image/svg+xml")
         if path in ("/icon-192.png", "/icon-512.png"):
@@ -2701,10 +2943,14 @@ class Handler(BaseHTTPRequestHandler):
                                     "shazam": core.shazam_ok(),
                                     "playlist": PLAYLIST_NAME,
                                     "relogin": bool(user) and user not in TOKENS.data,
-                                    "signup": config.SIGNUP})
+                                    "signup": config.SIGNUP, "file_max": config.FILE_MAX_MB,
+                                    "lang": i18n.lang(),
+                                    "mode": (PREFS.data.get(user) or {}).get("mode")
+                                            or config.MODE,
+                                    "downloads": config.DOWNLOADS})
         user = self._user()
         if not user:
-            return self._send(401, {"error": "connexion requise"})
+            return self._send(401, {"error": tr("connexion requise")})
         if path == "/api/feed":
             return self._send(200, {"items": feed_view(user),
                                     "queue": busy_info(user)})
@@ -2719,25 +2965,26 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"key": key_of(user)})
         if path == "/api/admin":
             if user not in WEB_ADMINS:
-                return self._send(403, {"error": "réservé aux admins"})
+                return self._send(403, {"error": tr("réservé aux admins")})
             return self._send(200, admin_view())
         if path == "/api/playlists":
             return self._send(200, playlists_view(user))
         if path == "/api/admin/invites":
             if user not in WEB_ADMINS:
-                return self._send(403, {"error": "réservé aux admins"})
+                return self._send(403, {"error": tr("réservé aux admins")})
             return self._send(200, invites_view())
-        return self._send(404, {"error": "introuvable"})
+        return self._send(404, {"error": tr("introuvable")})
 
     # -- POST
     def do_POST(self):
         path = urllib.parse.urlparse(self.path).path
+        self._set_lang(self._user())
         if path == "/api/share":
             return self.api_share()
         # En-tête maison obligatoire : un autre site ne peut pas l'ajouter
         # sans pré-vérification CORS (refusée) -> protège des requêtes forgées.
         if self.headers.get("X-Lyra") != "1":
-            return self._send(403, {"error": "requête refusée"})
+            return self._send(403, {"error": tr("requête refusée")})
         try:
             if path == "/api/login":
                 return self.api_login()
@@ -2748,11 +2995,29 @@ class Handler(BaseHTTPRequestHandler):
                     "Set-Cookie": self._cookie("", 0)})
             user = self._user()
             if not user:
-                return self._send(401, {"error": "connexion requise"})
+                return self._send(401, {"error": tr("connexion requise")})
             if path == "/api/send":
                 return self.api_send(user)
             if path == "/api/listen":
                 return self.api_listen(user)
+            if path == "/api/upload":
+                return self.api_upload(user)
+            if path == "/api/prefs":
+                b = self._json_body()
+                new = {}
+                if b.get("lang") in i18n.LANGUAGES:
+                    new["lang"] = b["lang"]
+                if b.get("mode") in ("simple", "full"):
+                    new["mode"] = b["mode"]
+                set_pref(user, **new)
+                return self._send(200, {"ok": True})
+            if path in ("/api/admin/downloads", "/api/admin/downloads/test"):
+                if user not in WEB_ADMINS:
+                    return self._send(403, {"error": tr("réservé aux admins")})
+                if path.endswith("test"):
+                    why = core.test_download()
+                    return self._send(200, {"ok": not why, "why": why})
+                return self.api_downloads(user, bool(self._json_body().get("on")))
             if path == "/api/action":
                 return self.api_action(user)
             if path == "/api/key":
@@ -2774,9 +3039,11 @@ class Handler(BaseHTTPRequestHandler):
                     FEED.add(user, f"🎵 {c['artist'] or ''} — {c['title']}", kind="me")
                     ahead = enqueue(user, job_pick, c)
                     if ahead:
-                        FEED.add(user, f"🕒 En file d'attente ({ahead} demande(s) avant la tienne).")
+                        FEED.add(user, tr("🕒 En file d'attente ({ahead} demande(s) avant la "
+                                          "tienne).",
+                                          ahead=ahead))
                     return self._send(200, {"ok": True})
-                raise ValueError("proposition inconnue")
+                raise ValueError(tr("proposition inconnue"))
             if path in ("/api/playlists/public", "/api/playlists/share"):
                 b = self._json_body()
                 pid = str(b.get("pid") or "")
@@ -2790,18 +3057,18 @@ class Handler(BaseHTTPRequestHandler):
                     days = int(b.get("days") or 30)
                     exp = int((time.time() + min(max(days, 1), 365) * 86400) * 1000)
                     res = user_call(user, "createShare", id=pid, expires=exp,
-                                    description=f"Playlist « {p.get('name')} » — Lyra")
+                                    description=f"Playlist « {p['name']} » — Lyra")
                     sh = ((res.get("shares") or {}).get("share") or [{}])[0]
                     if not sh.get("url"):
-                        raise RuntimeError("Navidrome n'a pas rendu de lien")
+                        raise RuntimeError(tr("Navidrome n'a pas rendu de lien"))
                     return self._send(200, {"url": public_url(sh["url"]), "days": days})
                 except PermissionError as e:
                     return self._send(404, {"error": str(e)})
                 except Exception as e:
                     msg = str(e)
                     if path.endswith("share") and ("shar" in msg.lower() or "70" in msg):
-                        msg = ("Le partage par lien n'est pas activé dans Navidrome "
-                               "(ND_ENABLESHARING=true).")
+                        msg = (tr("Le partage par lien n'est pas activé dans Navidrome "
+                                  "(ND_ENABLESHARING=true)."))
                     return self._send(502, {"error": msg[:200]})
             if path in ("/api/artists/follow", "/api/artists/cap", "/api/artists/unfollow",
                         "/api/artists/check"):
@@ -2820,23 +3087,28 @@ class Handler(BaseHTTPRequestHandler):
                         it = FEED.get(user, b.get("id") or "")
                         ex = (it or {}).get("extra") or {}
                     if not _fkey(ex) or ex.get("album") or not ex.get("name"):
-                        return self._send(404, {"error": "artiste introuvable"})
+                        return self._send(404, {"error": tr("artiste introuvable")})
                     try:
                         fid, fresh = artist_follow(user, ex["name"], ex.get("browseId"),
                                                    ex.get("cover"), cap, ex.get("channel"))
                     except Exception as e:
                         return self._send(502, {"error": f"YouTube : {str(e)[:150]}"})
                     if fresh:
-                        FEED.add(user, f"🔔 Tu suis {ex['name']} : "
-                                       + ("ses prochaines vidéos" if ex.get("channel")
-                                          else "ses prochains albums et singles")
-                                       + " arriveront tout seuls dans Lyra ("
-                                       + (f"{cap} titres max par semaine" if cap else "sans limite")
-                                       + "). Pour son catalogue actuel : « Tout prendre ».")
+                        limit = tr("{cap} titres max par semaine", cap=cap) if cap else tr("sans limite")
+                        FEED.add(user, (
+                            tr("🔔 Tu suis {name} : ses prochaines vidéos arriveront toutes "
+                               "seules dans Lyra ({limit}). Pour son catalogue actuel : « "
+                               "Tout prendre ».",
+                               name=ex['name'], limit=limit)
+                            if ex.get("channel") else
+                            tr("🔔 Tu suis {name} : ses prochains albums et singles "
+                               "arriveront tout seuls dans Lyra ({limit}). Pour son "
+                               "catalogue actuel : « Tout prendre ».",
+                               name=ex['name'], limit=limit)))
                     return self._send(200, {"ok": True, "id": fid})
                 f = ARTFOL.data.get(b.get("fid") or "")
                 if not f or f["user"] != user:
-                    return self._send(404, {"error": "artiste introuvable"})
+                    return self._send(404, {"error": tr("artiste introuvable")})
                 with ARTFOL.lock:
                     if path.endswith("unfollow"):
                         f["off"] = time.time()
@@ -2844,22 +3116,22 @@ class Handler(BaseHTTPRequestHandler):
                         f["cap"] = cap
                     ARTFOL.save()
                 if path.endswith("check"):
-                    enqueue(user, job_artist_check, b["fid"], True)
+                    enqueue_lot(user, job_artist_check, b["fid"], True)
                 return self._send(200, {"ok": True})
             if path == "/api/playlists/discover":
-                enqueue(user, job_discover, True)
+                enqueue_lot(user, job_discover, True)
                 return self._send(200, {"ok": True})
             if path == "/api/admin/fete":
                 if user not in WEB_ADMINS:
-                    return self._send(403, {"error": "réservé aux admins"})
+                    return self._send(403, {"error": tr("réservé aux admins")})
                 b = self._json_body()
                 key = str(b.get("key") or "")
                 if key not in FT.BY_KEY:
-                    return self._send(404, {"error": "fête inconnue"})
+                    return self._send(404, {"error": tr("fête inconnue")})
                 owner = fete_owner()
                 if not owner:
-                    return self._send(409, {"error": "aucun compte admin connecté au site "
-                                                     "(reconnecte-toi une fois)"})
+                    return self._send(409, {"error": tr("aucun compte admin connecté au site "
+                                                        "(reconnecte-toi une fois)")})
                 st = FETES.data.get(key) or {}
                 if b.get("stop"):
                     with FETES.lock:
@@ -2875,29 +3147,29 @@ class Handler(BaseHTTPRequestHandler):
                     st["until"] = time.time() + 3 * 86400     # gardée 3 jours (essai)
                     FETES.data[key] = st
                     FETES.save()
-                enqueue(owner, job_fete, key, tag, True)
+                enqueue_lot(owner, job_fete, key, tag, True)
                 return self._send(200, {"ok": True})
             if path in ("/api/playlists/sync", "/api/playlists/unfollow"):
                 fid = self._json_body().get("id") or ""
                 f = FOLLOW.data.get(fid)
                 if not f or f["user"] != user:
-                    return self._send(404, {"error": "playlist introuvable"})
+                    return self._send(404, {"error": tr("playlist introuvable")})
                 if path.endswith("unfollow"):
                     with FOLLOW.lock:
                         f["off"] = "arrêt demandé"
                         FOLLOW.save()
                     return self._send(200, {"ok": True})
-                enqueue(user, job_playlist_sync, fid, True)
+                enqueue_lot(user, job_playlist_sync, fid, True)
                 return self._send(200, {"ok": True})
             if path.startswith("/api/admin/invites"):
                 if user not in WEB_ADMINS:
-                    return self._send(403, {"error": "réservé aux admins"})
+                    return self._send(403, {"error": tr("réservé aux admins")})
                 b = self._json_body()
                 if path == "/api/admin/invites":
                     return self._send(200, invite_create(user, b.get("note"), b.get("days")))
                 if path == "/api/admin/invites/revoke":
                     return self._send(200, {"ok": invite_revoke(user, b.get("code"))})
-                return self._send(404, {"error": "introuvable"})
+                return self._send(404, {"error": tr("introuvable")})
             if path == "/api/correct":
                 return self.api_correct(user)
             if path == "/api/undo":
@@ -2912,49 +3184,47 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(400, {"error": str(e)})
         except Exception:
             traceback.print_exc()
-            return self._send(500, {"error": "erreur serveur"})
-        return self._send(404, {"error": "introuvable"})
+            return self._send(500, {"error": tr("erreur serveur")})
+        return self._send(404, {"error": tr("introuvable")})
 
     def api_login(self):
         ip = self.client_ip()
         if too_many_fails(ip):
-            return self._send(429, {"error": "Trop d'essais. Réessaie dans "
-                                             "15 minutes."})
+            return self._send(429, {"error": tr("Trop d'essais. Réessaie dans 15 minutes.")})
         b = self._json_body()
         user = (b.get("user") or "").strip().lower()
         pw = b.get("pass") or ""
         if not user or not pw:
-            return self._send(400, {"error": "Identifiant et mot de passe requis."})
+            return self._send(400, {"error": tr("Identifiant et mot de passe requis.")})
         ok = False
         try:
             ok = navidrome_login(user, pw)
         except Exception as e:
             print(f"[web] navidrome injoignable : {e}", flush=True)
-            return self._send(502, {"error": "Lyra ne répond pas, réessaie "
-                                             "dans un instant."})
+            return self._send(502, {"error": tr("Lyra ne répond pas, réessaie dans un instant.")})
         if not ok or (WEB_USERS and user not in WEB_USERS):
             _FAILS.setdefault(ip, []).append(time.time())
-            return self._send(401, {"error": "Identifiant ou mot de passe "
-                                             "incorrect."})
+            return self._send(401, {"error": tr("Identifiant ou mot de passe incorrect.")})
         print(f"[web] connexion : {user}", flush=True)
+        if not lang_of(user):                    # pour les messages en arrière-plan
+            set_pref(user, lang=i18n.lang())
         cookie = self._cookie(make_cookie(user), SESSION_DAYS * 86400)
         return self._send(200, {"user": user}, headers={"Set-Cookie": cookie})
 
     def api_signup(self):
         if not config.SIGNUP:
-            return self._send(403, {"error": "Les inscriptions sont fermées pour "
-                                             "le moment."})
+            return self._send(403, {"error": tr("Les inscriptions sont fermées pour le moment.")})
         ip = self.client_ip()
         if too_many_fails(ip):
-            return self._send(429, {"error": "Trop d'essais. Réessaie dans 15 minutes."})
+            return self._send(429, {"error": tr("Trop d'essais. Réessaie dans 15 minutes.")})
         b = self._json_body()
         try:
             err = signup(b.get("code"), b.get("user"), b.get("pass") or "",
                          (b.get("birthday") or "").strip() or None)
         except Exception:
             traceback.print_exc()
-            return self._send(502, {"error": "La création du compte a échoué côté "
-                                             "serveur. Réessaie plus tard."})
+            return self._send(502, {"error": tr("La création du compte a échoué côté "
+                                                "serveur. Réessaie plus tard.")})
         if err:
             if "code" in err.lower():                # on ne compte que les codes faux
                 _FAILS.setdefault(ip, []).append(time.time())
@@ -2964,6 +3234,7 @@ class Handler(BaseHTTPRequestHandler):
             navidrome_login(user, b["pass"])         # garde le jeton (playlist)
         except Exception:
             pass
+        set_pref(user, lang=i18n.lang())
         welcome(user)
         cookie = self._cookie(make_cookie(user), SESSION_DAYS * 86400)
         return self._send(200, {"user": user}, headers={"Set-Cookie": cookie})
@@ -2971,29 +3242,63 @@ class Handler(BaseHTTPRequestHandler):
     def api_send(self, user):
         text = (self._json_body().get("text") or "").strip()
         if not text:
-            raise ValueError("vide")
+            raise ValueError(tr("Écris un titre ou colle un lien."))
         if len(text) > 500:
-            raise ValueError("trop long")
+            raise ValueError(tr("Texte trop long (500 caractères au plus)."))
         FEED.add(user, text, kind="me")
+        if not config.DOWNLOADS:
+            FEED.add(user, str(pace.Off()))
+            return self._send(200, {"ok": True})
         ahead = enqueue(user, job_text, text)
         if ahead:
-            FEED.add(user, f"🕒 En file d'attente ({ahead} demande(s) avant "
-                           f"la tienne).")
+            FEED.add(user, tr("🕒 En file d'attente ({ahead} demande(s) avant la tienne).",
+                              ahead=ahead))
         return self._send(200, {"ok": True})
 
     def api_listen(self, user):
         n = int(self.headers.get("Content-Length") or 0)
         if n <= 0:
-            raise ValueError("rien reçu")
+            raise ValueError(tr("rien reçu"))
         if n > UPLOAD_MAX:
-            return self._send(413, {"error": f"Fichier trop gros "
-                                             f"({UPLOAD_MAX // 1048576} Mo max)."})
+            return self._send(413, {"error": tr("Fichier trop gros ({upload_max_mb} Mo max).",
+                                                upload_max_mb=config.UPLOAD_MAX_MB)})
         ctype = (self.headers.get("Content-Type") or "").lower()
         ext = {"audio/webm": ".webm", "audio/ogg": ".ogg", "audio/mp4": ".m4a",
                "audio/mpeg": ".mp3", "audio/wav": ".wav", "audio/x-wav": ".wav",
                "video/mp4": ".mp4", "video/quicktime": ".mov",
                "video/webm": ".webm", "audio/aac": ".aac",
                "audio/x-m4a": ".m4a"}.get(ctype.split(";")[0].strip(), ".bin")
+        tmp = self._receive(n, ext)
+        FEED.add(user, tr("🎙️ Extrait envoyé"), kind="me")
+        ahead = enqueue(user, job_listen, tmp)
+        if ahead:
+            FEED.add(user, tr("🕒 En file d'attente ({ahead} demande(s) avant la tienne).",
+                              ahead=ahead))
+        return self._send(200, {"ok": True})
+
+    def api_upload(self, user):
+        """Un morceau de la personne, à ranger dans la bibliothèque."""
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        name = Path((q.get("name") or [""])[0].replace("\\", "/")).name[:200]
+        ext = Path(name).suffix.lower()
+        n = int(self.headers.get("Content-Length") or 0)
+        if ext not in OWN_FILES and n <= config.FILE_MAX_MB * 1024 * 1024:
+            self._receive(n, ".bin", keep=False)     # lu en entier, sinon la réponse se perd
+        if ext not in OWN_FILES:
+            raise ValueError(tr("Format non pris en charge. Lyra accepte : {names}.",
+                                names=", ".join(x[1:].upper() for x in OWN_FILES)))
+        if n <= 0:
+            raise ValueError(tr("rien reçu"))
+        if n > config.FILE_MAX_MB * 1024 * 1024:
+            return self._send(413, {"error": tr("Fichier trop gros ({file_max_mb} Mo max).",
+                                                file_max_mb=config.FILE_MAX_MB)})
+        tmp = self._receive(n, ext)
+        FEED.add(user, f"📁 {name}", kind="me")
+        enqueue(user, job_add_file, tmp, name)
+        return self._send(200, {"ok": True})
+
+    def _receive(self, n, ext, keep=True):
+        """Corps de la requête -> fichier temporaire. Un envoi coupé est refusé."""
         fd, tmp = tempfile.mkstemp(prefix="web_", suffix=ext, dir=core.TMPDIR)
         left = n
         with os.fdopen(fd, "wb") as f:
@@ -3003,23 +3308,37 @@ class Handler(BaseHTTPRequestHandler):
                     break
                 f.write(chunk)
                 left -= len(chunk)
-        FEED.add(user, "🎙️ Extrait envoyé", kind="me")
-        ahead = enqueue(user, job_listen, tmp)
-        if ahead:
-            FEED.add(user, f"🕒 En file d'attente ({ahead} demande(s) avant "
-                           f"la tienne).")
-        return self._send(200, {"ok": True})
+        if left or not keep:
+            Path(tmp).unlink(missing_ok=True)
+        if left:
+            raise ValueError(tr("L'envoi a été coupé. Réessaie."))
+        return tmp
+
+    def api_downloads(self, user, on):
+        """L'administrateur active ou coupe les téléchargements."""
+        if config.fixed("LYRA_DOWNLOADS"):
+            return self._send(409, {"error": tr("Ce réglage est imposé par la variable "
+                                                "LYRA_DOWNLOADS du serveur.")})
+        try:
+            config.save({"LYRA_DOWNLOADS": "1" if on else "0"})
+        except OSError as e:
+            print(f"[web] réglages non écrits : {e}", flush=True)
+            return self._send(500, {"error": tr("Lyra n'a pas le droit d'écrire dans {file}.",
+                                                file=config.CONFIG_FILE)})
+        config.DOWNLOADS = on
+        print(f"[web] téléchargements {'activés' if on else 'coupés'} par {user}", flush=True)
+        return self._send(200, downloads_view())
 
     def api_preview(self, user):
         q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
         got = find_choice(user, (q.get("id") or [""])[0], (q.get("d") or [""])[0])
         if not got:
-            return self._send(404, {"error": "Proposition expirée."})
+            return self._send(404, {"error": tr("Proposition expirée.")})
         try:
             path = make_preview(*got)
         except Exception as e:
             print(f"[web] extrait : {str(e)[:200]}", flush=True)
-            return self._send(502, {"error": "Extrait indisponible."})
+            return self._send(502, {"error": tr("Extrait indisponible.")})
         data = path.read_bytes()
         size = len(data)
         start, end, code = 0, size - 1, 200
@@ -3062,7 +3381,7 @@ class Handler(BaseHTTPRequestHandler):
         it = self._own_item(user, b.get("id"))
         data = b.get("data") or ""
         if not it or data not in {x["data"] for x in it["buttons"]}:
-            return self._send(409, {"error": "Déjà traité ou expiré."})
+            return self._send(409, {"error": tr("Déjà traité ou expiré.")})
         btn = next(x for x in it["buttons"] if x["data"] == data)
         c = btn.get("cand")
         label = (f"{c['artist']} — {c['title']}" if c and not data.startswith("no:")
@@ -3076,12 +3395,13 @@ class Handler(BaseHTTPRequestHandler):
         ip = self.client_ip()
         txt = lambda code, m: self._send(code, m, "text/plain; charset=utf-8")
         if too_many_fails(ip):
-            return txt(429, "⏳ Trop d'essais, réessaie dans 15 minutes.")
+            return txt(429, tr("⏳ Trop d'essais, réessaie dans 15 minutes."))
         user = user_of_key((self.headers.get("X-Lyra-Key") or "").strip())
         if not user:
             _FAILS.setdefault(ip, []).append(time.time())
-            return txt(401, "🔑 Clé invalide : recopie-la depuis le site "
-                            "(Mes ajouts → Raccourci iPhone).")
+            return txt(401, tr("🔑 Clé invalide : recopie-la depuis le site (Mes ajouts → "
+                               "Raccourci iPhone)."))
+        self._set_lang(user)
         try:
             n = int(self.headers.get("Content-Length") or 0)
             raw = self.rfile.read(min(n, 16384)).decode("utf-8", "replace")
@@ -3096,28 +3416,28 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 text = raw
         except Exception:
-            return txt(400, "❌ Je n'ai pas compris ce qui a été partagé.")
+            return txt(400, tr("❌ Je n'ai pas compris ce qui a été partagé."))
         text = str(text).strip()[:500]
         if not text:
-            return txt(400, "❌ Rien à demander : partage un lien ou un titre.")
+            return txt(400, tr("❌ Rien à demander : partage un lien ou un titre."))
         print(f"[web] raccourci : {user}", flush=True)
         FEED.add(user, f"📱 {text}", kind="me")
         enqueue(user, job_text, text)
-        return txt(200, "✅ Demandé à Lyra ! Ouvre le site pour suivre "
-                        "(ou choisir si j'hésite).")
+        return txt(200, tr("✅ Demandé à Lyra ! Ouvre le site pour suivre (ou choisir si "
+                           "j'hésite)."))
 
     def api_artist(self, user):
         b = self._json_body()
         it = FEED.get(user, b.get("id") or "")
         if not it or it.get("kind") != "artist" or it.get("used"):
-            return self._send(409, {"error": "Déjà traité ou expiré."})
+            return self._send(409, {"error": tr("Déjà traité ou expiré.")})
         ex = it.get("extra") or {}
         tracks = ex.get("tracks") or []
         mode = b.get("mode")
         if mode == "album":
             k = int(b.get("k", -1))
             if not 0 <= k < len(ex.get("albums") or []):
-                raise ValueError("album inconnu")
+                raise ValueError(tr("album inconnu"))
             FEED.add(user, f"📀 J'ouvre « {ex['albums'][k]['title']} »…")
             enqueue(user, job_album, it["id"], k)
             return self._send(200, {"ok": True})
@@ -3125,7 +3445,7 @@ class Handler(BaseHTTPRequestHandler):
             alts = ex.get("alts") or []
             k = int(b.get("k", -1))
             if not 0 <= k < len(alts):
-                raise ValueError("artiste inconnu")
+                raise ValueError(tr("artiste inconnu"))
             FEED.mark_used(user, it["id"], f"→ {alts[k]['name']}")
             others = [a for a in [{"name": ex.get("name"), "browseId": ex.get("browseId"),
                                    "cover": ex.get("cover")}] + alts if a is not alts[k]]
@@ -3133,7 +3453,7 @@ class Handler(BaseHTTPRequestHandler):
                     ex.get("query") or alts[k]["name"])
             return self._send(200, {"ok": True})
         if mode == "title":                       # faux positif : c'était un titre
-            FEED.mark_used(user, it["id"], "Recherche par titre")
+            FEED.mark_used(user, it["id"], tr("Recherche par titre"))
             enqueue(user, job_text, ex.get("query") or "", True)
             return self._send(200, {"ok": True})
         if mode == "all":
@@ -3144,12 +3464,12 @@ class Handler(BaseHTTPRequestHandler):
         picks = [k for k in picks if k < len(tracks) and not tracks[k].get("owned")
                  and not tracks[k].get("asked")]
         if not picks:
-            raise ValueError("Ces morceaux sont déjà là ou déjà demandés.")
+            raise ValueError(tr("Ces morceaux sont déjà là ou déjà demandés."))
         def _mark(ex):
             for k in picks:
                 ex["tracks"][k]["asked"] = True
         FEED.update_extra(user, it["id"], _mark)
-        enqueue(user, job_artist, it["id"], picks)
+        (enqueue_lot if len(picks) > 1 else enqueue)(user, job_artist, it["id"], picks)
         return self._send(200, {"ok": True})
 
     def api_correct(self, user):
@@ -3157,9 +3477,9 @@ class Handler(BaseHTTPRequestHandler):
         it = self._own_item(user, b.get("id"))
         text = (b.get("text") or "").strip()
         if not it or not it.get("pid"):
-            return self._send(409, {"error": "Déjà traité ou expiré."})
+            return self._send(409, {"error": tr("Déjà traité ou expiré.")})
         if not text or len(text) > 300:
-            raise ValueError("titre invalide")
+            raise ValueError(tr("titre invalide"))
         FEED.mark_used(user, it["id"], f"✏️ {text}")
         enqueue(user, job_correct, it["pid"], text, it["id"])
         return self._send(200, {"ok": True})
@@ -3169,23 +3489,30 @@ class Handler(BaseHTTPRequestHandler):
         allowed = {e["id"] for e in recent_view(user)
                    if e["mine"] or user in WEB_ADMINS}
         if rid not in allowed:
-            return self._send(403, {"error": "Tu ne peux retirer que tes ajouts."})
+            return self._send(403, {"error": tr("Tu ne peux retirer que tes ajouts.")})
         enqueue(user, job_undo, rid)
         return self._send(200, {"ok": True})
 
 
 def main():
-    bad = config.problems()
+    setup = config.needs_setup()
+    bad = config.problems(setup)
     if bad:
         sys.exit("Lyra ne peut pas démarrer :\n" + "\n".join(f"  - {x}" for x in bad)
                  + f"\nRéglages lus dans {config.CONFIG_FILE} et dans l'environnement.")
+    if setup:
+        from . import setup as assistant
+        return assistant.main()
     for old in config.TMP_DIR.iterdir():      # restes d'un arrêt en plein téléchargement
         shutil.rmtree(old, ignore_errors=True) if old.is_dir() else old.unlink(missing_ok=True)
     PREVIEW_DIR.mkdir(exist_ok=True)
     purge_previews()
     core.purge_pending()
     library.start()
-    for task in (worker, tracker, nightly, covers_loop):
+    WORK.restore((core.handle_spotify, job_text, job_heard, job_pick, job_action, job_correct,
+                  job_take_all, job_artist, job_playlist_import, job_playlist_sync,
+                  job_artist_check, job_discover, job_fete))
+    for task in (navidrome.first_admin, worker, tracker, nightly, covers_loop):
         threading.Thread(target=task, daemon=True).start()
     print(f"[web] Lyra {__version__} sur {config.BIND}:{config.PORT} | "
           f"musique={config.MUSIC_DIR} | "

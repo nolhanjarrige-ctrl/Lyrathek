@@ -16,6 +16,7 @@ os.environ.update({
     "LYRA_NAVIDROME_URL": "http://127.0.0.1:9",      # personne n'y répond
     "LYRA_NAVIDROME_USER": "admin",
     "LYRA_NAVIDROME_PASSWORD": "secret",
+    "LYRA_DOWNLOADS": "1",
 })
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -33,10 +34,11 @@ def sound(tmp_path):
 
 @pytest.fixture(autouse=True)
 def clean():
-    from lyra import config, core
+    from lyra import config, core, pace
     import shutil
     for d in (config.MUSIC_DIR, config.DATA_DIR):
         shutil.rmtree(d, ignore_errors=True)
         d.mkdir(parents=True)
     config.TMP_DIR.mkdir()
     core.set_notifier(None)
+    pace._DONE.clear()

@@ -25,7 +25,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from . import __version__, config, cover_art, library, shazam_id, smart_search, title_tidy
+from . import __version__, config, cover_art, library, pace, shazam_id, smart_search, title_tidy
+from .i18n import mark, tr
 from .navidrome import call as nd_call
 
 # --- Réglages (config.py) et fichiers d'état ---------------------------------
@@ -164,7 +165,7 @@ def _ytdlp_once(spec, outdir):
     cmd += ["-o", tmpl, spec]
     p = run(cmd, timeout=300)
     if p.returncode != 0:
-        raise RuntimeError((p.stderr or p.stdout or "yt-dlp a échoué")[-500:])
+        raise RuntimeError((p.stderr or p.stdout or tr("yt-dlp a échoué"))[-500:])
     out = sorted(Path(outdir).glob("*.mp3"), key=lambda x: x.stat().st_mtime)
     if not out:
         raise RuntimeError("aucun mp3 produit")
@@ -198,7 +199,27 @@ def download_audio(download_specs, outdir):
         except Exception as e:
             last = e
             print(f"[dl] échec « {spec[:60]} » : {e}", flush=True)
-    raise last or RuntimeError("aucune source téléchargeable")
+    raise last or RuntimeError(tr("aucune source téléchargeable"))
+
+
+def test_download():
+    """Essaie un tout petit téléchargement (10 Ko d'une vidéo publique, la
+    première de YouTube). Renvoie None si tout va bien, sinon la raison."""
+    with tempfile.TemporaryDirectory(dir=TMPDIR) as tmp:
+        try:
+            p = run([YTDLP, "--test", "-f", "bestaudio/best", "--no-playlist", *ytdlp_common(),
+                     "-o", str(Path(tmp) / "test.%(ext)s"),
+                     "https://www.youtube.com/watch?v=jNQXAC9IVRw"], timeout=90)
+        except subprocess.TimeoutExpired:
+            return tr("trop long (timeout)")
+    if p.returncode == 0:
+        return None
+    err = p.stderr or p.stdout or ""
+    print(f"[dl] essai refusé : {err.strip()[-300:]}", flush=True)
+    if re.search(r"name resolution|name or service|network is unreachable|connection refused"
+                 r"|tunnel connection failed", err, re.I):
+        return tr("YouTube est injoignable depuis ce serveur")
+    return fail_reason(err)
 
 
 # --- Métadonnées source : extrait (TikTok/Short) ----------------------------
@@ -353,7 +374,8 @@ def tiktok_fallback(url, reply):
         return None
     if (not mu["original"] and not _is_generic_sound(mu["title"], mu["uploader"])
             and mu["artist"] and not _is_generic_sound(mu["artist"], mu["uploader"])):
-        reply(f"🎯 Reconnu (TikTok) : {mu['artist']} — {mu['title']}")
+        reply(tr("🎯 Reconnu (TikTok) : {artist} — {title}",
+                 artist=mu['artist'], title=mu['title']))
         return mu["artist"], mu["title"]
     if mu["play_url"] and shazam_ok():
         try:
@@ -367,7 +389,8 @@ def tiktok_fallback(url, reply):
             if hit and hit.get("sure") is False:
                 hit = None                       # pas sûr : on ne devine pas
             if hit:
-                reply(f"🎯 Reconnu : {hit['artist']} — {hit['title']}{_speed_note(hit)}")
+                reply(tr("🎯 Reconnu : {artist} — {title}{note}",
+                         artist=hit['artist'], title=hit['title'], note=_speed_note(hit)))
                 return hit["artist"] or None, hit["title"]
         except Exception as e:
             print(f"[tiktok] son du post : {e}", flush=True)
@@ -516,8 +539,8 @@ RECENT_OWNED = 2 * 86400
 
 
 def _owned_word(own):
-    return ("Déjà demandé récemment (il arrive dans l'application)"
-            if own and own.get("recent") else "Déjà dans Lyra")
+    return (tr("Déjà demandé récemment (il arrive dans l'application)")
+            if own and own.get("recent") else tr("Déjà dans Lyra"))
 
 
 def already_owned(artist, title, recent=True):
@@ -792,6 +815,14 @@ def embed_cover(path, url=None, data=None):
         pass
 
 
+def has_cover(path):
+    try:
+        from mutagen.id3 import ID3
+        return bool(ID3(str(path)).getall("APIC"))
+    except Exception:
+        return False
+
+
 def set_comment(path, text):
     try:
         from mutagen.id3 import ID3, COMM
@@ -842,7 +873,7 @@ def finalize(path, meta, user):
     if data:
         embed_cover(path, data=data)
         print(f"[lyra] pochette : {src}", flush=True)
-    set_comment(path, f"Ajouté avec Lyra par {user}")
+    set_comment(path, tr("Ajouté avec Lyra par {user}", user=user))
 
 
 def store(user, path, meta):
@@ -860,23 +891,23 @@ def fail_reason(msg):
     m = (msg or "").lower()
     if ("403" in m or "not a bot" in m or "sign in" in m
             or "unable to download api page" in m):
-        return "bloqué par YouTube (anti-bot)"
+        return tr("bloqué par YouTube (anti-bot)")
     if ("premiere" in m or "premieres in" in m or "will begin in" in m
             or "this live event" in m or "upcoming" in m):
-        return "pas encore diffusé (Première YouTube)"
+        return tr("pas encore diffusé (Première YouTube)")
     if ("requested format" in m or "format is not available" in m
             or "page needs to be reloaded" in m):
-        return "format indisponible"
+        return tr("format indisponible")
     if ("aucun mp3" in m or "unavailable" in m or "not available" in m
             or "no video" in m or "private video" in m or "removed" in m):
-        return "introuvable / indisponible"
+        return tr("introuvable / indisponible")
     if "timed out" in m or "timeout" in m:
-        return "trop long (timeout)"
+        return tr("trop long (timeout)")
     if "no space left" in m:
-        return "plus de place sur le disque"
+        return tr("plus de place sur le disque")
     if "permission denied" in m or "read-only file system" in m:
-        return "le dossier de musique n'est pas modifiable"
-    return (msg or "erreur inconnue").strip().splitlines()[-1][:70]
+        return tr("le dossier de musique n'est pas modifiable")
+    return (msg or tr("erreur inconnue")).strip().splitlines()[-1][:70]
 
 
 # --- Historique des ajouts --------------------------------------------------
@@ -910,11 +941,11 @@ def record_added(user, meta, path):
 def _ago(ts):
     m = int((time.time() - ts) // 60)
     if m < 1:
-        return "à l'instant"
+        return tr("à l'instant")
     if m < 60:
-        return f"il y a {m} min"
+        return tr("il y a {m} min", m=m)
     h = m // 60
-    return f"il y a {h} h" if h < 48 else f"il y a {h // 24} j"
+    return tr("il y a {h} h", h=h) if h < 48 else tr("il y a {d} j", d=h // 24)
 
 
 def do_undo(rid):
@@ -922,17 +953,18 @@ def do_undo(rid):
     lst = _load_added()
     e = next((x for x in lst if x.get("id") == rid and not x.get("undone")), None)
     if not e:
-        return "Déjà retiré ou inconnu."
+        return tr("Déjà retiré ou inconnu.")
     try:
         path = library.find(e["artist"], e["title"], e.get("path"))
         if not path:
-            return "❓ Fichier introuvable (déjà déplacé ou renommé ?). Rien n'a été retiré."
+            return tr("❓ Fichier introuvable (déjà déplacé ou renommé ?). Rien n'a été retiré.")
         library.trash(path)
         e["undone"] = True
         _save_added(lst)
-        return f"🗑 Retiré : {e['artist']} — {e['title']}\nIl est dans la corbeille, récupérable."
+        return tr("🗑 Retiré : {artist} — {title}\nIl est dans la corbeille, récupérable.",
+                  artist=e['artist'], title=e['title'])
     except Exception as ex:
-        return f"❌ Échec : {fail_reason(str(ex))}"
+        return tr("❌ Échec : {why}", why=fail_reason(str(ex)))
 
 
 # --- Quarantaine (état persistant) ------------------------------------------
@@ -992,25 +1024,25 @@ def quarantine(user, mp3, meta):
     sel = cands[0]
     alts = cands[1:3]
 
-    lines = [f"⚠️ Pas totalement sûr (confiance {meta.get('conf', 0)}%).",
+    lines = [tr("⚠️ Pas totalement sûr (confiance {conf}%).", conf=meta.get('conf', 0)),
              "J'ai choisi :",
              f"🎵 {sel.get('artist') or '?'} — {sel.get('title') or '?'}",
              f"🔗 {yt_link(sel)}"]
     if alts:
         lines.append("")
-        lines.append("Autres possibilités :")
+        lines.append(tr("Autres possibilités :"))
         for i, c in enumerate(alts):
             lines.append(f"{_DIGITS[i]} {c.get('artist') or '?'} — "
                          f"{c.get('title') or '?'}")
             lines.append(f"      🔗 {yt_link(c)}")
-    lines += ["", "• ✅ valider mon choix"]
+    lines += ["", tr("• ✅ valider mon choix")]
     if alts:
-        lines.append("• " + " ".join(_DIGITS[:len(alts)])
-                     + " prendre une autre version")
-    lines += ["• ou écris le bon titre (ex. « Artiste - Titre »)",
-              "• 🗑 jeter"]
-    buttons = [{"text": "✅ Valider", "data": f"ok:{pid}"},
-               {"text": "🗑 Jeter", "data": f"no:{pid}"}]
+        digits = " ".join(_DIGITS[:len(alts)])
+        lines.append(tr("• {digits} prendre une autre version", digits=digits))
+    lines += [tr("• ou écris le bon titre (ex. « Artiste - Titre »)"),
+              tr("• 🗑 jeter")]
+    buttons = [{"text": tr("✅ Valider"), "data": f"ok:{pid}"},
+               {"text": tr("🗑 Jeter"), "data": f"no:{pid}"}]
     buttons += [{"text": _DIGITS[i], "data": f"pk:{pid}:{i + 1}"} for i in range(len(alts))]
 
     d = _load_pending()
@@ -1026,19 +1058,20 @@ def ask_choice(user, meta):
     téléchargement, pas de fichier orphelin en quarantaine)."""
     cands = meta.get("candidates") or [meta]
     pid = secrets.token_hex(4)
-    lines = [f"🤔 Pas sûr (confiance {meta.get('conf', 0)}%). C'est lequel ?", ""]
+    lines = [tr("🤔 Pas sûr (confiance {conf}%). C'est lequel ?", conf=meta.get('conf', 0)), ""]
     for i, c in enumerate(cands[:3]):
         kind = taste_kind(c.get("artist"))
         mark = {"lb": " ⭐", "lib": " 📚"}.get(kind, "")
         if already_owned(c.get("artist"), c.get("title")):
-            mark += "  ✅ déjà dans Lyra"
+            mark += tr("  ✅ déjà dans Lyra")
         lines.append(f"{_DIGITS[i]} {c.get('artist') or '?'} — {c.get('title') or '?'}{mark}")
         lines.append(f"      🔗 {yt_link(c)}")
-    lines += ["", "• touche le bon numéro",
-              "• ou écris « Artiste - Titre »",
-              "• 🗑 aucun", "⭐ tu l'écoutes · 📚 artiste dans ta biblio · ✅ morceau déjà là"]
+    lines += ["", tr("• touche le bon numéro"),
+              tr("• ou écris « Artiste - Titre »"),
+              tr("• 🗑 aucun"), tr("⭐ tu l'écoutes · 📚 artiste dans ta biblio · ✅ morceau "
+                                   "déjà là")]
     buttons = [{"text": _DIGITS[i], "data": f"pk:{pid}:{i}"} for i in range(len(cands[:3]))]
-    buttons.append({"text": "🗑 Aucun", "data": f"no:{pid}"})
+    buttons.append({"text": tr("🗑 Aucun"), "data": f"no:{pid}"})
     d = _load_pending()
     d[pid] = {"path": None, "predl": True, "user": user, "meta": _flat(meta),
               "candidates": [_flat(c) for c in cands[:3]], "ts": time.time()}
@@ -1056,7 +1089,7 @@ def _drop_pending(pid):
     return info
 
 
-GONE = "⚠️ Ce morceau n'est plus en attente."
+GONE = mark("⚠️ Ce morceau n'est plus en attente.")
 
 
 def pick_pending(user, pid, idx):
@@ -1065,7 +1098,7 @@ def pick_pending(user, pid, idx):
     info = _load_pending().get(pid)
     cands = (info or {}).get("candidates") or []
     if not 0 <= idx < len(cands):
-        send(user, GONE)
+        send(user, tr(GONE))
         return
     c = cands[idx]
     own = already_owned(c.get("artist"), c.get("title"))
@@ -1074,14 +1107,17 @@ def pick_pending(user, pid, idx):
         send(user, f"📚 {_owned_word(own)} : {own.get('artist')} — {own.get('title')}")
         return
     label = f"{c.get('artist') or ''} — {c.get('title') or ''}"
-    send(user, f"⬇️ Je récupère : {label}…")
+    pace.check(user)
+    send(user, tr("⬇️ Je récupère : {label}…", label=label))
     try:
         new = fetch_candidate(user, c)
+    except pace.Refused:
+        raise
     except Exception as e:
-        send(user, f"❌ Échec : {fail_reason(str(e))}")
+        send(user, tr("❌ Échec : {why}", why=fail_reason(str(e))))
         return
     _drop_pending(pid)
-    send(user, f"✅ Rangé : {label}" if new else f"📚 Déjà dans Lyra : {label}")
+    send(user, tr("✅ Rangé : {label}", label=label) if new else tr("📚 Déjà dans Lyra : {label}", label=label))
 
 
 def fetch_candidate(user, c, local=None):
@@ -1097,6 +1133,7 @@ def fetch_candidate(user, c, local=None):
     lab = f"{c.get('artist') or ''} {c.get('title') or ''}".strip()
     if lab:
         specs += [f"ytsearch1:{lab}", f"scsearch{SC_TRIES}:{lab}"]
+    pace.take(user)
     with tempfile.TemporaryDirectory(dir=TMPDIR) as tmp:
         mp3 = download_audio(specs, tmp)
         finalize(mp3, meta, user)
@@ -1107,7 +1144,7 @@ def validate_pending(user, pid):
     """La personne valide un morceau en attente : on le range."""
     info = _load_pending().get(pid)
     if not info:
-        send(user, GONE)
+        send(user, tr(GONE))
         return
     if info.get("predl"):                  # rien de téléchargé : 1er candidat
         pick_pending(user, pid, 0)
@@ -1115,21 +1152,22 @@ def validate_pending(user, pid):
     path, meta = Path(info["path"]), info.get("meta") or {}
     if not path.exists():
         _drop_pending(pid)
-        send(user, GONE)
+        send(user, tr(GONE))
         return
     label = f"{meta.get('artist') or ''} — {meta.get('title') or ''}"
     try:
         new = store(user, path, meta)
     except Exception as e:                 # le fichier reste en attente
-        send(user, f"❌ Échec du rangement : {fail_reason(str(e))}")
+        send(user, tr("❌ Échec du rangement : {why}", why=fail_reason(str(e))))
         return
     _drop_pending(pid)
-    send(user, f"✅ Validé et rangé : {label}" if new else f"📚 Déjà dans Lyra : {label}")
+    send(user, tr("✅ Validé et rangé : {label}", label=label) if new else tr("📚 Déjà dans Lyra : {label}",
+                                                                 label=label))
 
 
 def discard_pending(user, pid):
     if _drop_pending(pid):
-        send(user, "🗑 Abandonné.")
+        send(user, tr("🗑 Abandonné."))
 
 
 def correct_pending(user, pid, new_text):
@@ -1141,6 +1179,7 @@ def correct_pending(user, pid, new_text):
         return False
     s_art, s_tit = _split_artist_title(new_text)
     if info.get("predl"):
+        pace.check(user)
         _drop_pending(pid)
         process_track(user, s_art, s_tit)
         return True
@@ -1148,7 +1187,7 @@ def correct_pending(user, pid, new_text):
     if not path.exists():
         _drop_pending(pid)
         return False
-    send(user, "🔎 Je corrige avec ton titre…")
+    send(user, tr("🔎 Je corrige avec ton titre…"))
     meta = resolve_metadata(s_art, s_tit)
     if not meta or not (meta.get("title") or "").strip():
         # pas de correspondance : on écrit au moins ce que la personne a dit
@@ -1173,7 +1212,7 @@ def _spotify_embed(kind, sid):
         html = r.read().decode("utf-8", "replace")
     m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.S)
     if not m:
-        raise RuntimeError("page Spotify illisible (format changé ?)")
+        raise RuntimeError(tr("page Spotify illisible (format changé ?)"))
     return json.loads(m.group(1))
 
 
@@ -1197,7 +1236,7 @@ def spotify_resolve(kind, sid):
     data = _spotify_embed(kind, sid)
     entity = _find_key(data, "entity") or {}
     name = entity.get("title") or entity.get("name") or "?"
-    label = {"track": f"« {name} »", "album": f"Album « {name} »",
+    label = {"track": f"« {name} »", "album": tr("Album « {name} »", name=name),
              "playlist": f"Playlist « {name} »"}.get(kind, f"« {name} »")
     tracks = []
     tl = _find_key(data, "trackList")
@@ -1221,23 +1260,25 @@ def handle_spotify(user, kind, sid):
     try:
         label, tracks = spotify_resolve(kind, sid)
     except Exception as e:
-        send(user, f"❌ Spotify : {str(e)[:200]}")
+        send(user, tr("❌ Spotify : {why}", why=str(e)[:200]))
         return
     if not tracks:
-        send(user, "❌ Spotify : aucun titre trouvé.")
+        send(user, tr("❌ Spotify : aucun titre trouvé."))
         return
     total = len(tracks)
     if total > SPOTIFY_MAX:
-        send(user, f"🎧 {label} — {total} titres, je prends les "
-                      f"{SPOTIFY_MAX} premiers (plafond).")
+        send(user, tr("🎧 {label} — {total} titres, je prends les {spotify_max} premiers "
+                      "(plafond).",
+                      label=label, total=total, spotify_max=SPOTIFY_MAX))
         tracks = tracks[:SPOTIFY_MAX]
     else:
-        send(user, f"🎧 {label} — {total} titre(s). Traitement…")
+        send(user, tr("🎧 {label} — {total} titre(s). Traitement…", label=label, total=total))
 
     ok = quarantined = owned = 0
     fails = []
     t0 = time.time()
     for i, (artist, title) in enumerate(tracks, 1):
+        pace.between()
         try:
             status = process_track(user, artist, title, announce=False)
             if status == "ok":
@@ -1246,25 +1287,28 @@ def handle_spotify(user, kind, sid):
                 quarantined += 1
             elif status == "owned":
                 owned += 1
+        except pace.Refused:
+            raise
         except Exception as e:
             fails.append((artist, title, fail_reason(str(e))))
             print(f"[spotify] échec « {artist} - {title} » : {e}", flush=True)
         if len(tracks) > 1 and (i % 10 == 0 or i == len(tracks)):
-            send(user, f"… {i}/{len(tracks)}  ·  ✅ {ok}  ·  📚 {owned}  ·  "
-                          f"⚠️ {quarantined} à valider  ·  ❌ {len(fails)}")
-        time.sleep(1)
+            send(user, tr("… {i}/{n}  ·  ✅ {ok}  ·  📚 {owned}  ·  ⚠️ {quarantined} à "
+                          "valider  ·  ❌ {n2}",
+                          i=i, n=len(tracks), ok=ok, owned=owned, quarantined=quarantined, n2=len(fails)))
 
     mins, secs = divmod(int(time.time() - t0), 60)
-    lines = [f"✅ {label} : {ok} rangé(s), {owned} déjà dans Lyra, "
-             f"{quarantined} en attente de validation  (en {mins}m{secs:02d})."]
+    lines = [tr("✅ {label} : {ok} rangé(s), {owned} déjà dans Lyra, {quarantined} en "
+                "attente de validation  (en {mins}m{secs}).",
+                label=label, ok=ok, owned=owned, quarantined=quarantined, mins=mins, secs=f"{secs:02d}")]
     if fails:
         lines.append("")
-        lines.append(f"❌ {len(fails)} échec(s) :")
+        lines.append(tr("❌ {n} échec(s) :", n=len(fails)))
         for artist, title, reason in fails[:15]:
             who = f"{artist} – {title}" if artist else title
             lines.append(f"• {who} — {reason}")
         if len(fails) > 15:
-            lines.append(f"… + {len(fails) - 15} autre(s)")
+            lines.append(tr("… + {more} autre(s)", more=len(fails) - 15))
     send(user, "\n".join(lines))
 
 
@@ -1317,8 +1361,8 @@ def seed_from_spec(spec, reply):
     if m_sz:
         info = shazam_id.track_info(m_sz.group(1)) if shazam_ok() else None
         if not info:
-            raise RuntimeError("lien Shazam illisible — envoie plutôt le titre")
-        reply(f"🎯 Shazam : {info['artist']} — {info['title']}")
+            raise RuntimeError(tr("lien Shazam illisible — envoie plutôt le titre"))
+        reply(tr("🎯 Shazam : {artist} — {title}", artist=info['artist'], title=info['title']))
         return info["artist"] or None, info["title"], None, False, info
     path = urllib.parse.urlparse(url).path.lower()
     is_yt_short = "/shorts/" in path
@@ -1336,7 +1380,8 @@ def seed_from_spec(spec, reply):
         # 1) on ÉCOUTE le son (Shazam) : plus fiable que la légende / « son
         #    original ». 2) sinon, métadonnées de la plateforme comme avant.
         if config.SHAZAM_FIRST and shazam_ok():
-            reply("🎧 J'écoute le son…")
+            pace.allowed()
+            reply(tr("🎧 J'écoute le son…"))
             hit = None
             try:
                 with tempfile.TemporaryDirectory(dir=TMPDIR) as tmp:
@@ -1346,7 +1391,8 @@ def seed_from_spec(spec, reply):
             if hit and hit.get("sure") is False:
                 hit = None                       # pas sûr : on lit la page
             if hit:
-                reply(f"🎯 Reconnu : {hit['artist']} — {hit['title']}{_speed_note(hit)}")
+                reply(tr("🎯 Reconnu : {artist} — {title}{note}",
+                         artist=hit['artist'], title=hit['title'], note=_speed_note(hit)))
                 return hit["artist"] or None, hit["title"], None, True, hit
         # Post Photo / diaporama, ou Shazam sans réponse : la page TikTok.
         if "tiktok.com" in host:
@@ -1443,7 +1489,7 @@ def process_track(user, seed_artist, seed_title, download_specs=None,
         specs.append(f"ytsearch1:{label}")
         specs.append(f"scsearch{SC_TRIES}:{label}")
     if not specs:
-        raise RuntimeError("rien à télécharger")
+        raise RuntimeError(tr("rien à télécharger"))
 
     # Mode recherche (texte / extrait / Spotify) : si on n'est pas sûr, on
     # demande AVANT de télécharger. (Lien direct : on télécharge ce que
@@ -1464,8 +1510,9 @@ def process_track(user, seed_artist, seed_title, download_specs=None,
                               f"{own.get('title')}")
             return "owned"
 
+    pace.take(user)
     if announce:
-        send(user, f"⬇️ Téléchargement de « {label} »…")
+        send(user, tr("⬇️ Téléchargement de « {label} »…", label=label))
 
     with tempfile.TemporaryDirectory(dir=TMPDIR) as tmp:
         mp3 = download_audio(specs, tmp)
@@ -1492,30 +1539,31 @@ def process_track(user, seed_artist, seed_title, download_specs=None,
             return "quarantine"
         if not store(user, mp3, final):
             if announce:
-                send(user, f"📚 Déjà dans Lyra : {label}")
+                send(user, tr("📚 Déjà dans Lyra : {label}", label=label))
             return "owned"
         if announce:
-            send(user, f"✅ Ajouté : {label}\n🔗 {yt_link(final)}\n"
-                       "Il arrive dans l'application d'ici quelques minutes.")
+            send(user, tr("✅ Ajouté : {label}\n🔗 {link}\nIl arrive dans l'application d'ici "
+                          "quelques minutes.",
+                          label=label, link=yt_link(final)))
         return "ok"
 
 
 def unsure_msg(hit):
     """Résultat pas sûr (son très bruité) : on propose, on ne télécharge pas."""
-    return (f"🤔 Pas sûr : j'ai peut-être entendu « {hit['artist']} — "
-            f"{hit['title']} », mais le son est trop faible ou trop bruité "
-            "pour en être certain.\nSi c'est bien ça, tape ce titre. "
-            "Sinon, réessaie plus près de la source (téléphone près de "
-            "l'enceinte), pendant le refrain.")
+    return (tr("🤔 Pas sûr : j'ai peut-être entendu « {artist} — {title} », mais le son est "
+               "trop faible ou trop bruité pour en être certain.\nSi c'est bien ça, tape ce "
+               "titre. Sinon, réessaie plus près de la source (téléphone près de "
+               "l'enceinte), pendant le refrain.",
+               artist=hit['artist'], title=hit['title']))
 
 
 def _speed_note(hit):
     if (hit or {}).get("clean") == "voix retirée":
-        return " (voix par-dessus : reconnu après avoir retiré la voix)"
+        return tr(" (voix par-dessus : reconnu après avoir retiré la voix)")
     if (hit or {}).get("clean"):
-        return " (son bruité : reconnu après nettoyage)"
+        return tr(" (son bruité : reconnu après nettoyage)")
     f = (hit or {}).get("speed")
     if not f:
         return ""
-    return (" (l'extrait était accéléré, je prends l'original)" if f > 1
-            else " (l'extrait était ralenti, je prends l'original)")
+    return (tr(" (l'extrait était accéléré, je prends l'original)") if f > 1
+            else tr(" (l'extrait était ralenti, je prends l'original)"))

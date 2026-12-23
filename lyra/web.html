@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="fr">
+<html lang="{{LANG}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Lyra — Demandes</title>
+<title>[[Lyra — Demandes]]</title>
 <meta name="theme-color" content="#05060f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -41,7 +41,7 @@ body::before{
 .wrap{max-width:640px;margin:0 auto;padding:0 14px;min-height:100%;display:flex;flex-direction:column}
 header{display:flex;align-items:center;gap:10px;padding:calc(14px + env(safe-area-inset-top)) 2px 10px}
 /* Bandeau (logo + onglets) toujours visible en faisant défiler */
-header#topbar{position:sticky;top:0;z-index:6;margin:0 -14px;padding-left:16px;padding-right:16px;
+header#topbar{position:sticky;top:0;z-index:12;margin:0 -14px;padding-left:16px;padding-right:16px;
   background:rgba(5,6,15,.96);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 #app>.tabs{position:sticky;top:var(--hh,62px);z-index:6;margin:0 -14px 10px;padding:4px 14px 10px;
   background:rgba(5,6,15,.96);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
@@ -258,9 +258,10 @@ textarea{resize:none;min-height:52px;max-height:140px}
   #login>.card{grid-column:2;grid-row:1 / span 2;position:sticky;top:24px}
   #login .features{grid-column:1;grid-row:2;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
   #login .guide,#login .foot{grid-column:1/-1}
+  #login #guideHome{grid-column:1/-1}
   #login .guide{margin-top:26px}
-  #login .guide{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
-  #login .guide>.gtitle,#login .guide>.gsub{grid-column:1/-1}
+  .guide{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+  .guide>.gtitle,.guide>.gsub{grid-column:1/-1}
   #login .step{margin-top:0}
 }
 @media (min-width:1600px){ .wrap{max-width:1440px} }
@@ -299,21 +300,38 @@ code{background:rgba(5,6,15,.6);border:1px solid var(--line);border-radius:6px;p
 .sugg .go.done{color:var(--muted)}
 .capsel { background: transparent; color: inherit; border: 1px solid var(--line, #334); border-radius: 10px; padding: 6px 8px; font: inherit; font-size: 13px; }
 .capsel option { color: #000; }
+.langs{display:inline-flex;gap:4px;padding:3px;border:1px solid var(--line);border-radius:12px}
+.langs button{border:0;background:none;color:var(--muted);font:inherit;font-size:14px;padding:6px 12px;border-radius:9px;cursor:pointer}
+.langs button.on{background:rgba(139,124,255,.28);color:var(--txt)}
+.foot .langs{margin-bottom:12px}
+#menu{position:absolute;right:0;top:calc(100% - 4px);z-index:30;background:var(--card-solid);min-width:240px}
+@media (max-width:370px){.tab{font-size:13px;padding:10px 3px;min-width:0}}
+@media (max-width:560px){.tools{flex-wrap:wrap}.tools .btn{flex:1 1 40%}}
+body.simple [data-full]{display:none!important}
+.dlwarn{border:1px solid rgba(255,216,135,.45);border-radius:12px;padding:10px 12px;margin:10px 0;font-size:15px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header id="topbar" class="hidden">
     <svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#0b0e22"/><path d="M50 14l7 25 25 7-25 7-7 25-7-25-25-7 25-7z" fill="#ffd887"/></svg>
-    <h1>Lyra<small>Demander une musique</small></h1>
+    <h1>Lyra<small>[[Demander une musique]]</small></h1>
     <div class="sp"></div>
-    <button class="link hidden" id="logout">Se déconnecter</button>
+    <button class="link hidden" id="menuBtn" aria-expanded="false" aria-controls="menu">[[Réglages]]</button>
+    <div id="menu" class="card hidden">
+      <b id="menuUser"></b>
+      <div class="hint" style="margin:10px 0 4px">[[Langue]]</div>
+      <div class="langs" role="group" aria-label="Langue / Language"><button type="button" data-lang="fr" lang="fr">Français</button><button type="button" data-lang="en" lang="en">English</button></div>
+      <div class="hint" style="margin:12px 0 4px">[[Présentation]]</div>
+      <div class="langs" role="group" aria-label="[[Présentation]]"><button type="button" data-mode="simple">[[Mode simple]]</button><button type="button" data-mode="full">[[Mode complet]]</button></div>
+      <button class="btn ghost small wide" id="logout" style="margin-top:14px">[[Se déconnecter]]</button>
+    </div>
   </header>
 
   <!-- Accueil (non connecté) : présentation + inscription + connexion -->
   <section id="login" class="hidden">
     <div class="hero">
-      <svg class="constel" viewBox="0 0 230 170" role="img" aria-label="Constellation de la Lyre">
+      <svg class="constel" viewBox="0 0 230 170" role="img" aria-label="[[Constellation de la Lyre]]">
         <defs><radialGradient id="g" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffd887" stop-opacity=".9"/><stop offset="100%" stop-color="#ffd887" stop-opacity="0"/></radialGradient></defs>
         <line class="edge" style="--len:52" x1="150" y1="30" x2="123" y2="74"/>
         <line class="edge" style="--len:70" x1="123" y1="74" x2="192" y2="82"/>
@@ -328,173 +346,181 @@ code{background:rgba(5,6,15,.6);border:1px solid var(--line);border-radius:6px;p
         <circle class="s" style="animation-delay:1.2s" cx="183" cy="138" r="2.3"/>
       </svg>
       <div class="brand">Lyra</div>
-      <p class="tagline">Ta musique, en streaming. Sans pub, sans abonnement.<br>Et tu demandes ce que tu veux écouter.</p>
-      <div class="chips"><span class="chip">Hébergé maison</span><span class="chip">Sans pub</span><span class="chip">Hors-ligne possible</span></div>
+      <p class="tagline">[[Ta musique, en streaming. Sans pub, sans abonnement.<br>Et tu demandes ce que tu veux écouter.]]</p>
+      <div class="chips"><span class="chip">[[Hébergé maison]]</span><span class="chip">[[Sans pub]]</span><span class="chip">[[Hors-ligne possible]]</span></div>
     </div>
 
     <div class="card">
       <div class="tabs" id="authTabs">
-        <button class="tab" data-auth="signup" id="tabSignup">Créer mon compte</button>
-        <button class="tab on" data-auth="login">J'ai déjà un compte</button>
+        <button class="tab" data-auth="signup" id="tabSignup">[[Créer mon compte]]</button>
+        <button class="tab on" data-auth="login">[[J'ai déjà un compte]]</button>
       </div>
 
       <form id="signupForm" class="hidden" autocomplete="off">
-        <p class="hint" style="margin:2px 0 4px">Il te faut un <b>code d'invitation</b>, donné par la personne qui gère Lyra.</p>
-        <label for="sc">Code d'invitation</label>
+        <p class="hint" style="margin:2px 0 4px">[[Il te faut un <b>code d'invitation</b>, donné par la personne qui gère Lyra.]]</p>
+        <label for="sc">[[Code d'invitation]]</label>
         <input id="sc" placeholder="LYRA-XXXX-XXXX" autocapitalize="characters" autocorrect="off" spellcheck="false" required>
-        <label for="su">Choisis un identifiant</label>
-        <input id="su" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ex. marie" required>
-        <label for="sp">Choisis un mot de passe (8 caractères min.)</label>
+        <label for="su">[[Choisis un identifiant]]</label>
+        <input id="su" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="[[ex. marie]]" required>
+        <label for="sp">[[Choisis un mot de passe (8 caractères min.)]]</label>
         <input id="sp" type="password" autocomplete="new-password" minlength="8" required>
-        <label for="sb">Ton anniversaire <span class="hint">(facultatif, pour une petite surprise 🎂)</span></label>
+        <label for="sb">[[Ton anniversaire <span class="hint">(facultatif, pour une petite surprise 🎂)</span>]]</label>
         <input id="sb" type="date">
         <div class="err" id="signupErr"></div>
-        <button class="btn wide" id="signupBtn" type="submit">Créer mon compte</button>
-        <p class="hint" style="margin-top:10px">Ce compte te servira aussi dans l'application de musique.</p>
+        <button class="btn wide" id="signupBtn" type="submit">[[Créer mon compte]]</button>
+        <p class="hint" style="margin-top:10px">[[Ce compte te servira aussi dans l'application de musique.]]</p>
       </form>
-      <div id="signupOff" class="hidden hint">Les inscriptions ne sont pas ouvertes pour l'instant : demande un compte à la personne qui gère Lyra.</div>
+      <div id="signupOff" class="hidden hint">[[Les inscriptions ne sont pas ouvertes pour l'instant : demande un compte à la personne qui gère Lyra.]]</div>
 
       <form id="loginForm" autocomplete="on">
-        <p class="hint" style="margin:2px 0 4px">Le même compte que dans l'application de musique.</p>
-        <label for="u">Identifiant</label>
+        <p class="hint" style="margin:2px 0 4px">[[Le même compte que dans l'application de musique.]]</p>
+        <label for="u">[[Identifiant]]</label>
         <input id="u" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
-        <label for="p">Mot de passe</label>
+        <label for="p">[[Mot de passe]]</label>
         <input id="p" name="password" type="password" autocomplete="current-password" required>
         <div class="err" id="loginErr"></div>
-        <button class="btn wide" id="loginBtn" type="submit">Se connecter</button>
+        <button class="btn wide" id="loginBtn" type="submit">[[Se connecter]]</button>
       </form>
     </div>
-    <section class="features" aria-label="Ce que fait Lyra">
-      <div class="feat"><span class="fi">🎵</span><div><b>Demande ce que tu veux</b><p>Un titre, un artiste, un lien YouTube, TikTok, Insta, Spotify… il arrive tagué dans ta bibliothèque.</p></div></div>
-      <div class="feat"><span class="fi">🎧</span><div><b>Fais écouter un son</b><p>Lyra le reconnaît, même avec du bruit ou quelqu'un qui parle par-dessus.</p></div></div>
-      <div class="feat"><span class="fi">📻</span><div><b>Tes playlists suivent</b><p>Colle une playlist Spotify, Deezer ou YouTube : elle est recréée et se met à jour chaque nuit.</p></div></div>
-      <div class="feat"><span class="fi">🌍</span><div><b>Des découvertes chaque lundi</b><p>15 morceaux choisis d'après ce que tu écoutes, plus des playlists faites pour toi et pour les fêtes.</p></div></div>
-      <div class="feat"><span class="fi">🔔</span><div><b>Suis tes artistes</b><p>Leurs nouveaux albums et singles arrivent tout seuls.</p></div></div>
+    <section class="features" aria-label="[[Ce que fait Lyra]]">
+      <div class="feat"><span class="fi">🎵</span><div><b>[[Demande ce que tu veux]]</b><p>[[Un titre, un artiste, un lien YouTube, TikTok, Insta, Spotify… il arrive tagué dans ta bibliothèque.]]</p></div></div>
+      <div class="feat"><span class="fi">🎧</span><div><b>[[Fais écouter un son]]</b><p>[[Lyra le reconnaît, même avec du bruit ou quelqu'un qui parle par-dessus.]]</p></div></div>
+      <div class="feat"><span class="fi">📻</span><div><b>[[Tes playlists suivent]]</b><p>[[Colle une playlist Spotify, Deezer ou YouTube : elle est recréée et se met à jour chaque nuit.]]</p></div></div>
+      <div class="feat"><span class="fi">🌍</span><div><b>[[Des découvertes chaque lundi]]</b><p>[[15 morceaux choisis d'après ce que tu écoutes, plus des playlists faites pour toi et pour les fêtes.]]</p></div></div>
+      <div class="feat"><span class="fi">🔔</span><div><b>[[Suis tes artistes]]</b><p>[[Leurs nouveaux albums et singles arrivent tout seuls.]]</p></div></div>
     </section>
 
-    <section class="guide" aria-label="Écouter Lyra">
-      <h2 class="gtitle">Écouter Lyra en 3 étapes</h2>
-      <p class="hint gsub">Une fois ton compte créé, la musique s'écoute dans une application.</p>
+    <div id="guideHome">
+    <section class="guide" aria-label="[[Écouter Lyra]]">
+      <h2 class="gtitle" id="guideTitle">[[Écouter Lyra en 3 étapes]]</h2>
+      <p class="hint gsub" id="guideSub">[[Une fois ton compte créé, la musique s'écoute dans une application.]]</p>
 
       <div class="step"><div class="node">1</div><div class="card">
-        <h3>Installe l'application</h3>
+        <h3>[[Installe l'application]]</h3>
         <div class="ostabs">
-          <button type="button" class="ostab" data-os="ios">iPhone/iPad</button>
-          <button type="button" class="ostab" data-os="and">Android</button>
-          <button type="button" class="ostab" data-os="pc">Ordinateur</button>
+          <button type="button" class="ostab" data-os="ios">[[iPhone/iPad]]</button>
+          <button type="button" class="ostab" data-os="and">[[Android]]</button>
+          <button type="button" class="ostab" data-os="pc">[[Ordinateur]]</button>
         </div>
         <div data-pane="ios">
-          <a class="btn" href="https://apps.apple.com/app/amperfy-music/id1530145038" target="_blank" rel="noopener">Télécharger Amperfy</a>
-          <a class="btn ghost" href="https://apps.apple.com/app/substreamer/id1012991665" target="_blank" rel="noopener">Autre choix : Substreamer</a>
-          <p class="hint">Les deux sont gratuites et sans pub. Amperfy est la plus simple ; Substreamer propose en plus des mix automatiques.</p>
+          <a class="btn" href="https://apps.apple.com/app/amperfy-music/id1530145038" target="_blank" rel="noopener">[[Télécharger Amperfy]]</a>
+          <a class="btn ghost" href="https://apps.apple.com/app/substreamer/id1012991665" target="_blank" rel="noopener">[[Autre choix : Substreamer]]</a>
+          <p class="hint">[[Les deux sont gratuites et sans pub. Amperfy est la plus simple ; Substreamer propose en plus des mix automatiques.]]</p>
         </div>
         <div data-pane="and" class="hidden">
-          <a class="btn" href="https://play.google.com/store/search?q=substreamer&amp;c=apps" target="_blank" rel="noopener">Télécharger Substreamer</a>
-          <a class="btn ghost" href="https://play.google.com/store/search?q=symfonium&amp;c=apps" target="_blank" rel="noopener">Autre choix : Symfonium</a>
-          <p class="hint">Deux bonnes apps ; Symfonium est souvent citée comme la meilleure.</p>
+          <a class="btn" href="https://play.google.com/store/search?q=substreamer&amp;c=apps" target="_blank" rel="noopener">[[Télécharger Substreamer]]</a>
+          <a class="btn ghost" href="https://play.google.com/store/search?q=symfonium&amp;c=apps" target="_blank" rel="noopener">[[Autre choix : Symfonium]]</a>
+          <p class="hint">[[Deux bonnes apps ; Symfonium est souvent citée comme la meilleure.]]</p>
         </div>
         <div data-pane="pc" class="hidden">
-          <a class="btn" id="playerBtn" href="{{PLAYER_URL}}" target="_blank" rel="noopener">Écouter dans le navigateur</a>
-          <p class="hint" id="playerHint">Rien à installer (Windows, Mac, Linux) : l'adresse du serveur est déjà réglée, connecte-toi directement avec ton compte Lyra.</p>
-          <a class="btn ghost" href="https://github.com/jeffvli/feishin/releases/latest" target="_blank" rel="noopener">Application : Feishin</a>
-          <a class="btn ghost" href="https://github.com/dweymouth/supersonic/releases/latest" target="_blank" rel="noopener">Plus légère : Supersonic</a>
-          <p class="hint">Gratuites, pour Windows, Mac et Linux (sous Linux, aussi sur Flathub). Sur Mac, elles ne sont pas signées par Apple : au premier lancement, autorise-les dans Réglages → Confidentialité et sécurité.</p>
+          <a class="btn" id="playerBtn" href="{{PLAYER_URL}}" target="_blank" rel="noopener">[[Écouter dans le navigateur]]</a>
+          <p class="hint" id="playerHint">[[Rien à installer (Windows, Mac, Linux) : l'adresse du serveur est déjà réglée, connecte-toi directement avec ton compte Lyra.]]</p>
+          <a class="btn ghost" href="https://github.com/jeffvli/feishin/releases/latest" target="_blank" rel="noopener">[[Application : Feishin]]</a>
+          <a class="btn ghost" href="https://github.com/dweymouth/supersonic/releases/latest" target="_blank" rel="noopener">[[Plus légère : Supersonic]]</a>
+          <p class="hint">[[Gratuites, pour Windows, Mac et Linux (sous Linux, aussi sur Flathub). Sur Mac, elles ne sont pas signées par Apple : au premier lancement, autorise-les dans Réglages → Confidentialité et sécurité.]]</p>
         </div>
       </div></div>
 
       <div class="step"><div class="node">2</div><div class="card">
-        <h3>Connecte-toi au serveur</h3>
-        <p class="hint" style="margin-top:0">Dans l'app, choisis d'ajouter un serveur, puis renseigne :</p>
-        <p class="hint hidden" id="srvNone">L'adresse du serveur : demande-la à la personne qui gère Lyra.</p>
-        <div class="field" id="srvField"><code id="srvUrl">{{LISTEN_URL}}</code><button type="button" class="copyb" id="copySrv">Copier</button></div>
-        <div class="qr" id="srvQr" aria-label="QR code du serveur"></div>
-        <p class="hint" id="srvQrHint" style="text-align:center">Scanne ce QR code pour éviter de taper l'adresse.</p>
-        <div class="note"><b>Identifiant &amp; mot de passe :</b> ceux de ton compte Lyra, créé juste au-dessus.</div>
+        <h3>[[Connecte-toi au serveur]]</h3>
+        <p class="hint" style="margin-top:0">[[Dans l'app, choisis d'ajouter un serveur, puis renseigne :]]</p>
+        <p class="hint hidden" id="srvNone">[[L'adresse du serveur : demande-la à la personne qui gère Lyra.]]</p>
+        <div class="field" id="srvField"><code id="srvUrl">{{LISTEN_URL}}</code><button type="button" class="copyb" id="copySrv">[[Copier]]</button></div>
+        <div class="qr" id="srvQr" aria-label="[[QR code du serveur]]"></div>
+        <p class="hint" id="srvQrHint" style="text-align:center">[[Scanne ce QR code pour éviter de taper l'adresse.]]</p>
+        <div class="note">[[<b>Identifiant &amp; mot de passe :</b> ceux de ton compte Lyra.]]</div>
       </div></div>
 
       <div class="step"><div class="node">&#9733;</div><div class="card">
-        <h3>C'est prêt</h3>
-        <p class="hint" style="margin-top:0">Toute la bibliothèque est à toi : écoute en ligne, télécharge pour l'hors-ligne, crée tes playlists. Tes favoris et tes playlists restent privés à ton compte.</p>
-        <p class="hint">Une musique manque ? Reviens ici, connecte-toi et demande-la : elle arrive dans ta playlist « Mes demandes ».</p>
+        <h3>[[C'est prêt]]</h3>
+        <p class="hint" style="margin-top:0">[[Toute la bibliothèque est à toi : écoute en ligne, télécharge pour l'hors-ligne, crée tes playlists. Tes favoris et tes playlists restent privés à ton compte.]]</p>
+        <p class="hint">[[Une musique manque ? Reviens ici, connecte-toi et demande-la : elle arrive dans ta playlist « <span class="plname">Mes demandes</span> ».]]</p>
       </div></div>
     </section>
+    </div>
 
-    <footer class="foot">Hébergé maison · sans pub · sans abonnement<div class="credit">Conçu par Jin &amp; Claude ✦</div></footer>
+    <footer class="foot"><div class="langs" role="group" aria-label="Langue / Language"><button type="button" data-lang="fr" lang="fr">Français</button><button type="button" data-lang="en" lang="en">English</button></div>[[Hébergé maison · sans pub · sans abonnement]]<div class="credit">[[Conçu par Jin &amp; Claude ✦]]</div></footer>
   </section>
 
   <!-- Application -->
   <section id="app" class="hidden" style="flex:1;display:flex;flex-direction:column">
     <div class="tabs">
-      <button class="tab on" data-tab="feed">Demandes</button>
-      <button class="tab" data-tab="recent">Mes ajouts</button>
-      <button class="tab hidden" data-tab="admin" id="adminTab">Admin</button>
+      <button class="tab on" data-tab="feed">[[Demander]]</button>
+      <button class="tab" data-tab="recent">[[Mes ajouts]]</button>
+      <button class="tab" data-tab="play">[[Écouter]]</button>
+      <button class="tab hidden" data-tab="admin" id="adminTab">[[Admin]]</button>
     </div>
 
     <div id="feedPane" style="flex:1;display:flex;flex-direction:column">
      <div class="feedMain">
       <div id="feed"></div>
       <div class="composer">
-        <div id="sugg" class="sugg hidden" role="listbox" aria-label="Propositions"></div>
+        <div id="sugg" class="sugg hidden" role="listbox" aria-label="[[Propositions]]"></div>
         <div class="status" id="status"></div>
         <div class="bar">
-          <textarea id="text" rows="1" placeholder="Titre, artiste, lien ou playlist" enterkeyhint="send"></textarea>
-          <button class="btn" id="sendBtn" aria-label="Envoyer">Envoyer</button>
+          <textarea id="text" rows="1" placeholder="[[Titre, artiste, lien ou playlist]]" enterkeyhint="send"></textarea>
+          <button class="btn" id="sendBtn" aria-label="[[Envoyer]]">[[Envoyer]]</button>
         </div>
-        <div class="tools">
-          <button class="btn ghost" id="listenBtn" title="Écouter un son (Shazam)">🎧 Écouter</button>
-          <button class="btn ghost" id="fileBtn" title="Envoyer une vidéo ou un audio">📎 Fichier</button>
-          <button class="btn ghost hidden" id="pasteBtn" title="Coller le lien copié et l'envoyer">📋 Coller</button>
+        <div class="tools" id="tools">
+          <button class="btn ghost" id="listenBtn" title="[[Reconnaître la musique qui passe (Shazam)]]">[[🎤 Reconnaître]]</button>
+          <button class="btn ghost" id="fileBtn" data-full title="[[Reconnaître la musique d'une vidéo ou d'un audio]]">[[📎 Extrait]]</button>
+          <button class="btn ghost hidden" id="pasteBtn" title="[[Coller le lien copié et l'envoyer]]">[[📋 Coller]]</button>
+          <button class="btn ghost" id="ownBtn" title="[[Ranger dans Lyra des morceaux que tu as déjà]]">[[📁 Mes fichiers]]</button>
+          <input type="file" id="own" accept=".mp3,.m4a,.flac,.ogg,.opus" multiple class="hidden">
           <input type="file" id="file" accept="audio/*,video/*" class="hidden">
         </div>
       </div>
      </div>
-      <aside class="feedSide" id="feedSide">
-        <div class="card"><b>🕒 Derniers ajouts</b><div id="sideRecent" class="hint" style="margin-top:8px">…</div>
-          <button class="link" data-goto="recent" style="padding-left:0">Tout voir dans Mes ajouts →</button></div>
-        <div class="card"><b>💡 Ce que tu peux envoyer</b>
+      <aside class="feedSide" id="feedSide" data-full>
+        <div class="card"><b>[[🕒 Derniers ajouts]]</b><div id="sideRecent" class="hint" style="margin-top:8px">…</div>
+          <button class="link" data-goto="recent" style="padding-left:0">[[Tout voir dans Mes ajouts →]]</button></div>
+        <div class="card"><b>[[💡 Ce que tu peux envoyer]]</b>
           <ul class="tips">
-            <li>Un <b>titre</b> ou un <b>artiste</b> (« Skillet », « Monster »)</li>
-            <li>Un <b>lien</b> YouTube, TikTok, Instagram, Spotify, Deezer, Shazam…</li>
-            <li>Un lien de <b>playlist</b> : elle arrive dans l'appli et se met à jour</li>
-            <li>Une <b>chaîne YouTube</b> à suivre</li>
-            <li>🎧 <b>Écouter</b> : fais écouter un son, Lyra le reconnaît</li>
+            <li>[[Un <b>titre</b> ou un <b>artiste</b> (« Skillet », « Monster »)]]</li>
+            <li>[[Un <b>lien</b> YouTube, TikTok, Instagram, Spotify, Deezer, Shazam…]]</li>
+            <li>[[Un lien de <b>playlist</b> : elle arrive dans l'appli et se met à jour]]</li>
+            <li>[[Une <b>chaîne YouTube</b> à suivre]]</li>
+            <li>[[🎤 <b>Reconnaître</b> : fais écouter un son, Lyra trouve le titre]]</li>
+            <li>[[📁 <b>Mes fichiers</b> : ajoute des morceaux que tu as déjà]]</li>
           </ul></div>
       </aside>
     </div>
+
+    <div id="playPane" class="hidden"></div>
 
     <div id="adminPane" class="hidden">
       <div id="admin"></div>
     </div>
 
     <div id="recentPane" class="hidden">
-      <div class="card banner hidden" id="relogin">🔄 <b>Reconnecte-toi une fois</b> pour que tes morceaux s'ajoutent tout seuls à ta playlist « <span class="plname"></span> » dans l'application.
-        <button class="btn small" id="reloginBtn" style="margin-top:10px">Me reconnecter</button></div>
-      <p class="hint" style="margin:4px 4px 10px" id="plhint">Tes morceaux arrivés s'ajoutent tout seuls à ta playlist « <span class="plname"></span> » dans l'application.</p>
+      <div class="card banner hidden" id="relogin">[[🔄 <b>Reconnecte-toi une fois</b> pour que tes morceaux s'ajoutent tout seuls à ta playlist « <span class="plname"></span> » dans l'application.]]
+        <button class="btn small" id="reloginBtn" style="margin-top:10px">[[Me reconnecter]]</button></div>
+      <p class="hint" style="margin:4px 4px 10px" id="plhint">[[Tes morceaux arrivés s'ajoutent tout seuls à ta playlist « <span class="plname"></span> » dans l'application.]]</p>
       <div class="rcols"><div class="rcol-main">
       <div class="card" id="recent"></div>
-      <p class="hint" id="recentLegend" style="margin:12px 4px">⏳ = en cours de rangement (quelques minutes) · ✅ = disponible dans l'application.<br>« Retirer » met le morceau de côté dans la corbeille (récupérable).</p>
+      <p class="hint" id="recentLegend" style="margin:12px 4px">[[⏳ = en cours de rangement (quelques minutes) · ✅ = disponible dans l'application.<br>« Retirer » met le morceau de côté dans la corbeille (récupérable).]]</p>
 
-      </div><div class="rcol-side">
+      </div><div class="rcol-side" data-full>
       <div class="card" id="mypl" style="margin-bottom:14px"></div>
       <div class="card" id="shortcut" style="margin-top:14px">
-        <b>📱 Raccourci iPhone « Envoyer à Lyra »</b>
-        <p class="hint" style="margin:6px 0 10px">Depuis YouTube, TikTok, Shazam… : <b>Partager → Envoyer à Lyra</b>, sans copier-coller. À créer une seule fois.</p>
-        <button class="btn ghost small" id="keyBtn">Afficher la marche à suivre</button>
+        <b>[[📱 Raccourci iPhone « Envoyer à Lyra »]]</b>
+        <p class="hint" style="margin:6px 0 10px">[[Depuis YouTube, TikTok, Shazam… : <b>Partager → Envoyer à Lyra</b>, sans copier-coller. À créer une seule fois.]]</p>
+        <button class="btn ghost small" id="keyBtn">[[Afficher la marche à suivre]]</button>
         <div id="keyBox" class="hidden">
-          <label>Ta clé personnelle (ne la partage pas)</label>
-          <div class="fix"><input id="keyVal" readonly><button class="btn small" id="keyCopy">Copier</button></div>
+          <label>[[Ta clé personnelle (ne la partage pas)]]</label>
+          <div class="fix"><input id="keyVal" readonly><button class="btn small" id="keyCopy">[[Copier]]</button></div>
           <ol class="steps">
-            <li>Ouvre l'app <b>Raccourcis</b> → <b>+</b>, nomme-le <b>Envoyer à Lyra</b>.</li>
-            <li>Touche <b>ⓘ</b> → active <b>Afficher dans la feuille de partage</b> (types : URL et Texte).</li>
-            <li>Ajoute l'action <b>Obtenir le contenu de l'URL</b> :<br>
+            <li>[[Ouvre l'app <b>Raccourcis</b> → <b>+</b>, nomme-le <b>Envoyer à Lyra</b>.]]</li>
+            <li>[[Touche <b>ⓘ</b> → active <b>Afficher dans la feuille de partage</b> (types : URL et Texte).]]</li>
+            <li>[[Ajoute l'action <b>Obtenir le contenu de l'URL</b> :]]<br>
               URL : <code id="shareUrl"></code><br>
-              Méthode : <b>POST</b><br>
-              En-têtes : <code>X-Lyra-Key</code> = ta clé (bouton Copier)<br>
-              Corps de la requête : <b>JSON</b>, champ <code>text</code> (Texte) = <b>Entrée du raccourci</b></li>
-            <li>Ajoute l'action <b>Afficher la notification</b> avec <b>Contenu de l'URL</b>.</li>
-            <li>Essaie : dans YouTube, <b>Partager → Plus → Envoyer à Lyra</b>.</li>
+              [[Méthode : <b>POST</b>]]<br>
+              [[En-têtes : <code>X-Lyra-Key</code> = ta clé (bouton Copier)]]<br>
+              [[Corps de la requête : <b>JSON</b>, champ <code>text</code> (Texte) = <b>Entrée du raccourci</b>]]</li>
+            <li>[[Ajoute l'action <b>Afficher la notification</b> avec <b>Contenu de l'URL</b>.]]</li>
+            <li>[[Essaie : dans YouTube, <b>Partager → Plus → Envoyer à Lyra</b>.]]</li>
           </ol>
-          <button class="link" id="keyNew" style="padding-left:0">Changer de clé (l'ancienne ne marchera plus)</button>
+          <button class="link" id="keyNew" style="padding-left:0">[[Changer de clé (l'ancienne ne marchera plus)]]</button>
         </div>
       </div>
       </div></div>
@@ -505,15 +531,22 @@ code{background:rgba(5,6,15,.6);border:1px solid var(--line);border-radius:6px;p
 <!-- Écoute (Shazam) -->
 <div id="rec">
   <div class="ring" id="ring"><span id="recLeft">12</span></div>
-  <div><b>J'écoute…</b><br><span class="hint">Approche le téléphone de la musique.</span></div>
+  <div>[[<b>J'écoute…</b><br><span class="hint">Approche le téléphone de la musique.</span>]]</div>
   <div class="row">
-    <button class="btn" id="recStop">C'est bon, envoie</button>
-    <button class="btn ghost" id="recCancel">Annuler</button>
+    <button class="btn" id="recStop">[[C'est bon, envoie]]</button>
+    <button class="btn ghost" id="recCancel">[[Annuler]]</button>
   </div>
 </div>
 
 <script>
 const $ = s => document.querySelector(s);
+const TEXTS = {{TEXTS}};
+/* T suivi d'un gabarit : le texte dans la langue de la page (voir i18n.py) */
+function T(parts, ...vals) {
+  const key = parts.reduce((a, p, i) => a + "{" + (i - 1) + "}" + p);
+  return (TEXTS[key] || key).replace(/\{(\d+)\}/g, (_, i) => vals[i]);
+}
+const LOCALE = document.documentElement.lang === "fr" ? "fr-FR" : "en-GB";
 $("#shareUrl").textContent = location.origin + "/api/share";
 const REC_SECONDS = 20;   // plus long = plus d'extraits à essayer si c'est bruité
 let me = null, lastSig = "", pollTimer = null, busy = false, lastCount = -1;
@@ -528,8 +561,8 @@ async function api(path, opts = {}) {
   const r = await fetch(path, o);
   let data = {};
   try { data = await r.json(); } catch (e) {}
-  if (r.status === 401 && path !== "/api/login") { showLogin(); throw new Error("connexion requise"); }
-  if (!r.ok) throw new Error(data.error || ("Erreur " + r.status));
+  if (r.status === 401 && path !== "/api/login") { showLogin(); throw new Error(T`connexion requise`); }
+  if (!r.ok) throw new Error(data.error || (T`Erreur ${r.status}`));
   return data;
 }
 
@@ -541,7 +574,40 @@ function linkify(s) {
 }
 function hhmm(ts) {
   const d = new Date(ts * 1000);
-  return d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
+}
+
+/* ---- Langue et présentation ---- */
+document.querySelectorAll("[data-lang]").forEach(b => {
+  b.classList.toggle("on", b.dataset.lang === document.documentElement.lang);
+  b.addEventListener("click", async () => {
+    document.cookie = "lyra_lang=" + b.dataset.lang + "; Path=/; Max-Age=31536000; SameSite=Lax";
+    if (me) try { await api("/api/prefs", { body: { lang: b.dataset.lang } }); } catch (e) {}
+    location.reload();
+  });
+});
+function setMode(mode) {
+  document.body.classList.toggle("simple", mode === "simple");
+  document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
+}
+document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", async () => {
+  setMode(b.dataset.mode); lastSig = ""; refresh(true);
+  try { await api("/api/prefs", { body: { mode: b.dataset.mode } }); } catch (err) { alert(err.message); }
+}));
+function menu(open) {
+  $("#menu").classList.toggle("hidden", !open);
+  $("#menuBtn").setAttribute("aria-expanded", open ? "true" : "false");
+}
+$("#menuBtn").addEventListener("click", e => { e.stopPropagation(); menu($("#menu").classList.contains("hidden")); });
+document.addEventListener("click", e => { if (!e.target.closest("#menu")) menu(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") menu(false); });
+
+/* Le guide « Écouter » : sur l'accueil, puis dans son onglet une fois connecté */
+function placeGuide(inApp) {
+  $(inApp ? "#playPane" : "#guideHome").append($(".guide"));
+  $("#guideTitle").textContent = inApp ? T`Écouter ta musique` : T`Écouter Lyra en 3 étapes`;
+  $("#guideSub").textContent = inApp ? T`Dans le navigateur, ou dans une application sur ton téléphone.`
+                                     : T`Une fois ton compte créé, la musique s'écoute dans une application.`;
 }
 
 /* ---- Écrans ---- */
@@ -549,11 +615,13 @@ function showLogin() {
   me = null; stopPoll(); lastSig = ""; lastCount = -1;
   $("#app").classList.add("hidden"); $("#topbar").classList.add("hidden");
   $("#login").classList.remove("hidden");
+  menu(false); placeGuide(false);
 }
 function showApp() {
   $("#login").classList.add("hidden");
   $("#app").classList.remove("hidden"); $("#topbar").classList.remove("hidden");
-  $("#logout").classList.remove("hidden");
+  $("#menuBtn").classList.remove("hidden"); $("#menuUser").textContent = me;
+  placeGuide(true);
   // le code d'invitation n'a plus rien à faire dans l'adresse
   if (location.search) history.replaceState(null, "", location.pathname);
   refresh(); startPoll(); loadMe();
@@ -597,6 +665,7 @@ document.querySelectorAll(".tab[data-tab]").forEach(t => t.addEventListener("cli
   const tab = t.dataset.tab;
   $("#feedPane").classList.toggle("hidden", tab !== "feed");
   $("#recentPane").classList.toggle("hidden", tab !== "recent");
+  $("#playPane").classList.toggle("hidden", tab !== "play");
   $("#adminPane").classList.toggle("hidden", tab !== "admin");
   if (tab === "recent") loadRecent();
   if (tab === "feed") { sideT = 0; loadSide(); }
@@ -615,7 +684,7 @@ function candHtml(b, item) {
   const tag = kind === "ok" ? "✅" : "";
   const key = item.id + "|" + b.data;
   return `<div class="cand" data-key="${esc(key)}">
-    <button class="play" data-play="${esc(b.data)}" data-id="${item.id}" aria-label="Écouter un extrait">▶</button>
+    <button class="play" data-play="${esc(b.data)}" data-id="${item.id}" aria-label="${T`Écouter un extrait`}">▶</button>
     <button class="pick" data-act="${esc(b.data)}" data-id="${item.id}">${img}
     <span><span class="t">${esc(c.title)}</span><br><span class="a">${esc(c.artist)}${c.album && c.album !== c.title ? " · " + esc(c.album) : ""}</span></span>
     <span class="tag">${tag}</span></button><span class="prog"></span></div>`;
@@ -625,11 +694,11 @@ function artistHtml(it) {
   const a = it.artist, chosen = sel.get(it.id) || new Set();
   const tab = a.albums.length && view.get(it.id) === "albums" ? "albums" : "tracks";
   const seg = a.albums.length ? `<div class="seg">
-      <button data-view="tracks" data-id="${it.id}" class="${tab === "tracks" ? "on" : ""}">Morceaux (${a.tracks.length})</button>
-      <button data-view="albums" data-id="${it.id}" class="${tab === "albums" ? "on" : ""}">Albums (${a.albums.length})</button></div>` : "";
+      <button data-view="tracks" data-id="${it.id}" class="${tab === "tracks" ? "on" : ""}">${T`Morceaux (${a.tracks.length})`}</button>
+      <button data-view="albums" data-id="${it.id}" class="${tab === "albums" ? "on" : ""}">${T`Albums (${a.albums.length})`}</button></div>` : "";
   const head = `<div class="ahead">${a.cover ? `<img src="${esc(a.cover)}" alt="" referrerpolicy="no-referrer" style="${a.album ? "border-radius:10px" : ""}">` : ""}
-      <div><b>${esc(a.name)}</b><br><span class="hint">${a.sub ? esc(a.sub) + " · " : ""}${a.tracks.length} titres · ${a.tracks.filter(t => t.owned).length} déjà dans Lyra${a.tracks.some(t => t.asked) ? ` · ${a.tracks.filter(t => t.asked).length} demandé(s)` : ""}</span></div></div>
-      ${(a.alts || []).length && !it.used ? `<div class="abar" style="margin:6px 0 4px"><span class="hint">Pas lui ?</span>
+      <div><b>${esc(a.name)}</b><br><span class="hint">${a.sub ? esc(a.sub) + " · " : ""}${T`${a.tracks.length} titres · ${a.tracks.filter(t => t.owned).length} déjà dans Lyra`}${a.tracks.some(t => t.asked) ? T` · ${a.tracks.filter(t => t.asked).length} demandé(s)` : ""}</span></div></div>
+      ${(a.alts || []).length && !it.used ? `<div class="abar" style="margin:6px 0 4px"><span class="hint">${T`Pas lui ?`}</span>
         ${a.alts.map((n, k) => `<button class="btn ghost small" data-artalt="${k}" data-id="${it.id}">${esc(n)}</button>`).join("")}</div>` : ""}`;
   if (tab === "albums") {
     const rows = a.albums.map((al, k) => `<button class="alb" data-album="${k}" data-id="${it.id}">
@@ -646,45 +715,45 @@ function artistHtml(it) {
     const key = it.id + "|ar:" + k;
     const off = t.owned || t.asked;
     return `<div class="cand trk${off ? " owned" : ""}" data-key="${esc(key)}">
-      <button class="play" data-play="ar:${k}" data-id="${it.id}" aria-label="Écouter un extrait">▶</button>
+      <button class="play" data-play="ar:${k}" data-id="${it.id}" aria-label="${T`Écouter un extrait`}">▶</button>
       <label class="pick"><input type="checkbox" data-sel="${k}" data-id="${it.id}" ${off ? "disabled" : ""} ${chosen.has(k) && !off ? "checked" : ""}>
-        ${img}<span><span class="t">${esc(t.title)}</span><br><span class="a">${esc(t.album && t.album !== t.title ? t.album : (a.channel ? "Vidéo" : "Single"))}${t.duration ? " · " + esc(t.duration) : ""}</span></span>
-        ${t.owned ? `<span class="own">✅ déjà là</span>` : t.asked ? `<span class="own" style="color:var(--star)">⏳ demandé</span>` : ""}</label><span class="prog"></span></div>`;
+        ${img}<span><span class="t">${esc(t.title)}</span><br><span class="a">${esc(t.album && t.album !== t.title ? t.album : (a.channel ? T`Vidéo` : T`Single`))}${t.duration ? " · " + esc(t.duration) : ""}</span></span>
+        ${t.owned ? `<span class="own">${T`✅ déjà là`}</span>` : t.asked ? `<span class="own" style="color:var(--star)">${T`⏳ demandé`}</span>` : ""}</label><span class="prog"></span></div>`;
   }).join("");
   const more = !open && a.tracks.length > LIM
-    ? `<button class="btn ghost small more" data-more="${it.id}">Afficher les ${a.tracks.length - LIM} autres</button>` : "";
+    ? `<button class="btn ghost small more" data-more="${it.id}">${T`Afficher les ${a.tracks.length - LIM} autres`}</button>` : "";
   return `<div class="msg bot wide">${head}${seg}
-    <div class="hint" style="white-space:normal;margin-bottom:8px">Coche ceux que tu veux (▶ pour écouter), ou prends tout.</div>
+    <div class="hint" style="white-space:normal;margin-bottom:8px">${T`Coche ceux que tu veux (▶ pour écouter), ou prends tout.`}</div>
     <div class="tracks">${rows}</div>${more}
     <div class="abar">
-      <button class="btn small" data-artist="sel" data-id="${it.id}" ${chosen.size ? "" : "disabled"}>⬇️ Prendre la sélection (${chosen.size})</button>
-      <button class="btn ghost small" data-artist="all" data-id="${it.id}" ${free.length ? "" : "disabled"}>Tout prendre (${free.length})</button>
-      ${a.can_title ? `<button class="btn ghost small" data-artist="title" data-id="${it.id}">Je cherchais un titre</button>` : ""}
+      <button class="btn small" data-artist="sel" data-id="${it.id}" ${chosen.size ? "" : "disabled"}>${T`⬇️ Prendre la sélection (${chosen.size})`}</button>
+      <button class="btn ghost small" data-artist="all" data-id="${it.id}" ${free.length ? "" : "disabled"}>${T`Tout prendre (${free.length})`}</button>
+      ${a.can_title ? `<button class="btn ghost small" data-artist="title" data-id="${it.id}">${T`Je cherchais un titre`}</button>` : ""}
     </div>${followHtml(it)}<span class="when">${hhmm(it.ts)}</span></div>`;
 }
 
-const CAPS = [[10, "10 titres / semaine"], [25, "25 titres / semaine"], [50, "50 titres / semaine"], [0, "sans limite"]];
+const CAPS = [[10, T`10 titres / semaine`], [25, T`25 titres / semaine`], [50, T`50 titres / semaine`], [0, T`sans limite`]];
 function capOptions(cur) {
   return CAPS.map(([v, l]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${l}</option>`).join("");
 }
 function followHtml(it) {
   const a = it.artist;
   if (a.follow === null || a.follow === undefined) return "";
-  if (a.follow) return `<div class="hint" style="margin-top:8px">🔔 Tu suis ${esc(a.name)} : ses nouveautés arrivent toutes seules (réglages dans Mes ajouts → Mes playlists).</div>`;
-  return `<div class="abar" style="margin-top:8px">
-      <button class="btn ghost small" data-follow="${it.id}">🔔 Suivre ${esc(a.name)}</button>
-      <select class="capsel" data-capfor="${it.id}" aria-label="Plafond">${capOptions(25)}</select></div>
-    <div class="hint" style="white-space:normal">${a.channel ? "Ses prochaines vidéos" : "Ses prochains albums et singles"} seront téléchargés automatiquement.</div>`;
+  if (a.follow) return `<div class="hint" style="margin-top:8px">${T`🔔 Tu suis ${esc(a.name)} : ses nouveautés arrivent toutes seules (réglages dans Mes ajouts → Mes playlists).`}</div>`;
+  return `<div class="abar" data-full style="margin-top:8px">
+      <button class="btn ghost small" data-follow="${it.id}">${T`🔔 Suivre ${esc(a.name)}`}</button>
+      <select class="capsel" data-capfor="${it.id}" aria-label="${T`Plafond`}">${capOptions(25)}</select></div>
+    <div class="hint" data-full style="white-space:normal">${a.channel ? T`Ses prochaines vidéos seront téléchargées automatiquement.` : T`Ses prochains albums et singles seront téléchargés automatiquement.`}</div>`;
 }
 
 function render(items) {
   const f = $("#feed");
   if (!items.length) {
-    f.innerHTML = `<div class="empty"><b>Qu'est-ce que tu veux écouter ?</b><br><br>
-      ✍️ Écris le titre et l'artiste (ex. « Angèle Balance ton quoi »)<br>
-      🔗 ou colle un lien YouTube, TikTok, Instagram, Spotify…<br>
-      🎧 ou fais écouter une musique qui passe<br><br>
-      Le morceau arrive dans l'application quelques minutes après.</div>`;
+    f.innerHTML = `<div class="empty"><b>${T`Qu'est-ce que tu veux écouter ?`}</b><br><br>
+      ${T`✍️ Écris le titre et l'artiste (ex. « Angèle Balance ton quoi »)`}<br>
+      ${T`🔗 ou colle un lien YouTube, TikTok, Instagram, Spotify…`}<br>
+      ${T`🎤 ou fais écouter une musique qui passe`}<br><br>
+      ${T`Le morceau arrive dans l'application quelques minutes après.`}</div>`;
     return;
   }
   f.innerHTML = items.map(it => {
@@ -695,18 +764,18 @@ function render(items) {
       const plain = it.buttons.filter(b => !b.cand);
       extra += `<div class="choices">${cards.map(b => candHtml(b, it)).join("")}</div>`;
       if (plain.length) extra += `<div class="row">${plain.map(b => candHtml(b, it)).join("")}</div>`;
-      if (it.pid) extra += `<div class="fix"><input placeholder="Pas le bon ? Écris « Artiste - Titre »" data-fix="${it.id}">
+      if (it.pid) extra += `<div class="fix"><input placeholder="${T`Pas le bon ? Écris « Artiste - Titre »`}" data-fix="${it.id}">
         <button class="btn small" data-fixgo="${it.id}">OK</button></div>`;
     } else if (it.used) {
-      extra += `<div class="used">Choisi : ${esc(it.used)}</div>`;
+      extra += `<div class="used">${T`Choisi : ${esc(it.used)}`}</div>`;
     }
     // Choix à faire : les pochettes remplacent la liste texte du bot, on ne
     // garde que sa 1re ligne (« Pas sûr… C'est lequel ? »).
     let text = it.text;
     if (it.kind === "bot" && it.choice) {
       text = text.split("\n")[0].trim();
-      if (it.buttons.length && it.buttons.some(b => b.data.startsWith("ok:"))) text += "\nC'est bien ça ? Sinon touche la bonne version.";
-      if (it.buttons.some(b => b.cand)) text += "\n▶ pour écouter un extrait, touche la carte pour choisir.";
+      if (it.buttons.length && it.buttons.some(b => b.data.startsWith("ok:"))) text += T`\nC'est bien ça ? Sinon touche la bonne version.`;
+      if (it.buttons.some(b => b.cand)) text += T`\n▶ pour écouter un extrait, touche la carte pour choisir.`;
     }
     return `<div class="msg ${it.kind === "me" ? "me" : "bot"}">${linkify(text)}${extra}<span class="when">${hhmm(it.ts)}</span></div>`;
   }).join("");
@@ -723,10 +792,13 @@ function render(items) {
   syncPlay();
 }
 
+let fileMax = 200, sending = "";                       // envoi de fichiers en cours
 function setStatus(q) {
-  busy = q.running || q.waiting > 0;
-  $("#status").innerHTML = q.running ? `<span class="dot"></span> Je m'en occupe…`
-    : q.waiting ? `<span class="dot"></span> En attente (${q.waiting})…` : "";
+  if (sending) { $("#status").innerHTML = `<span class="dot"></span> ${esc(sending)}`; return; }
+  busy = q.running || (q.waiting > 0 && !q.pause);
+  $("#status").innerHTML = q.running ? `<span class="dot"></span> ${T`Je m'en occupe…`}`
+    : q.pause ? T`☕ Pause jusqu'à ${q.pause}, la suite reprend toute seule.`
+    : q.waiting ? `<span class="dot"></span> ${T`En attente (${q.waiting})…`}` : "";
 }
 
 async function refresh(force) {
@@ -749,7 +821,7 @@ async function loadSide() {
     const ic = { ok: "✅", wait: "⏳", lost: "⚠️" };
     $("#sideRecent").innerHTML = r.items.length ? r.items.slice(0, 7).map(e =>
       `<div class="side-it">${ic[e.status] || ""} ${esc(e.title)}<div class="a">${esc(e.artist)} · ${esc(e.ago)}</div></div>`).join("")
-      : "Rien pour l'instant : demande ta première musique !";
+      : T`Rien pour l'instant : demande ta première musique !`;
   } catch (e) {}
 }
 document.addEventListener("click", e => {
@@ -796,7 +868,7 @@ $("#feed").addEventListener("click", async e => {
   const ar = e.target.closest("[data-artist]");
   if (ar) {
     const id = ar.dataset.id, mode = ar.dataset.artist, chosen = [...(sel.get(id) || [])];
-    if (mode === "all" && !confirm("Télécharger tous les morceaux de cet artiste qui ne sont pas encore dans Lyra ?")) return;
+    if (mode === "all" && !confirm(T`Télécharger tous les morceaux de cet artiste qui ne sont pas encore dans Lyra ?`)) return;
     stopPlay(); ar.disabled = true;
     try { await api("/api/artist", { body: { id, mode, picks: chosen } }); sel.delete(id); busy = true; }
     catch (err) { alert(err.message); ar.disabled = false; }
@@ -856,7 +928,7 @@ player.addEventListener("waiting", () => { if (playKey) { playState = "load"; sy
 player.addEventListener("ended", stopPlay);
 player.addEventListener("error", () => {
   if (!playKey || !player.getAttribute("src")) return;
-  stopPlay(); alert("Extrait indisponible pour cette version, désolé.");
+  stopPlay(); alert(T`Extrait indisponible pour cette version, désolé.`);
 });
 player.addEventListener("timeupdate", () => {
   const c = playKey && [...document.querySelectorAll(".cand")].find(x => x.dataset.key === playKey);
@@ -872,7 +944,7 @@ $("#feed").addEventListener("change", e => {
   c.checked ? set.add(k) : set.delete(k);
   sel.set(id, set);
   const b = document.querySelector(`[data-artist="sel"][data-id="${id}"]`);
-  if (b) { b.disabled = !set.size; b.textContent = `⬇️ Prendre la sélection (${set.size})`; }
+  if (b) { b.disabled = !set.size; b.textContent = T`⬇️ Prendre la sélection (${set.size})`; }
 });
 
 /* ---- Envoi texte / lien ---- */
@@ -926,11 +998,11 @@ function suggDraw() {
   const items = r.items.map((it, k) => {
     const img = it.cover ? `<img class="ic${it.type === "artist" ? " round" : ""}" src="${esc(it.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
                          : `<span class="ic${it.type === "artist" ? " round" : ""}">${it.type === "artist" ? "🎤" : "🎵"}</span>`;
-    if (it.type === "artist") return `<button class="row" data-si="${k}">${img}<span class="tx"><b>${esc(it.name)}</b><span>Artiste</span></span>
-        <span class="go${it.follow ? " done" : ""}" data-sfollow="${k}">${it.follow ? "Suivi ✓" : "🔔 Suivre"}</span></button>`;
-    const sub = [it.video ? "Vidéo" : "Titre", it.artist, it.duration].filter(Boolean).map(esc).join(" · ");
+    if (it.type === "artist") return `<button class="row" data-si="${k}">${img}<span class="tx"><b>${esc(it.name)}</b><span>${T`Artiste`}</span></span>
+        <span data-full class="go${it.follow ? " done" : ""}" data-sfollow="${k}">${it.follow ? T`Suivi ✓` : T`🔔 Suivre`}</span></button>`;
+    const sub = [it.video ? T`Vidéo` : T`Titre`, it.artist, it.duration].filter(Boolean).map(esc).join(" · ");
     return `<button class="row" data-si="${k}">${img}<span class="tx"><b>${esc(it.title)}</b><span>${sub}</span></span>
-        <span class="go plus" aria-label="Ajouter à Lyra">＋</span></button>`;
+        <span class="go plus" aria-label="${T`Ajouter à Lyra`}">＋</span></button>`;
   }).join("");
   box.innerHTML = words + items;
   box.classList.remove("hidden");
@@ -947,8 +1019,8 @@ $("#sugg").addEventListener("click", async e => {
     if (it.follow) return;
     fo.textContent = "…";
     try { await api("/api/artists/follow", { body: { browseId: it.browseId, name: it.name, cover: it.cover, cap: 25 } });
-          it.follow = "1"; fo.textContent = "Suivi ✓"; fo.classList.add("done"); busy = true; refresh(true); startPoll(); }
-    catch (err) { alert(err.message); fo.textContent = "🔔 Suivre"; }
+          it.follow = "1"; fo.textContent = T`Suivi ✓`; fo.classList.add("done"); busy = true; refresh(true); startPoll(); }
+    catch (err) { alert(err.message); fo.textContent = T`🔔 Suivre`; }
     return;
   }
   suggHide(); ta.value = ""; ta.style.height = "";
@@ -974,8 +1046,8 @@ if (navigator.clipboard && navigator.clipboard.readText) $("#pasteBtn").classLis
 $("#pasteBtn").addEventListener("click", async () => {
   let t = "";
   try { t = (await navigator.clipboard.readText() || "").trim(); }
-  catch (e) { ta.focus(); alert("Je n'ai pas pu lire le presse-papiers : colle le lien dans la zone de texte."); return; }
-  if (!t) { alert("Rien à coller : copie d'abord un lien (Partager → Copier le lien)."); return; }
+  catch (e) { ta.focus(); alert(T`Je n'ai pas pu lire le presse-papiers : colle le lien dans la zone de texte.`); return; }
+  if (!t) { alert(T`Rien à coller : copie d'abord un lien (Partager → Copier le lien).`); return; }
   ta.value = t.slice(0, 500);
   if (/https?:\/\//.test(t)) sendText(); else { ta.focus(); suggLoad && suggLoad(ta.value); }
 });
@@ -995,15 +1067,30 @@ $("#fileBtn").addEventListener("click", () => $("#file").click());
 $("#file").addEventListener("change", async () => {
   const f = $("#file").files[0]; $("#file").value = "";
   if (!f) return;
-  if (f.size > 25 * 1024 * 1024) { alert("Fichier trop gros (25 Mo max). Coupe un extrait plus court."); return; }
+  if (f.size > 25 * 1024 * 1024) { alert(T`Fichier trop gros (25 Mo max). Coupe un extrait plus court.`); return; }
   await upload(f, f.type || "application/octet-stream");
 });
 async function upload(blob, type) {
-  $("#status").innerHTML = `<span class="dot"></span> Envoi de l'extrait…`;
+  $("#status").innerHTML = `<span class="dot"></span> ${T`Envoi de l'extrait…`}`;
   try { await api("/api/listen", { body: blob, raw: true, type }); busy = true; }
   catch (err) { alert(err.message); }
   refresh(true); startPoll();
 }
+
+/* ---- Mes fichiers : des morceaux déjà à soi, rangés dans Lyra ---- */
+$("#ownBtn").addEventListener("click", () => $("#own").click());
+$("#own").addEventListener("change", async () => {
+  const files = [...$("#own").files], errors = []; $("#own").value = "";
+  for (const [i, f] of files.entries()) {
+    sending = T`Envoi de « ${f.name} » (${i + 1}/${files.length})…`; setStatus({});
+    if (f.size > fileMax * 1048576) { errors.push(f.name + " : " + T`Fichier trop gros (${fileMax} Mo max).`); continue; }
+    try { await api("/api/upload?name=" + encodeURIComponent(f.name), { body: f, raw: true }); }
+    catch (err) { errors.push(f.name + " : " + err.message); }
+  }
+  sending = ""; busy = true;
+  if (errors.length) alert(errors.join("\n"));
+  refresh(true); startPoll();
+});
 
 /* ---- Écoute au micro (Shazam) ---- */
 let recorder = null, recStream = null, recTimer = null, recCancelled = false;
@@ -1013,11 +1100,11 @@ $("#recCancel").addEventListener("click", () => stopRec(true));
 
 async function startRec() {
   if (!navigator.mediaDevices || !window.MediaRecorder) {
-    alert("Ton navigateur ne permet pas d'enregistrer. Utilise plutôt « Fichier » avec un enregistrement fait par l'appareil photo ou le dictaphone.");
+    alert(T`Ton navigateur ne permet pas d'enregistrer. Utilise plutôt « Extrait » avec un enregistrement fait par l'appareil photo ou le dictaphone.`);
     return;
   }
   try { recStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
-  catch (e) { alert("Accès au micro refusé. Autorise le micro pour ce site dans les réglages du navigateur."); return; }
+  catch (e) { alert(T`Accès au micro refusé. Autorise le micro pour ce site dans les réglages du navigateur.`); return; }
   const types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
   const mime = types.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || "";
   const chunks = [];
@@ -1054,39 +1141,39 @@ function stopRec(cancel) {
 let PLS = {};
 function plRow(p, fol) {
   const tags = [];
-  if (fol) tags.push(`📻 ${esc(fol.source)} · ${fol.found}/${fol.total} dans Lyra · relue ${esc(fol.synced)}`);
-  else if (p.auto) tags.push("✨ automatique (chaque nuit)");
-  if (!fol) tags.push(`${p.count} titre(s)`);
-  if (p.public) tags.push("🌐 publique");
+  if (fol) tags.push(T`📻 ${esc(fol.source)} · ${fol.found}/${fol.total} dans Lyra · relue ${esc(fol.synced)}`);
+  else if (p.auto) tags.push(T`✨ automatique (chaque nuit)`);
+  if (!fol) tags.push(T`${p.count} titre(s)`);
+  if (p.public) tags.push(T`🌐 publique`);
   return `<div class="pl"><div class="t">${esc(p.name)}</div><div class="a">${tags.join(" · ")}</div>
     <div class="acts">
-      <button class="btn ghost small" data-plpub="${esc(p.pid)}" data-on="${p.public ? 0 : 1}">${p.public ? "🔒 Rendre privée" : "🌐 Rendre publique"}</button>
-      ${PLS.sharing ? `<button class="btn ghost small" data-plshare="${esc(p.pid)}" data-name="${esc(p.name)}">🔗 Partager</button>` : ""}
-      ${fol ? `<button class="btn ghost small" data-plsync="${esc(fol.id)}" title="Relire la playlist maintenant">🔄</button>
-               <button class="btn ghost small" data-plstop="${esc(fol.id)}" data-name="${esc(p.name)}">Arrêter</button>` : ""}
+      <button class="btn ghost small" data-plpub="${esc(p.pid)}" data-on="${p.public ? 0 : 1}">${p.public ? T`🔒 Rendre privée` : T`🌐 Rendre publique`}</button>
+      ${PLS.sharing ? `<button class="btn ghost small" data-plshare="${esc(p.pid)}" data-name="${esc(p.name)}">${T`🔗 Partager`}</button>` : ""}
+      ${fol ? `<button class="btn ghost small" data-plsync="${esc(fol.id)}" title="${T`Relire la playlist maintenant`}">🔄</button>
+               <button class="btn ghost small" data-plstop="${esc(fol.id)}" data-name="${esc(p.name)}">${T`Arrêter`}</button>` : ""}
     </div></div>`;
 }
 function artistsBox(list) {
   const rows = (list || []).map(a => `<div class="pl"><div class="t">🎤 ${esc(a.name)}</div>
-    <div class="a">${a.got} titre(s) reçu(s)${a.last ? " · dernier " + esc(a.last) : ""}${a.waiting ? ` · ${a.waiting} en attente du plafond` : ""} · vérifié ${esc(a.checked)}</div>
+    <div class="a">${T`${a.got} titre(s) reçu(s)`}${a.last ? T` · dernier ${esc(a.last)}` : ""}${a.waiting ? T` · ${a.waiting} en attente du plafond` : ""}${T` · vérifié ${esc(a.checked)}`}</div>
     <div class="acts">
-      <select class="capsel" data-artcap="${esc(a.id)}" aria-label="Plafond">${capOptions(a.cap)}</select>
-      <button class="btn ghost small" data-artcheck="${esc(a.id)}" title="Chercher ses nouveautés maintenant">🔄</button>
-      <button class="btn ghost small" data-artstop="${esc(a.id)}" data-name="${esc(a.name)}">Arrêter</button>
+      <select class="capsel" data-artcap="${esc(a.id)}" aria-label="${T`Plafond`}">${capOptions(a.cap)}</select>
+      <button class="btn ghost small" data-artcheck="${esc(a.id)}" title="${T`Chercher ses nouveautés maintenant`}">🔄</button>
+      <button class="btn ghost small" data-artstop="${esc(a.id)}" data-name="${esc(a.name)}">${T`Arrêter`}</button>
     </div></div>`).join("");
-  return `<div style="margin-top:12px"><b>🎤 Artistes suivis</b>
-    ${rows || `<div class="hint" style="margin-top:4px">Aucun pour l'instant. Écris le nom d'un artiste dans « Demandes » (ou colle le lien d'une chaîne YouTube) puis « 🔔 Suivre » : ses nouveautés arriveront toutes seules.</div>`}</div>`;
+  return `<div style="margin-top:12px"><b>${T`🎤 Artistes suivis`}</b>
+    ${rows || `<div class="hint" style="margin-top:4px">${T`Aucun pour l'instant. Écris le nom d'un artiste dans « Demander » (ou colle le lien d'une chaîne YouTube) puis « 🔔 Suivre » : ses nouveautés arriveront toutes seules.`}</div>`}</div>`;
 }
 function discBox(d) {
   if (!d) return "";
-  const btn = d.off ? `<button class="btn ghost small" data-disc="1">Réactiver</button>`
-            : d.done ? "" : `<button class="btn ghost small" data-disc="1">Lancer maintenant</button>`;
-  const st = d.off ? "désactivées (playlist supprimée dans l'appli)"
-           : d.done ? `cette semaine : ${d.arrived}/${d.count} arrivées · prochaines lundi`
-           : "les premières arrivent la nuit prochaine (puis chaque lundi)";
-  return `<div class="pl" style="margin-top:10px"><div class="t">🌍 Découvertes de la semaine</div>
-    <div class="a">${d.n} morceaux <b>hors de Lyra</b>, d'artistes proches de ceux que tu écoutes — ${st}.
-      Écoute ou ❤️ ceux que tu veux garder : les autres partent à la corbeille au bout de ${d.keep_weeks} semaines.</div>
+  const btn = d.off ? `<button class="btn ghost small" data-disc="1">${T`Réactiver`}</button>`
+            : d.done ? "" : `<button class="btn ghost small" data-disc="1">${T`Lancer maintenant`}</button>`;
+  const st = d.off ? T`désactivées (playlist supprimée dans l'appli)`
+           : d.done ? T`cette semaine : ${d.arrived}/${d.count} arrivées · prochaines lundi`
+           : T`les premières arrivent la nuit prochaine (puis chaque lundi)`;
+  return `<div class="pl" style="margin-top:10px"><div class="t">${T`🌍 Découvertes de la semaine`}</div>
+    <div class="a">${T`${d.n} morceaux <b>hors de Lyra</b>, d'artistes proches de ceux que tu écoutes : ${st}.`}
+      ${T`Écoute ou ❤️ ceux que tu veux garder : les autres partent à la corbeille au bout de ${d.keep_weeks} semaines.`}</div>
     ${btn ? `<div class="acts">${btn}</div>` : ""}</div>`;
 }
 async function loadPlaylists() {
@@ -1095,17 +1182,17 @@ async function loadPlaylists() {
     const r = PLS = await api("/api/playlists");
     const fol = {}; r.followed.forEach(f => fol[f.id] = f);
     const rows = (r.mine || []).map(p => plRow(p, p.follow ? fol[p.follow] : null)).join("");
-    box.innerHTML = `<b>📻 Mes playlists</b>
-      <div class="hint" style="margin:6px 0 4px">🌐 <b>Publique</b> : les autres comptes Lyra la voient dans leur appli (« Playlists partagées »).
-        ${r.sharing ? "🔗 <b>Partager</b> : un lien que n'importe qui peut écouter dans son navigateur, sans compte (valable 30 jours)." : ""}</div>
-      ${r.relogin ? `<div class="hint">🔄 Reconnecte-toi une fois pour gérer tes playlists ici.</div>` : ""}
-      ${rows || `<div class="hint">Pas encore de playlist.</div>`}
+    box.innerHTML = `<b>${T`📻 Mes playlists`}</b>
+      <div class="hint" style="margin:6px 0 4px">${T`🌐 <b>Publique</b> : les autres comptes Lyra la voient dans leur appli (« Playlists partagées »).`}
+        ${r.sharing ? T`🔗 <b>Partager</b> : un lien que n'importe qui peut écouter dans son navigateur, sans compte (valable 30 jours).` : ""}</div>
+      ${r.relogin ? `<div class="hint">${T`🔄 Reconnecte-toi une fois pour gérer tes playlists ici.`}</div>` : ""}
+      ${rows || `<div class="hint">${T`Pas encore de playlist.`}</div>`}
       ${discBox(r.discover)}
       ${artistsBox(r.artists)}
-      <div class="hint" style="margin-top:10px">Colle un lien de playlist <b>Spotify, Deezer, YouTube, YouTube Music, Apple Music ou SoundCloud</b> dans « Demandes » : je la recrée dans l'appli et je la garde à jour chaque nuit.</div>
-      ${(r.others || []).length ? `<div style="margin-top:12px"><b>Partagées par les autres</b>
-        ${r.others.map(o => `<div class="hint" style="margin-top:4px">🌐 ${esc(o.name)} — de ${esc(o.owner)} · ${o.count} titre(s)</div>`).join("")}
-        <div class="hint" style="margin-top:4px">Elles sont déjà dans ton appli, rubrique playlists.</div></div>` : ""}`;
+      <div class="hint" style="margin-top:10px">${T`Colle un lien de playlist <b>Spotify, Deezer, YouTube, YouTube Music, Apple Music ou SoundCloud</b> dans « Demander » : je la recrée dans l'appli et je la garde à jour chaque nuit.`}</div>
+      ${(r.others || []).length ? `<div style="margin-top:12px"><b>${T`Partagées par les autres`}</b>
+        ${r.others.map(o => `<div class="hint" style="margin-top:4px">${T`🌐 ${esc(o.name)}, de ${esc(o.owner)} · ${o.count} titre(s)`}</div>`).join("")}
+        <div class="hint" style="margin-top:4px">${T`Elles sont déjà dans ton appli, rubrique playlists.`}</div></div>` : ""}`;
   } catch (err) { box.innerHTML = `<div class="err">${esc(err.message)}</div>`; }
 }
 $("#mypl").addEventListener("change", async e => {
@@ -1118,7 +1205,7 @@ async function plShareLink(btn) {
   btn.disabled = true;
   try {
     const r = await api("/api/playlists/share", { body: { pid: btn.dataset.plshare, days: 30 } });
-    const text = `Écoute ma playlist « ${btn.dataset.name} » sur Lyra 🎵`;
+    const text = T`Écoute ma playlist « ${btn.dataset.name} » sur Lyra 🎵`;
     if (navigator.share) await navigator.share({ title: btn.dataset.name, text, url: r.url }).catch(() => {});
     else { invCopy(r.url, btn); }
   } catch (err) { alert(err.message); }
@@ -1136,7 +1223,7 @@ $("#mypl").addEventListener("click", async e => {
     return;
   }
   if (as) {
-    if (!confirm(`Ne plus suivre ${as.dataset.name} ? Ses morceaux déjà reçus restent dans Lyra.`)) return;
+    if (!confirm(T`Ne plus suivre ${as.dataset.name} ? Ses morceaux déjà reçus restent dans Lyra.`)) return;
     try { await api("/api/artists/unfollow", { body: { fid: as.dataset.artstop } }); loadPlaylists(); }
     catch (err) { alert(err.message); }
     return;
@@ -1144,7 +1231,7 @@ $("#mypl").addEventListener("click", async e => {
   const dz = e.target.closest("[data-disc]");
   if (dz) {
     dz.disabled = true;
-    try { await api("/api/playlists/discover", { body: {} }); dz.textContent = "✓ C'est parti"; busy = true; startPoll(); }
+    try { await api("/api/playlists/discover", { body: {} }); dz.textContent = T`✓ C'est parti`; busy = true; startPoll(); }
     catch (err) { alert(err.message); dz.disabled = false; }
     return;
   }
@@ -1157,34 +1244,34 @@ $("#mypl").addEventListener("click", async e => {
     try { await api("/api/playlists/sync", { body: { id: s.dataset.plsync } }); s.textContent = "✓"; busy = true; startPoll(); }
     catch (err) { alert(err.message); s.disabled = false; }
   } else if (x) {
-    if (!confirm(`Ne plus suivre « ${x.dataset.name} » ? La playlist reste dans l'appli, mais ne sera plus mise à jour.`)) return;
+    if (!confirm(T`Ne plus suivre « ${x.dataset.name} » ? La playlist reste dans l'appli, mais ne sera plus mise à jour.`)) return;
     try { await api("/api/playlists/unfollow", { body: { id: x.dataset.plstop } }); loadPlaylists(); }
     catch (err) { alert(err.message); }
   }
 });
 
 async function loadRecent() {
-  loadPlaylists();
+  if (!document.body.classList.contains("simple")) loadPlaylists();
   const box = $("#recent");
-  box.innerHTML = `<div class="hint">Chargement…</div>`;
+  box.innerHTML = `<div class="hint">${T`Chargement…`}</div>`;
   try {
     const r = await api("/api/recent");
-    if (!r.items.length) { box.innerHTML = `<div class="hint">Rien pour l'instant.</div>`; return; }
-    const ST = { ok: "✅ disponible", wait: "⏳ en cours", lost: "⚠️ pas encore vu" };
+    if (!r.items.length) { box.innerHTML = `<div class="hint">${T`Rien pour l'instant.`}</div>`; return; }
+    const ST = { ok: T`✅ disponible`, wait: T`⏳ en cours`, lost: T`⚠️ pas encore vu` };
     box.innerHTML = r.items.map(e => `<div class="item"><div><div class="t">${esc(e.title)}</div>
       <div class="a">${esc(e.artist)} · ${esc(e.ago)}${e.mine ? "" : " · " + esc(e.name)}</div>
       <div class="st ${e.status}">${ST[e.status] || ""}</div></div>
-      <button class="btn ghost small" data-undo="${esc(e.id)}" data-label="${esc(e.artist + " — " + e.title)}">Retirer</button></div>`).join("");
+      <button class="btn ghost small" data-undo="${esc(e.id)}" data-label="${esc(e.artist + " — " + e.title)}">${T`Retirer`}</button></div>`).join("");
   } catch (err) { box.innerHTML = `<div class="err">${esc(err.message)}</div>`; }
 }
 $("#recent").addEventListener("click", async e => {
   const b = e.target.closest("[data-undo]");
   if (!b) return;
-  if (!confirm(`Retirer « ${b.dataset.label} » de la bibliothèque ?`)) return;
+  if (!confirm(T`Retirer « ${b.dataset.label} » de la bibliothèque ?`)) return;
   b.disabled = true;
   try {
     await api("/api/undo", { body: { id: b.dataset.undo } });
-    b.closest(".item").style.opacity = .4; b.textContent = "Retiré";
+    b.closest(".item").style.opacity = .4; b.textContent = T`Retiré`;
     busy = true; startPoll();
   } catch (err) { alert(err.message); b.disabled = false; }
 });
@@ -1203,65 +1290,65 @@ $("#keyBtn").addEventListener("click", async () => {
 });
 $("#keyCopy").addEventListener("click", async () => {
   const v = $("#keyVal").value;
-  try { await navigator.clipboard.writeText(v); $("#keyCopy").textContent = "Copié ✓"; }
-  catch (e) { $("#keyVal").select(); document.execCommand("copy"); $("#keyCopy").textContent = "Copié ✓"; }
-  setTimeout(() => $("#keyCopy").textContent = "Copier", 2000);
+  try { await navigator.clipboard.writeText(v); $("#keyCopy").textContent = T`Copié ✓`; }
+  catch (e) { $("#keyVal").select(); document.execCommand("copy"); $("#keyCopy").textContent = T`Copié ✓`; }
+  setTimeout(() => $("#keyCopy").textContent = T`Copier`, 2000);
 });
 $("#keyNew").addEventListener("click", async () => {
-  if (!confirm("Créer une nouvelle clé ? Le raccourci actuel devra être mis à jour.")) return;
+  if (!confirm(T`Créer une nouvelle clé ? Le raccourci actuel devra être mis à jour.`)) return;
   try { const r = await api("/api/key", { body: {} }); $("#keyVal").value = r.key; } catch (err) { alert(err.message); }
 });
 
 /* ---- Admin ---- */
 function ago(ts) {
-  if (!ts) return "jamais";
+  if (!ts) return T`jamais`;
   const m = Math.floor((Date.now() / 1000 - ts) / 60);
-  if (m < 1) return "à l'instant"; if (m < 60) return `il y a ${m} min`;
-  const h = Math.floor(m / 60); if (h < 24) return `il y a ${h} h`;
-  return `il y a ${Math.floor(h / 24)} j`;
+  if (m < 1) return T`à l'instant`; if (m < 60) return T`il y a ${m} min`;
+  const h = Math.floor(m / 60); if (h < 24) return T`il y a ${h} h`;
+  return T`il y a ${Math.floor(h / 24)} j`;
 }
 /* ---- Invitations (admin) : créer / partager / retirer un code depuis le téléphone ---- */
 const fullLink = l => new URL(l, location.origin).href;
 function invShare(link, code, btn) {
   link = fullLink(link);
-  const text = `Rejoins Lyra 🎵 ta musique en streaming, sans pub. Inscris-toi ici (code ${code}) :`;
+  const text = T`Rejoins Lyra 🎵 ta musique en streaming, sans pub. Inscris-toi ici (code ${code}) :`;
   if (navigator.share) {
     navigator.share({ title: "Lyra", text, url: link }).catch(() => {});
   } else invCopy(text + " " + link, btn);
 }
 function invCopy(t, btn) {
-  const ok = () => { if (btn) { const o = btn.textContent; btn.textContent = "Copié ✓"; setTimeout(() => btn.textContent = o, 1500); } };
+  const ok = () => { if (btn) { const o = btn.textContent; btn.textContent = T`Copié ✓`; setTimeout(() => btn.textContent = o, 1500); } };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok).catch(() => {});
   else { const x = document.createElement("textarea"); x.value = t; document.body.appendChild(x); x.select(); try { document.execCommand("copy"); ok(); } catch (e) {} x.remove(); }
 }
 function invRow(i) {
-  const exp = i.expires ? "expire le " + i.expires.split("-").reverse().join("/") : "sans limite";
+  const exp = i.expires ? T`expire le ${new Date(i.expires + "T12:00").toLocaleDateString(LOCALE)}` : T`sans limite`;
   return `<div class="inv"><div class="c">${esc(i.code)}</div>
       <div class="hint">${i.note ? esc(i.note) + " · " : ""}${esc(exp)}</div>
-    <div class="acts"><button class="btn" data-inv-share="${esc(i.link)}" data-code="${esc(i.code)}">Partager</button>
-    <button class="btn ghost" data-inv-copy="${esc(i.link)}">Copier</button>
-    <button class="btn ghost" data-inv-revoke="${esc(i.code)}">Retirer</button></div></div>`;
+    <div class="acts"><button class="btn" data-inv-share="${esc(i.link)}" data-code="${esc(i.code)}">${T`Partager`}</button>
+    <button class="btn ghost" data-inv-copy="${esc(i.link)}">${T`Copier`}</button>
+    <button class="btn ghost" data-inv-revoke="${esc(i.code)}">${T`Retirer`}</button></div></div>`;
 }
 async function loadInvites(fresh) {
   const box = $("#invites");
   if (!box) return;
   try {
     const r = await api("/api/admin/invites");
-    box.innerHTML = `<b>✉️ Invitations</b>
-      <div class="hint" style="margin-top:4px">Crée un code et envoie le lien : la personne arrive sur la page d'inscription, code déjà rempli. Un code = un compte.</div>
+    box.innerHTML = `<b>${T`✉️ Invitations`}</b>
+      <div class="hint" style="margin-top:4px">${T`Crée un code et envoie le lien : la personne arrive sur la page d'inscription, code déjà rempli. Un code = un compte.`}</div>
       <div class="inv-form">
-        <input id="invNote" placeholder="Pour qui ? (facultatif)" maxlength="60">
-        <select id="invDays"><option value="7">valable 7 j</option><option value="30">valable 30 j</option><option value="">sans limite</option></select>
-        <button class="btn" id="invNew">➕ Créer</button>
+        <input id="invNote" placeholder="${T`Pour qui ? (facultatif)`}" maxlength="60">
+        <select id="invDays"><option value="7">${T`valable 7 j`}</option><option value="30">${T`valable 30 j`}</option><option value="">${T`sans limite`}</option></select>
+        <button class="btn" id="invNew">${T`➕ Créer`}</button>
       </div>
-      ${fresh ? `<div class="newinv"><b>Nouveau code : <span class="c" style="color:var(--star)">${esc(fresh.code)}</span></b>
+      ${fresh ? `<div class="newinv"><b>${T`Nouveau code :`} <span class="c" style="color:var(--star)">${esc(fresh.code)}</span></b>
         <div class="lk">${esc(fullLink(fresh.link))}</div>
-        <button class="btn" data-inv-share="${esc(fresh.link)}" data-code="${esc(fresh.code)}">📤 Partager</button>
-        <button class="btn ghost" data-inv-copy="${esc(fresh.link)}">Copier le lien</button></div>` : ""}
-      <div style="margin-top:10px">${r.active.length ? r.active.map(invRow).join("") : `<div class="hint">Aucun code actif.</div>`}</div>
-      ${r.done.length ? `<details style="margin-top:8px"><summary class="hint">Codes utilisés / expirés (${r.done.length})</summary>
-        ${r.done.map(i => `<div class="hint" style="margin-top:4px"><span class="c" style="font-size:13px">${esc(i.code)}</span> — ${i.state === "utilisé" ? "→ " + esc(i.used_by) : "expiré"}${i.note ? " · " + esc(i.note) : ""}</div>`).join("")}</details>` : ""}`;
-  } catch (err) { box.innerHTML = `<b>✉️ Invitations</b><div class="err">${esc(err.message)}</div>`; }
+        <button class="btn" data-inv-share="${esc(fresh.link)}" data-code="${esc(fresh.code)}">${T`📤 Partager`}</button>
+        <button class="btn ghost" data-inv-copy="${esc(fresh.link)}">${T`Copier le lien`}</button></div>` : ""}
+      <div style="margin-top:10px">${r.active.length ? r.active.map(invRow).join("") : `<div class="hint">${T`Aucun code actif.`}</div>`}</div>
+      ${r.done.length ? `<details style="margin-top:8px"><summary class="hint">${T`Codes utilisés / expirés (${r.done.length})`}</summary>
+        ${r.done.map(i => `<div class="hint" style="margin-top:4px"><span class="c" style="font-size:13px">${esc(i.code)}</span> — ${i.state === "utilisé" ? "→ " + esc(i.used_by) : T`expiré`}${i.note ? " · " + esc(i.note) : ""}</div>`).join("")}</details>` : ""}`;
+  } catch (err) { box.innerHTML = `<b>${T`✉️ Invitations`}</b><div class="err">${esc(err.message)}</div>`; }
 }
 document.addEventListener("click", async e => {
   const t = e.target.closest("[data-inv-share],[data-inv-copy],[data-inv-revoke],#invNew");
@@ -1276,7 +1363,7 @@ document.addEventListener("click", async e => {
   } else if (t.dataset.invShare) invShare(t.dataset.invShare, t.dataset.code, t);
   else if (t.dataset.invCopy) invCopy(fullLink(t.dataset.invCopy), t);
   else if (t.dataset.invRevoke) {
-    if (!confirm(`Retirer le code ${t.dataset.invRevoke} ? Il ne pourra plus servir.`)) return;
+    if (!confirm(T`Retirer le code ${t.dataset.invRevoke} ? Il ne pourra plus servir.`)) return;
     try { await api("/api/admin/invites/revoke", { body: { code: t.dataset.invRevoke } }); await loadInvites(); }
     catch (err) { alert(err.message); }
   }
@@ -1284,44 +1371,73 @@ document.addEventListener("click", async e => {
 
 async function loadAdmin() {
   const box = $("#admin");
-  box.innerHTML = `<div class="hint">Chargement…</div>`;
+  box.innerHTML = `<div class="hint">${T`Chargement…`}</div>`;
   try {
     const r = await api("/api/admin");
-    box.innerHTML = `<div class="card" id="invites" style="margin-bottom:12px"><div class="hint">Invitations…</div></div>` + fetesHtml(r.fetes) +
-      `<div class="card" style="margin-bottom:12px"><b>File d'attente</b> : ${r.running ? "en cours pour " + esc(r.running) : "libre"}${r.queue ? ` · ${r.queue} en attente` : ""}</div>` +
+    box.innerHTML = `<div class="card" id="invites" style="margin-bottom:12px"><div class="hint">${T`Chargement…`}</div></div>` + downloadsHtml(r.downloads) + fetesHtml(r.fetes) +
+      `<div class="card" style="margin-bottom:12px"><b>${T`File d'attente`}</b> : ${r.running ? T`en cours pour ${esc(r.running)}` : T`libre`}${r.queue ? T` · ${r.queue} en attente` : ""}</div>` +
       (r.users.length ? r.users.map(u => `<details class="card urow"><summary><div style="flex:1">
-          <div class="u">${esc(u.user)}</div><div class="hint">vu ${ago(u.last)}</div>
+          <div class="u">${esc(u.user)}</div><div class="hint">${T`vu ${ago(u.last)}`}</div>
           <div class="pills">
-            <span class="pill">${u.asked} demande(s) 7 j</span>
-            <span class="pill good">${u.added} ajout(s) 7 j</span>
-            ${u.fails ? `<span class="pill bad">${u.fails} échec(s)</span>` : ""}
-            ${u.waiting ? `<span class="pill warn">${u.waiting} choix en attente</span>` : ""}
-            ${u.lost ? `<span class="pill bad">${u.lost} jamais arrivé(s)</span>` : ""}
-            <span class="pill ${u.playlist ? "good" : "warn"}">playlist ${u.playlist ? "✓" : "à reconnecter"}</span>
-            ${u.shortcut ? `<span class="pill">📱 raccourci</span>` : ""}
+            <span class="pill">${T`${u.asked} demande(s) 7 j`}</span>
+            <span class="pill good">${T`${u.added} ajout(s) 7 j`}</span>
+            ${u.fails ? `<span class="pill bad">${T`${u.fails} échec(s)`}</span>` : ""}
+            ${u.waiting ? `<span class="pill warn">${T`${u.waiting} choix en attente`}</span>` : ""}
+            ${u.lost ? `<span class="pill bad">${T`${u.lost} jamais arrivé(s)`}</span>` : ""}
+            <span class="pill ${u.playlist ? "good" : "warn"}">${u.playlist ? T`playlist ✓` : T`playlist à reconnecter`}</span>
+            ${u.shortcut ? `<span class="pill">${T`📱 raccourci`}</span>` : ""}
           </div></div><span class="hint">›</span></summary>
           <div class="flog">${u.feed.map(i => `<div class="${i.kind === "me" ? "me" : ""}"><span class="hint">${hhmm(i.ts)}</span> ${esc(i.text)}</div>`).join("")}</div>
-        </details>`).join("") : `<div class="hint">Aucune demande pour l'instant.</div>`);
+        </details>`).join("") : `<div class="hint">${T`Aucune demande pour l'instant.`}</div>`);
     loadInvites();
   } catch (err) { box.innerHTML = `<div class="err">${esc(err.message)}</div>`; }
 }
 
+/* ---- Admin : téléchargements ---- */
+function downloadsHtml(d) {
+  return `<div class="card" id="dlBox" style="margin-bottom:12px"><b>${T`⬇️ Téléchargements`}</b>
+    <div class="st ${d.on ? "ok" : "wait"}" style="margin-top:4px">${d.on ? T`Activés` : T`Coupés`}</div>
+    ${d.on ? `<div class="hint" style="margin-top:4px">${T`${d.hour} morceau(x) dans la dernière heure, ${d.total} au plus. Morceaux seuls : ${d.user} par heure et par compte.`}</div>`
+      : `<div class="dlwarn">${T`Lyra peut chercher sur Internet les morceaux demandés et les télécharger, pour un usage personnel. Le droit d'auteur et les conditions des sites s'appliquent, et ils changent selon les pays.`}<br>${T`Tu es responsable de ce que ton serveur télécharge et des personnes que tu invites.`}</div>`}
+    <div class="acts" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+      ${d.locked ? "" : `<button class="btn small${d.on ? " ghost" : ""}" data-dl="${d.on ? 0 : 1}">${d.on ? T`Couper les téléchargements` : T`J'ai lu et j'active les téléchargements`}</button>`}
+      <button class="btn ghost small" data-dltest>${T`Tester`}</button></div>
+    ${d.locked ? `<div class="hint" style="margin-top:6px">${T`Ce réglage est imposé par la variable LYRA_DOWNLOADS du serveur.`}</div>` : ""}
+    <div class="hint" id="dlRes" role="status" style="margin-top:6px"></div></div>`;
+}
+$("#admin").addEventListener("click", async e => {
+  const sw = e.target.closest("[data-dl]"), test = e.target.closest("[data-dltest]");
+  if (sw) {
+    sw.disabled = true;
+    try { $("#dlBox").outerHTML = downloadsHtml(await api("/api/admin/downloads", { body: { on: sw.dataset.dl === "1" } })); }
+    catch (err) { alert(err.message); sw.disabled = false; }
+  } else if (test) {
+    test.disabled = true; $("#dlRes").textContent = T`Essai en cours…`;
+    try {
+      const r = await api("/api/admin/downloads/test", { body: {} });
+      $("#dlRes").textContent = r.ok ? T`✅ Les téléchargements marchent depuis ce serveur.`
+        : T`⚠️ Les téléchargements sont refusés : ${r.why}. C'est fréquent sur un serveur loué. Le reste de Lyra fonctionne.`;
+    } catch (err) { $("#dlRes").textContent = err.message; }
+    test.disabled = false;
+  }
+});
+
 /* ---- Admin : playlists de fêtes ---- */
 function fetesHtml(fx) {
   if (!fx) return "";
-  const d = s => new Date(s + "T12:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
-  return `<div class="card" style="margin-bottom:12px"><b>🎉 Playlists de fêtes</b>
-    <div class="hint">Communes à tous, créées ${fx.before} j avant, retirées ${fx.after} j après. Portées par le compte ${esc(fx.owner || "— (aucun admin connecté)")}.</div>
+  const d = s => new Date(s + "T12:00").toLocaleDateString(LOCALE, { day: "numeric", month: "short" });
+  return `<div class="card" style="margin-bottom:12px"><b>${T`🎉 Playlists de fêtes`}</b>
+    <div class="hint">${T`Communes à tous, créées ${fx.before} j avant, retirées ${fx.after} j après. Portées par le compte ${esc(fx.owner || T`— (aucun admin connecté)`)}.`}</div>
     <div style="margin-top:8px">${fx.items.map(x => `<div class="fete"><div class="t">${esc(x.name)}
-        <div class="hint">${d(x.start)} → ${d(x.end)}${x.live ? ` · ✅ en ligne (${x.count} morceaux)` : ""}${x.forced ? " · essai" : ""}</div></div>
-        ${x.forced ? `<button class="btn ghost small" data-fete="${esc(x.key)}" data-stop="1">Retirer</button>`
-          : x.active ? "" : `<button class="btn ghost small" data-fete="${esc(x.key)}">Créer maintenant</button>`}</div>`).join("")}</div></div>`;
+        <div class="hint">${d(x.start)} → ${d(x.end)}${x.live ? T` · ✅ en ligne (${x.count} morceaux)` : ""}${x.forced ? T` · essai` : ""}</div></div>
+        ${x.forced ? `<button class="btn ghost small" data-fete="${esc(x.key)}" data-stop="1">${T`Retirer`}</button>`
+          : x.active ? "" : `<button class="btn ghost small" data-fete="${esc(x.key)}">${T`Créer maintenant`}</button>`}</div>`).join("")}</div></div>`;
 }
 $("#admin").addEventListener("click", async e => {
   const b = e.target.closest("[data-fete]"); if (!b) return;
   b.disabled = true;
   try { await api("/api/admin/fete", { body: { key: b.dataset.fete, stop: !!b.dataset.stop } });
-        b.textContent = b.dataset.stop ? "Retirée" : "⏳ Dans la file…"; }
+        b.textContent = b.dataset.stop ? T`Retirée` : T`⏳ Dans la file…`; }
   catch (err) { alert(err.message); b.disabled = false; }
 });
 
@@ -1333,7 +1449,11 @@ async function loadMe() {
     document.querySelectorAll(".plname").forEach(x => x.textContent = r.playlist || "Mes demandes");
     $("#relogin").classList.toggle("hidden", !r.relogin);
     $("#plhint").classList.toggle("hidden", !!r.relogin);
-    if (r.admin) $("#adminTab").classList.remove("hidden");
+    $("#adminTab").classList.toggle("hidden", !r.admin);
+    if (r.user) setMode(r.mode);
+    /* compte réglé dans une autre langue que la page : on la recharge */
+    if (r.user && r.lang && r.lang !== document.documentElement.lang) location.reload();
+    if (r.file_max) fileMax = r.file_max;
     return r;
   } catch (e) { return {}; }
 }
@@ -1360,7 +1480,7 @@ async function loadMe() {
   var url = document.getElementById("srvUrl").textContent.trim();
   var btn = document.getElementById("copySrv");
   btn.addEventListener("click", function(){
-    function done(){btn.textContent="Copié ✓";btn.classList.add("ok");setTimeout(function(){btn.textContent="Copier";btn.classList.remove("ok")},1500)}
+    function done(){btn.textContent=T`Copié ✓`;btn.classList.add("ok");setTimeout(function(){btn.textContent=T`Copier`;btn.classList.remove("ok")},1500)}
     function fb(){var t=document.createElement("textarea");t.value=url;document.body.appendChild(t);t.select();try{document.execCommand("copy");done()}catch(e){}t.remove()}
     if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(url).then(done).catch(fb)}else fb();
   });

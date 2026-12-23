@@ -4,6 +4,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from lyra import config
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -38,7 +40,7 @@ def test_rien_de_rempli_tout_est_dit():
 
 def test_exemple_a_jour():
     """Chaque réglage du code est décrit dans lyra.env.example, et inversement."""
-    code = set(re.findall(r'_(?:str|int|bool|names|networks)\("(LYRA_\w+)"',
+    code = set(re.findall(r'_(?:str|int|bool|names|networks|choice)\("(LYRA_\w+)"',
                           (ROOT / "lyra/config.py").read_text()))
     doc = set(re.findall(r"^#?(LYRA_\w+)=", (ROOT / "lyra.env.example").read_text(), re.M))
     assert code == doc
@@ -57,3 +59,17 @@ def test_rien_de_personnel():
         if p.suffix in (".py", ".html", ".md", ".example", ".txt") and ".git" not in p.parts \
                 and p != Path(__file__).resolve() and "venv" not in p.parts:
             assert not bad.search(p.read_text(encoding="utf-8")), p
+
+
+def test_save_garde_le_reste(tmp_path, monkeypatch):
+    f = tmp_path / "sous" / "lyra.env"
+    monkeypatch.setattr(config, "CONFIG_FILE", f)
+    monkeypatch.setattr(config, "_FILE", {})
+    config.save({"LYRA_PORT": "9000"})
+    f.write_text("# note\n#LYRA_MODE=full\nLYRA_PORT=1\nLYRA_PORT=2\n")
+    config.save({"LYRA_PORT": "9000", "LYRA_MODE": "simple", "LYRA_NAVIDROME_PASSWORD": ' a"b\'#=é '})
+    got = config.parse(f.read_text())
+    assert got == {"LYRA_PORT": "9000", "LYRA_MODE": "simple", "LYRA_NAVIDROME_PASSWORD": ' a"b\'#=é '}
+    assert f.read_text().startswith("# note\n") and f.stat().st_mode & 0o777 == 0o600
+    with pytest.raises(ValueError):
+        config.save({"LYRA_MODE": "simple\nLYRA_ADMINS=x"})
