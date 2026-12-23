@@ -25,6 +25,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - run: pipx install shellcheck_py==0.12.0.1   # celui de la machine est plus ancien
-      - run: ~/.local/bin/shellcheck install/*.sh install/lyra install/update-ytdlp docker/*.sh docker/lyra
+      # Celui de la machine est plus ancien
+      - run: pipx run --spec shellcheck_py==0.12.0.1 shellcheck install/*.sh install/lyra install/update-ytdlp docker/*.sh docker/lyra
       - run: docker compose config -q && docker compose -f compose.navidrome-ailleurs.yaml config -q
