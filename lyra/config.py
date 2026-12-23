@@ -1,4 +1,4 @@
-"""Réglages de Lyra.
+"""Réglages de Lyrathek.
 
 Un seul fichier (/etc/lyra/lyra.env, ou celui désigné par LYRA_CONFIG), au
 format CLÉ=valeur. Une variable d'environnement du même nom passe devant le
@@ -38,7 +38,7 @@ def _read_file():
     except FileNotFoundError:
         return {}
     except OSError as e:
-        sys.exit(f"Lyra : fichier de réglages illisible ({CONFIG_FILE}) : {e}")
+        sys.exit(f"Lyrathek : fichier de réglages illisible ({CONFIG_FILE}) : {e}")
 
 
 _FILE = _read_file()
@@ -55,7 +55,7 @@ def _int(key, default, low=0, high=10**9):
     except ValueError:
         value = None
     if value is None or not low <= value <= high:
-        sys.exit(f"Lyra : {key}={raw} n'est pas valide "
+        sys.exit(f"Lyrathek : {key}={raw} n'est pas valide "
                  f"(nombre entier à partir de {low} attendu).")
     return value
 
@@ -67,7 +67,7 @@ def _bool(key, default):
 def _choice(key, default, allowed):
     value = _str(key, default).lower()
     if value not in allowed:
-        sys.exit(f"Lyra : {key}={value} n'est pas valide "
+        sys.exit(f"Lyrathek : {key}={value} n'est pas valide "
                  f"(choix possibles : {', '.join(x for x in allowed if x)}).")
     return value
 
@@ -83,12 +83,12 @@ def _networks(key):
             try:
                 out.append(ipaddress.ip_network(x.strip(), strict=False))
             except ValueError:
-                sys.exit(f"Lyra : {key} contient « {x.strip()} », qui n'est pas une "
+                sys.exit(f"Lyrathek : {key} contient « {x.strip()} », qui n'est pas une "
                          "adresse IP ni un réseau.")
     return out
 
 
-# --- Emplacements : données de Lyra et musique, séparées du code -------------
+# --- Emplacements : données de Lyrathek et musique, séparées du code -------------
 DATA_DIR = Path(_str("LYRA_DATA_DIR", "/var/lib/lyra"))
 MUSIC_DIR = Path(_str("LYRA_MUSIC_DIR", "/music"))
 # Hors du dossier de musique, sinon Navidrome afficherait les morceaux retirés
@@ -104,7 +104,7 @@ MODE = _choice("LYRA_MODE", "full", ("simple", "full"))
 NAVIDROME_URL = _str("LYRA_NAVIDROME_URL").rstrip("/")
 NAVIDROME_USER = _str("LYRA_NAVIDROME_USER")
 NAVIDROME_PASSWORD = _str("LYRA_NAVIDROME_PASSWORD")
-# Adresse du Navidrome livré avec Lyra (Docker) : il est à Lyra seul, qui y crée le
+# Adresse du Navidrome livré avec Lyrathek (Docker) : il est à Lyrathek seul, qui y crée le
 # premier compte dès qu'il répond, pour qu'un inconnu ne puisse pas le faire avant
 INCLUDED_NAVIDROME = _str("LYRA_INCLUDED_NAVIDROME").rstrip("/")
 
@@ -219,17 +219,17 @@ def music_problems(folder):
     if not folder.is_absolute() or not folder.is_dir():
         return [f"Le dossier de musique {folder} n'existe pas (LYRA_MUSIC_DIR)."]
     if not _writable(folder):
-        return [f"Lyra n'a pas le droit d'écrire dans le dossier de musique {folder}."]
+        return [f"Lyrathek n'a pas le droit d'écrire dans le dossier de musique {folder}."]
     return []
 
 
 def problems(setup=False):
-    """Ce qui empêche Lyra de démarrer, en phrases claires (liste vide = tout va bien).
+    """Ce qui empêche Lyrathek de démarrer, en phrases claires (liste vide = tout va bien).
     `setup` : avant l'assistant de démarrage, qui demandera le reste."""
     out = []
     if setup:
         if not can_save():
-            out.append(f"Lyra n'a pas le droit d'écrire son fichier de réglages {CONFIG_FILE}. "
+            out.append(f"Lyrathek n'a pas le droit d'écrire son fichier de réglages {CONFIG_FILE}. "
                        "Choisis un autre emplacement avec la variable LYRA_CONFIG.")
     else:
         for key, value in (("LYRA_NAVIDROME_URL", NAVIDROME_URL),
@@ -246,7 +246,7 @@ def problems(setup=False):
         except OSError:
             pass
         if not _writable(folder):
-            out.append(f"Lyra n'a pas le droit d'écrire dans {folder}.")
+            out.append(f"Lyrathek n'a pas le droit d'écrire dans {folder}.")
     if TRASH_DIR.resolve().is_relative_to(MUSIC_DIR.resolve()):
         out.append("La corbeille (LYRA_TRASH_DIR) ne doit pas être dans le dossier de musique.")
     for tool in (YTDLP, "ffmpeg", "ffprobe"):

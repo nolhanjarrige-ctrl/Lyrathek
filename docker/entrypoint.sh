@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Démarre Lyra dans son conteneur, avec le compte PUID:PGID (1000:1000 par défaut).
+# Démarre Lyrathek dans son conteneur, avec le compte PUID:PGID (1000:1000 par défaut).
 #   prepare   donne les dossiers à ce compte, puis s'arrête (voir compose.yaml)
 set -euo pipefail
 umask 022
@@ -40,7 +40,7 @@ fi
 export HOME=/tmp
 python=/opt/lyra/current/venv/bin/python
 
-# Nouvelle version de Lyra : les données sont d'abord sauvegardées
+# Nouvelle version de Lyrathek : les données sont d'abord sauvegardées
 version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' lyra/__init__.py)
 mark=$LYRA_DATA_DIR/version
 if [ -f "$mark" ] && [ "$(cat "$mark")" != "$version" ]; then
@@ -48,6 +48,6 @@ if [ -f "$mark" ] && [ "$(cat "$mark")" != "$version" ]; then
   "${run[@]}" "$python" -m lyra backup
 fi
 "${run[@]}" sh -c 'mkdir -p "${1%/*}" && printf "%s\n" "$2" > "$1"' _ "$mark" "$version" ||
-  { echo "Lyra ne peut pas écrire dans /data : donne ce dossier au compte $uid:$gid." >&2; exit 1; }
+  { echo "Lyrathek ne peut pas écrire dans /data : donne ce dossier au compte $uid:$gid." >&2; exit 1; }
 
 exec "${run[@]}" "$python" -m lyra "$@"

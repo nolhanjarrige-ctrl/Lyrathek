@@ -1,7 +1,7 @@
-# Lyra seul, branché sur un Navidrome déjà installé :
+# Lyrathek seul, branché sur un Navidrome déjà installé :
 #   docker compose -f compose.navidrome-ailleurs.yaml up -d --build
 # MUSIC_DIR (dans .env) doit être le dossier de musique que lit ce Navidrome.
-name: lyra
+name: lyrathek
 
 services:
   prepare:

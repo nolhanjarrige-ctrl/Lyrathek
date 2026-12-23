@@ -1,4 +1,4 @@
-"""Le cœur de Lyra : d'une demande à un morceau rangé.
+"""Le cœur de Lyrathek : d'une demande à un morceau rangé.
 
   1. IDENTIFIER   artiste et titre, d'après le texte, le lien ou le son.
   2. VÉRIFIER     sur YouTube Music, iTunes et Deezer : tags propres, pochette
@@ -540,11 +540,11 @@ RECENT_OWNED = 2 * 86400
 
 def _owned_word(own):
     return (tr("Déjà demandé récemment (il arrive dans l'application)")
-            if own and own.get("recent") else tr("Déjà dans Lyra"))
+            if own and own.get("recent") else tr("Déjà dans Lyrathek"))
 
 
 def already_owned(artist, title, recent=True):
-    """Le morceau est-il déjà dans Lyra ? Titre identique (normalisé) ET artiste
+    """Le morceau est-il déjà dans Lyrathek ? Titre identique (normalisé) ET artiste
     principal présent. « selfish girl (extended) » ≠ « selfish girl »."""
     if not title:
         return None
@@ -591,7 +591,7 @@ def _refresh_taste():
         try:
             url = (f"https://api.listenbrainz.org/1/stats/user/"
                    f"{urllib.parse.quote(LB_USER)}/artists?count=100&range=all_time")
-            req = urllib.request.Request(url, headers={"User-Agent": f"Lyra/{__version__}"})
+            req = urllib.request.Request(url, headers={"User-Agent": f"Lyrathek/{__version__}"})
             with urllib.request.urlopen(req, timeout=15) as r:
                 body = r.read().decode("utf-8")
             arts = (json.loads(body).get("payload") or {}).get("artists") or [] if body else []
@@ -873,7 +873,7 @@ def finalize(path, meta, user):
     if data:
         embed_cover(path, data=data)
         print(f"[lyra] pochette : {src}", flush=True)
-    set_comment(path, tr("Ajouté avec Lyra par {user}", user=user))
+    set_comment(path, tr("Ajouté avec Lyrathek par {user}", user=user))
 
 
 def store(user, path, meta):
@@ -1063,7 +1063,7 @@ def ask_choice(user, meta):
         kind = taste_kind(c.get("artist"))
         mark = {"lb": " ⭐", "lib": " 📚"}.get(kind, "")
         if already_owned(c.get("artist"), c.get("title")):
-            mark += tr("  ✅ déjà dans Lyra")
+            mark += tr("  ✅ déjà dans Lyrathek")
         lines.append(f"{_DIGITS[i]} {c.get('artist') or '?'} — {c.get('title') or '?'}{mark}")
         lines.append(f"      🔗 {yt_link(c)}")
     lines += ["", tr("• touche le bon numéro"),
@@ -1117,7 +1117,7 @@ def pick_pending(user, pid, idx):
         send(user, tr("❌ Échec : {why}", why=fail_reason(str(e))))
         return
     _drop_pending(pid)
-    send(user, tr("✅ Rangé : {label}", label=label) if new else tr("📚 Déjà dans Lyra : {label}", label=label))
+    send(user, tr("✅ Rangé : {label}", label=label) if new else tr("📚 Déjà dans Lyrathek : {label}", label=label))
 
 
 def fetch_candidate(user, c, local=None):
@@ -1161,7 +1161,7 @@ def validate_pending(user, pid):
         send(user, tr("❌ Échec du rangement : {why}", why=fail_reason(str(e))))
         return
     _drop_pending(pid)
-    send(user, tr("✅ Validé et rangé : {label}", label=label) if new else tr("📚 Déjà dans Lyra : {label}",
+    send(user, tr("✅ Validé et rangé : {label}", label=label) if new else tr("📚 Déjà dans Lyrathek : {label}",
                                                                  label=label))
 
 
@@ -1310,7 +1310,7 @@ def handle_spotify(user, kind, sid):
                           i=i, n=len(tracks), ok=ok, owned=owned, quarantined=quarantined, n2=len(fails)))
 
     mins, secs = divmod(int(time.time() - t0), 60)
-    lines = [tr("✅ {label} : {ok} rangé(s), {owned} déjà dans Lyra, {quarantined} en "
+    lines = [tr("✅ {label} : {ok} rangé(s), {owned} déjà dans Lyrathek, {quarantined} en "
                 "attente de validation  (en {mins}m{secs}).",
                 label=label, ok=ok, owned=owned, quarantined=quarantined, mins=mins, secs=f"{secs:02d}")]
     if fails:
@@ -1459,7 +1459,7 @@ def process_track(user, seed_artist, seed_title, download_specs=None,
     if trusted and not is_direct:
         # … ET le titre trouvé doit être celui de Shazam : même artiste ne
         # suffit pas (« Bad Boy (Hardtekk) » de KR4XX -> « ARBEITSLOS -
-        # Hardtekk » du même KR4XX, puis « déjà dans Lyra » à tort)
+        # Hardtekk » du même KR4XX, puis « déjà dans Lyrathek » à tort)
         ok_meta = (meta is not None and meta.get("conf", 0) >= CONF_HIGH
                    and meta.get("sure")
                    and similarity(meta.get("title"), trusted.get("title")) >= TITLE_FLOOR)
@@ -1551,7 +1551,7 @@ def process_track(user, seed_artist, seed_title, download_specs=None,
             return "quarantine"
         if not store(user, mp3, final):
             if announce:
-                send(user, tr("📚 Déjà dans Lyra : {label}", label=label))
+                send(user, tr("📚 Déjà dans Lyrathek : {label}", label=label))
             return "owned"
         if announce:
             send(user, tr("✅ Ajouté : {label}\n🔗 {link}\nIl arrive dans l'application d'ici "

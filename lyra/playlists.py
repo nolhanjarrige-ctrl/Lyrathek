@@ -1,9 +1,9 @@
 """
-Playlists de Lyra (utilisé par web.py).
+Playlists de Lyrathek (utilisé par web.py).
 
 1) IMPORT + SUIVI de playlists externes
    Un lien de playlist envoyé sur le site devient une playlist Navidrome du même
-   nom, au nom de la personne. Les morceaux déjà dans Lyra y sont mis tout de
+   nom, au nom de la personne. Les morceaux déjà dans Lyrathek y sont mis tout de
    suite, les autres sont téléchargés puis ajoutés à leur arrivée. Chaque nuit
    la playlist d'origine est relue : les nouveaux titres arrivent, ceux retirés
    à la source sortent de la playlist (pas de la bibliothèque).
@@ -347,7 +347,7 @@ def best_match(want_artist, want_title, songs, floor=0.86):
 AUTO = [
     ("top", mark("🔁 Mes incontournables"), mark("Tes morceaux les plus écoutés.")),
     ("again", mark("🕰️ À redécouvrir"), mark("Tu les écoutais beaucoup… plus depuis 2 mois.")),
-    ("new", mark("🆕 Nouveautés pour toi"), mark("Arrivés récemment dans Lyra, proches de ce que tu écoutes.")),
+    ("new", mark("🆕 Nouveautés pour toi"), mark("Arrivés récemment dans Lyrathek, proches de ce que tu écoutes.")),
     ("mix", mark("🎲 Mix découverte"), mark("Jamais écoutés par toi, proches de tes goûts. Change chaque semaine.")),
 ]
 AUTO_MIN = 5                         # en dessous : la playlist n'est pas créée
@@ -451,11 +451,11 @@ def _cap_artist(ids, songs, limit, per_artist):
 
 
 # =============================================================================
-# 5) Découvertes de la semaine : musique EXTÉRIEURE à Lyra
+# 5) Découvertes de la semaine : musique EXTÉRIEURE à Lyrathek
 # =============================================================================
 # À partir des artistes les plus écoutés par le compte : artistes proches
 # (« related » de l'API publique Deezer, sans compte ni clé) -> leurs titres
-# phares -> ceux qui ne sont PAS déjà dans Lyra. Tirage stable sur la semaine.
+# phares -> ceux qui ne sont PAS déjà dans Lyrathek. Tirage stable sur la semaine.
 DISCOVER_NAME = mark("🌍 Découvertes de la semaine")
 DISCOVER_MIN_PLAYS = 5               # écoutes minimum du compte pour se lancer
 DZ = "https://api.deezer.com"
@@ -482,7 +482,7 @@ def _dz_artist(get, name):
 def discover_candidates(songs, seed, exclude=(), get=_get, top_n=8, want=40,
                         per_artist=2):
     """songs : morceaux Subsonic du compte. Renvoie une liste ordonnée de
-    {artist, title, album, cover, because} absents de Lyra, au plus `want`.
+    {artist, title, album, cover, because} absents de Lyrathek, au plus `want`.
     [] si le compte n'a pas encore assez écouté."""
     plays, shown = {}, {}
     lib_artists = set()
@@ -512,7 +512,7 @@ def discover_candidates(songs, seed, exclude=(), get=_get, top_n=8, want=40,
                 x = related.setdefault(r["id"], {"name": r.get("name"), "score": 0,
                                                  "because": shown[a]})
                 # proche de plusieurs de tes artistes = meilleur ; artiste
-                # inconnu de Lyra = vraie découverte -> petit bonus
+                # inconnu de Lyrathek = vraie découverte -> petit bonus
                 x["score"] += 1.0 + (0.5 if n not in lib_artists else 0)
         except Exception as e:
             print(f"[découvertes] {shown[a]} : {e}", flush=True)

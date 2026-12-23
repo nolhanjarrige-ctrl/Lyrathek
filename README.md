@@ -1,13 +1,13 @@
-# Lyra
+# Lyrathek
 
 Demander, ranger et écouter sa musique, chez soi, avec [Navidrome](https://www.navidrome.org/).
 
-> En construction : Lyra fonctionne et se règle dans le navigateur, en français et en anglais.
+> En construction : Lyrathek fonctionne et se règle dans le navigateur, en français et en anglais.
 > Il s'installe sur Proxmox avec un script, ou partout ailleurs avec Docker.
 
-On écrit un titre, on colle un lien ou on fait écouter un son. Lyra identifie le morceau, le
+On écrit un titre, on colle un lien ou on fait écouter un son. Lyrathek identifie le morceau, le
 télécharge, écrit ses tags et sa pochette, le range dans `Artiste/Album/` et prévient Navidrome.
-Quand Lyra n'est pas sûr, il demande : rien n'entre dans la bibliothèque sans accord.
+Quand Lyrathek n'est pas sûr, il demande : rien n'entre dans la bibliothèque sans accord.
 
 Chaque compte choisit sa langue et sa présentation : le mode simple ne montre que Demander, Mes
 ajouts et Écouter. On peut aussi envoyer ses propres fichiers (MP3, M4A, FLAC, OGG, OPUS).
@@ -15,23 +15,23 @@ ajouts et Écouter. On peut aussi envoyer ses propres fichiers (MP3, M4A, FLAC, 
 ## Téléchargements
 
 Ils sont coupés au départ. L'administrateur lit un avertissement puis les active lui-même, pendant
-l'installation ou dans l'onglet Admin. Sans eux, Lyra range les fichiers envoyés et garde les
+l'installation ou dans l'onglet Admin. Sans eux, Lyrathek range les fichiers envoyés et garde les
 comptes, les playlists et l'écoute.
 
-Lyra est prévu pour un usage personnel. Vous êtes responsable de ce que vous téléchargez. Lyra va
+Lyrathek est prévu pour un usage personnel. Vous êtes responsable de ce que vous téléchargez. Lyrathek va
 lentement exprès : 20 morceaux seuls par heure et par compte, 100 par heure en tout, et des pauses
 de 5 à 15 minutes dans les gros lots. Un morceau seul passe avant un gros lot.
 
 ## Installer sur Proxmox
 
-Il faut Proxmox VE 8 ou plus récent. Copier `lyra-proxmox.sh` sur le serveur, puis dans son Shell,
+Il faut Proxmox VE 8 ou plus récent. Copier `lyrathek-proxmox.sh` sur le serveur, puis dans son Shell,
 en root :
 
 ```sh
-bash lyra-proxmox.sh
+bash lyrathek-proxmox.sh
 ```
 
-Le script montre ce qu'il va créer (un conteneur Debian non privilégié, avec Lyra et Navidrome),
+Le script montre ce qu'il va créer (un conteneur Debian non privilégié, avec Lyrathek et Navidrome),
 puis donne l'adresse à ouvrir dans le navigateur. Rien n'est créé avant la touche Entrée. La musique
 a son propre volume, `/music`, que les mises à jour ne touchent jamais.
 
@@ -50,12 +50,12 @@ Dans la console du conteneur (ou `pct exec <numéro> -- lyra …` sur le serveur
 | `lyra logs` | montre le journal |
 | `lyra update <fichier>` | met à jour, après une sauvegarde ; revient seul en arrière si la nouvelle version ne démarre pas |
 | `lyra rollback` | revient à la version d'avant ; avec `--data`, à ses données aussi |
-| `lyra backup` | sauvegarde complète : Lyra, réglages, comptes Navidrome (pas la musique) |
+| `lyra backup` | sauvegarde complète : Lyrathek, réglages, comptes Navidrome (pas la musique) |
 | `lyra restore <fichier>` | restaure une sauvegarde, même dans un conteneur neuf |
 | `lyra ytdlp` | met yt-dlp à jour tout de suite (il l'est aussi chaque nuit) |
 
-Depuis le serveur Proxmox, `bash lyra-proxmox.sh update <numéro>` met à jour avec la version jointe
-au fichier. L'onglet Admin sauvegarde et restaure aussi les données de Lyra. Pour la supervision,
+Depuis le serveur Proxmox, `bash lyrathek-proxmox.sh update <numéro>` met à jour avec la version jointe
+au fichier. L'onglet Admin sauvegarde et restaure aussi les données de Lyrathek. Pour la supervision,
 `/api/status` répond 200 si tout va bien et 503 si Navidrome ne répond plus.
 
 `lyra rollback` ne ramène pas Navidrome en arrière : sa base est sauvegardée avant chaque mise à jour,
@@ -71,7 +71,7 @@ docker compose up -d --build
 docker compose exec lyra lyra link      # adresse de l'assistant de démarrage
 ```
 
-La musique va dans `./music`, les données de Lyra et de Navidrome dans `./data`. Pour changer un
+La musique va dans `./music`, les données de Lyrathek et de Navidrome dans `./data`. Pour changer un
 dossier, un port ou le compte propriétaire des fichiers, copier
 [docker/env.example](docker/env.example) en `.env` à côté de `compose.yaml` et le remplir.
 
@@ -89,9 +89,9 @@ dossier, un port ou le compte propriétaire des fichiers, copier
   `LYRA_NAVIDROME_PASSWORD` dans `.env`.
 
 YouTube refuse souvent les serveurs loués. L'assistant et l'onglet Admin testent les
-téléchargements ; le reste de Lyra marche sans eux.
+téléchargements ; le reste de Lyrathek marche sans eux.
 
-**Mettre à jour :** remplacer le code, puis `docker compose up -d --build`. Les données de Lyra sont
+**Mettre à jour :** remplacer le code, puis `docker compose up -d --build`. Les données de Lyrathek sont
 sauvegardées avant le premier démarrage de la nouvelle version. yt-dlp se met à jour seul chaque jour.
 
 **Revenir en arrière :** remettre l'ancien code, relancer la même commande, et au besoin restaurer la
@@ -99,32 +99,32 @@ sauvegarde dans l'onglet Admin.
 
 **Tout sauvegarder :** `docker compose stop`, copier `data`, `docker compose start`.
 
-## Lancer Lyra à la main
+## Lancer Lyrathek à la main
 
 Il faut Python 3.11 ou plus récent, `ffmpeg` et un Navidrome qui lit le même dossier de musique.
 
 ```sh
 python3 -m venv venv
 venv/bin/pip install -r requirements.txt -r requirements-ytdlp.txt
-sudo mkdir -p /etc/lyra /var/lib/lyra /music     # à donner au compte qui lance Lyra
+sudo mkdir -p /etc/lyra /var/lib/lyra /music     # à donner au compte qui lance Lyrathek
 PATH=$PWD/venv/bin:$PATH venv/bin/python -m lyra
 ```
 
-Au premier démarrage, Lyra affiche une adresse avec un code. On l'ouvre dans le navigateur (port
+Au premier démarrage, Lyrathek affiche une adresse avec un code. On l'ouvre dans le navigateur (port
 8095) et l'assistant demande la langue, le compte administrateur, le dossier de musique, les
 téléchargements et la présentation. Il s'arrête dès que le compte existe, et sans le code personne
 d'autre ne peut faire l'installation.
 
 Pour installer sans questions, donner `LYRA_NAVIDROME_URL`, `LYRA_NAVIDROME_USER` et
 `LYRA_NAVIDROME_PASSWORD` dans le fichier de réglages ou en variables d'environnement. Si le
-Navidrome est neuf, Lyra y crée ce compte administrateur.
+Navidrome est neuf, Lyrathek y crée ce compte administrateur.
 
 ## Emplacements
 
 | Quoi | Où | Réglage |
 |---|---|---|
 | Réglages | `/etc/lyra/lyra.env` | variable `LYRA_CONFIG` |
-| Données de Lyra | `/var/lib/lyra` | `LYRA_DATA_DIR` |
+| Données de Lyrathek | `/var/lib/lyra` | `LYRA_DATA_DIR` |
 | Musique | `/music` | `LYRA_MUSIC_DIR` |
 
 Tous les réglages sont décrits dans [lyra.env.example](lyra.env.example).

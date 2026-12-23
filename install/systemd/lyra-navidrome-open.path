@@ -1,5 +1,5 @@
 [Unit]
-Description=Attend la fin de l'assistant de Lyra pour ouvrir Navidrome au réseau
+Description=Attend la fin de l'assistant de Lyrathek pour ouvrir Navidrome au réseau
 
 [Path]
 PathChanged=/etc/lyra/lyra.env

@@ -1,4 +1,4 @@
-# L'image de Lyra, pour ordinateurs classiques (amd64) et ARM (arm64).
+# L'image de Lyrathek, pour ordinateurs classiques (amd64) et ARM (arm64).
 # Navidrome n'est pas dedans : il a la sienne (voir compose.yaml).
 ARG BASE=python:3.13-slim-trixie
 FROM ${BASE}

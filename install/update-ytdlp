@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Met yt-dlp à jour sans toucher à Lyra. Si la nouvelle version ne démarre pas,
+# Met yt-dlp à jour sans toucher à Lyrathek. Si la nouvelle version ne démarre pas,
 # l'ancienne est remise.
 set -euo pipefail
 venv=/opt/lyra/yt-dlp

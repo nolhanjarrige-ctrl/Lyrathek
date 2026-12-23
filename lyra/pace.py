@@ -1,10 +1,10 @@
 """Le rythme des téléchargements.
 
-Lyra sert un usage personnel : il ne télécharge rien tant que l'administrateur
+Lyrathek sert un usage personnel : il ne télécharge rien tant que l'administrateur
 ne l'a pas activé (LYRA_DOWNLOADS), puis il reste lent exprès.
 
   - morceau seul : LYRA_HOURLY_USER par heure et par compte ;
-  - tout Lyra    : LYRA_HOURLY_TOTAL par heure ;
+  - tout Lyrathek    : LYRA_HOURLY_TOTAL par heure ;
   - gros lot     : quelques secondes entre deux morceaux, et une pause de 5 à
                    15 minutes tous les 10 à 20 morceaux. Pendant ces attentes,
                    les morceaux seuls passent devant.
@@ -41,14 +41,14 @@ class Refused(Exception):
 
 class Off(Refused):
     def __init__(self):
-        super().__init__(tr("🔒 Les téléchargements ne sont pas activés. La personne qui gère Lyra "
+        super().__init__(tr("🔒 Les téléchargements ne sont pas activés. La personne qui gère Lyrathek "
                             "peut les activer dans l'onglet Admin."))
 
 
 class Later(Refused):
     def __init__(self, until, everyone):
         self.until = until
-        why = (tr("Lyra a atteint sa limite de {n} morceaux par heure", n=config.HOURLY_TOTAL)
+        why = (tr("Lyrathek a atteint sa limite de {n} morceaux par heure", n=config.HOURLY_TOTAL)
                if everyone else
                tr("Tu as atteint la limite de {n} morceaux par heure", n=config.HOURLY_USER))
         super().__init__(tr("🕒 {why} : ta demande est gardée et repart toute seule vers {time}.",

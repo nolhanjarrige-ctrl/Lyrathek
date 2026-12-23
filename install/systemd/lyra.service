@@ -1,5 +1,5 @@
 [Unit]
-Description=Lyra : demander, ranger et écouter sa musique
+Description=Lyrathek : demander, ranger et écouter sa musique
 After=network-online.target navidrome.service
 Wants=network-online.target
 
@@ -16,7 +16,7 @@ UMask=0022
 Restart=on-failure
 RestartSec=5
 
-# Lyra n'écrit que dans ses données, ses réglages et la musique
+# Lyrathek n'écrit que dans ses données, ses réglages et la musique
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=full

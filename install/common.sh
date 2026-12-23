@@ -4,7 +4,7 @@ BASE=/opt/lyra
 DATA=/var/lib/lyra
 ENV_FILE=/etc/lyra/lyra.env
 ND_TOML=/etc/navidrome/navidrome.toml
-ND_MARK=/etc/lyra/navidrome-inclus          # ce Navidrome a été installé par Lyra
+ND_MARK=/etc/lyra/navidrome-inclus          # ce Navidrome a été installé par Lyrathek
 
 setting() {
   local v; v=$(sed -n "s/^$1=//p" "$ENV_FILE" 2>/dev/null | tail -n 1)
@@ -37,7 +37,7 @@ site_up() {
   return 1
 }
 
-# Redémarre Lyra en oubliant ses échecs passés, et attend que le site réponde
+# Redémarre Lyrathek en oubliant ses échecs passés, et attend que le site réponde
 restart_lyra() {
   systemctl stop lyra
   systemctl reset-failed lyra 2>/dev/null || true

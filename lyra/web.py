@@ -1,4 +1,4 @@
-"""Le site de Lyra : demandes, playlists, inscription et administration.
+"""Le site de Lyrathek : demandes, playlists, inscription et administration.
 
 On tape un titre, on colle un lien (YouTube, TikTok, Spotify…) ou on fait
 écouter un son, et le morceau arrive tagué dans la bibliothèque. Le travail se
@@ -435,7 +435,7 @@ def job_add_file(user, path, name):
         own = core.already_owned(meta["artist"], meta["title"])
         label = f"{meta['artist']} — {meta['title']}"
         if own:
-            FEED.add(user, tr("📚 Déjà dans Lyra : {label}", label=label))
+            FEED.add(user, tr("📚 Déjà dans Lyrathek : {label}", label=label))
             return
         core.write_tags(path, meta["title"], meta["artist"], meta["album"] or meta["title"])
         if path.suffix == ".mp3" and not core.has_cover(path):
@@ -444,7 +444,7 @@ def job_add_file(user, path, name):
                 core.embed_cover(path, data=data)
         new = core.store(user, path, meta)
         FEED.add(user, tr("✅ Ajouté : {label}", label=label) if new
-                 else tr("📚 Déjà dans Lyra : {label}", label=label))
+                 else tr("📚 Déjà dans Lyrathek : {label}", label=label))
     finally:
         path.unlink(missing_ok=True)
 
@@ -487,7 +487,7 @@ def take_many(user, tracks, label):
             FEED.add(user, f"… {i}/{total}  ·  ✅ {ok}  ·  📚 {owned}  ·  "
                            f"❌ {len(fails)}")
     mins, secs = divmod(int(time.time() - t0), 60)
-    lines = [tr("✅ {label} : {ok} ajouté(s), {owned} déjà dans Lyra, {n} échec(s) (en "
+    lines = [tr("✅ {label} : {ok} ajouté(s), {owned} déjà dans Lyrathek, {n} échec(s) (en "
                 "{mins} min {secs} s).",
                 label=label, ok=ok, owned=owned, n=len(fails), mins=mins, secs=f"{secs:02d}")]
     for c, why in fails[:10]:
@@ -628,7 +628,7 @@ def show_artist(user, art, text):
     for t in tracks:
         t["owned"] = core._n(t["title"]) in have
     n_own = sum(t["owned"] for t in tracks)
-    FEED.add(user, tr("🎤 {name} : {n} morceau(x) ({n_own} déjà dans Lyra).",
+    FEED.add(user, tr("🎤 {name} : {n} morceau(x) ({n_own} déjà dans Lyrathek).",
                       name=art['name'], n=len(tracks), n_own=n_own),
              kind="artist",
              extra={"name": art["name"], "cover": cover, "query": text,
@@ -701,7 +701,7 @@ def job_artist(user, mid, picks):
     chosen = [tracks[k] for k in picks if 0 <= k < len(tracks)
               and not tracks[k].get("owned")]
     if not chosen:
-        FEED.add(user, tr("Rien à télécharger : tout est déjà dans Lyra 👌"))
+        FEED.add(user, tr("Rien à télécharger : tout est déjà dans Lyrathek 👌"))
         return
     if len(chosen) > ARTIST_MAX:
         FEED.add(user, tr("⚠️ {n} morceaux, je prends les {artist_max} premiers (plafond). "
@@ -979,14 +979,14 @@ def nd_users():
 
 
 def protected(user, account=None):
-    """Les administrateurs ne se suppriment pas d'ici : Lyra resterait sans personne."""
+    """Les administrateurs ne se suppriment pas d'ici : Lyrathek resterait sans personne."""
     return (user in WEB_ADMINS or user == config.NAVIDROME_USER.lower()
             or bool((account or {}).get("isAdmin")))
 
 
 def delete_account(admin, user):
     """Supprime un compte : dans Navidrome (avec ses playlists et ses favoris), puis
-    tout ce que Lyra garde sur lui. Les morceaux restent : ils sont à tout le monde."""
+    tout ce que Lyrathek garde sur lui. Les morceaux restent : ils sont à tout le monde."""
     account = nd_users().get(user)
     if protected(user, account):
         raise ValueError(tr("Un compte administrateur ne peut pas être supprimé ici."))
@@ -1041,7 +1041,7 @@ def signup(code, user, password, birthday=None):
                 return {"code inconnu": tr("Ce code d'invitation n'existe pas. Vérifie-le "
                                            "(format LYRA-XXXX-XXXX)."),
                         "code déjà utilisé": tr("Ce code a déjà servi. Demande-en un "
-                                                   "nouveau à la personne qui gère Lyra."),
+                                                   "nouveau à la personne qui gère Lyrathek."),
                         "code expiré": tr("Ce code a expiré. Demande-en un nouveau.")
                         }.get(why, why)
             try:
@@ -1118,7 +1118,7 @@ def invite_revoke(admin, code):
 
 def welcome(user):
     server = f" {config.LISTEN_URL}" if config.LISTEN_URL else ""
-    FEED.add(user, tr("👋 Bienvenue sur Lyra, {user} !\n\n1️⃣ Installe l'application : "
+    FEED.add(user, tr("👋 Bienvenue sur Lyrathek, {user} !\n\n1️⃣ Installe l'application : "
                       "Amperfy sur iPhone "
                       "(https://apps.apple.com/app/amperfy-music/id1530145038), Symfonium "
                       "ou Substreamer sur Android.\n2️⃣ Ajoute le serveur{server} avec ton "
@@ -1166,7 +1166,7 @@ def playlist_id(user):
         return playlist_id(user)
     try:
         user_call(user, "updatePlaylist", playlistId=pid,
-                  comment=tr("Les morceaux demandés à Lyra"))
+                  comment=tr("Les morceaux demandés à Lyrathek"))
     except Exception:
         pass
     return pid
@@ -1428,7 +1428,7 @@ def job_playlist_import(user, info):
         FEED.add(user, tr("❌ La playlist {src} est vide ou privée.", src=src))
         return
     pid, final = pl_make(user, name, tr("Copie de « {name} » ({src}), resynchronisée chaque "
-                                        "nuit par Lyra.",
+                                        "nuit par Lyrathek.",
                                         name=name, src=src))
     fid = secrets.token_hex(5)
     f = {"user": user, "source": info["source"], "sid": info["id"], "url": info["url"],
@@ -1440,7 +1440,7 @@ def job_playlist_import(user, info):
     songs = lib_songs(user)
     have = pl_rebuild(fid, songs)
     missing = [(a, t) for a, t in tracks if _key(a, t) not in f["ids"]]
-    msg = tr("📻 Playlist « {final} » créée dans l'appli : {n} titres, {have} déjà dans Lyra.",
+    msg = tr("📻 Playlist « {final} » créée dans l'appli : {n} titres, {have} déjà dans Lyrathek.",
              final=final, n=len(tracks), have=have)
     if len(missing) > PL_MAX:
         rest = len(missing) - PL_MAX
@@ -1579,7 +1579,7 @@ def auto_playlists(user):
             if len(ids) < PL.AUTO_MIN:
                 continue                         # pas assez d'écoutes pour l'instant
             name = tr(name)
-            pid, _ = pl_make(user, name, tr(comment) + tr(" Mise à jour chaque nuit par Lyra."))
+            pid, _ = pl_make(user, name, tr(comment) + tr(" Mise à jour chaque nuit par Lyrathek."))
             mine[key] = pid
             made.append(name)
         pl_set(user, pid, ids)
@@ -1615,9 +1615,9 @@ def disc_playlist(user, d):
                           discover_name=tr(PL.DISCOVER_NAME)))
         return None
     d["pid"], _ = pl_make(user, tr(PL.DISCOVER_NAME),
-                          tr("{disc_n} morceaux hors de Lyra, choisis d'après tes écoutes. "
+                          tr("{disc_n} morceaux hors de Lyrathek, choisis d'après tes écoutes. "
                              "Renouvelée chaque lundi. Pas écoutés ni ❤️ en {more} semaines "
-                             ": retirés de Lyra.",
+                             ": retirés de Lyrathek.",
                              disc_n=DISC_N, more=DISC_KEEP // 7))
     return d["pid"]
 
@@ -1684,7 +1684,7 @@ def disc_cleanup(user):
     with DISC.lock:
         DISC.save()
     if gone:
-        FEED.add(user, tr("🧹 {n} découverte(s) jamais écoutée(s) retirée(s) de Lyra (dans "
+        FEED.add(user, tr("🧹 {n} découverte(s) jamais écoutée(s) retirée(s) de Lyrathek (dans "
                           "la corbeille, récupérables) : ",
                           n=len(gone)) + ", ".join(gone[:5])
                        + (f" (+{len(gone) - 5})" if len(gone) > 5 else "") + ".")
@@ -2037,7 +2037,7 @@ def offer_channel(user, base):
     have = owned_titles(main)
     for v in vids:
         v["owned"] = core._n(v["title"]) in have
-    FEED.add(user, tr("📺 {name} : {n} vidéo(s) ({n_own} déjà dans Lyra).",
+    FEED.add(user, tr("📺 {name} : {n} vidéo(s) ({n_own} déjà dans Lyrathek).",
                       name=name, n=len(vids), n_own=sum(v['owned'] for v in vids)), kind="artist",
              extra={"name": name, "cover": avatar, "query": None, "channel": base,
                     "sub": tr("Chaîne YouTube"), "tracks": vids, "albums": []})
@@ -2173,7 +2173,7 @@ def job_pick(user, c):
                               "d'ici quelques minutes.",
                               artist=c.get('artist'), title=c.get('title')))
         else:
-            FEED.add(user, tr("📚 Déjà dans Lyra : {artist} — {title}",
+            FEED.add(user, tr("📚 Déjà dans Lyrathek : {artist} — {title}",
                               artist=c.get('artist'), title=c.get('title')))
     except pace.Refused:
         raise
@@ -2191,7 +2191,7 @@ def fete_owner():
 
 
 def job_fete(owner, key, tag, manual=False):
-    """Crée (au besoin) et remplit la playlist de la fête : morceaux de Lyra qui
+    """Crée (au besoin) et remplit la playlist de la fête : morceaux de Lyrathek qui
     vont avec + une dizaine de découvertes téléchargées (une fois par an)."""
     f = FT.BY_KEY[key]
     st = FETES.data.get(key) or {}
@@ -2202,7 +2202,7 @@ def job_fete(owner, key, tag, manual=False):
     fresh = False
     if not st.get("pid") or st["pid"] not in nd_playlists(owner):
         st["pid"], _ = pl_make(owner, tr(f["name"]),
-                               tr("Playlist commune {msg}, préparée par Lyra. Elle "
+                               tr("Playlist commune {msg}, préparée par Lyrathek. Elle "
                                   "disparaît quelques jours après.",
                                   msg=tr(f['msg'])))
         st["owner"], fresh = owner, True
@@ -2301,8 +2301,8 @@ def fetes_view():
 
 
 # --- Pochettes des playlists (Navidrome ≥ 0.61 : POST /api/playlist/{id}/image) ---
-# Dessinées par playlist_cover.py (Pillow) au style de Lyra : constellation en
-# symbole pour les playlists de Lyra, constellation tirée du nom pour celles
+# Dessinées par playlist_cover.py (Pillow) au style de Lyrathek : constellation en
+# symbole pour les playlists de Lyrathek, constellation tirée du nom pour celles
 # que les comptes font eux-mêmes. Playlists importées : pochette d'origine.
 _NDTOK = {"t": None, "ts": 0, "off": False}
 
@@ -2446,7 +2446,7 @@ def _art_images(arts):
 def cover_one(pid, kind, owner=None, name=None, badge=None):
     """Pose / met à jour la pochette d'une playlist.
     kind : ("url", adresse) playlist importée (une fois) · clé d'une playlist de
-    Lyra (« top », « noel »…) · "user" pour une playlist faite par un compte.
+    Lyrathek (« top », « noel »…) · "user" pour une playlist faite par un compte.
     Collage des pochettes des morceaux, refait quand le contenu change (au plus
     une fois par jour) ; une pochette posée à la main n'est jamais écrasée."""
     if not pid or _NDTOK["off"]:
@@ -2862,7 +2862,7 @@ def admin_view():
 PAGE = Path(__file__).resolve().parent / "web.html"
 
 MANIFEST = {
-    "id": "/", "name": "Lyra", "short_name": "Lyra",
+    "id": "/", "name": "Lyrathek", "short_name": "Lyrathek",
     "start_url": "/", "display": "standalone", "lang": "fr",
     "background_color": "#05060f", "theme_color": "#05060f",
     "icons": [{"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml"},
@@ -2870,7 +2870,7 @@ MANIFEST = {
               {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png"},
               {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png",
                "purpose": "maskable"}],
-    # Android (site installé) : « Lyra » apparaît dans le menu Partager
+    # Android (site installé) : « Lyrathek » apparaît dans le menu Partager
     "share_target": {"action": "/partage", "method": "GET",
                      "params": {"title": "title", "text": "text", "url": "url"}},
 }
@@ -2878,7 +2878,7 @@ _PNG = {}
 
 
 def icon_png(size):
-    """Icône PNG (étoile de Lyra), dessinée une fois sans dépendance."""
+    """Icône PNG (étoile de Lyrathek), dessinée une fois sans dépendance."""
     if size in _PNG:
         return _PNG[size]
     import struct
@@ -2987,7 +2987,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _set_lang(self, user):
         """Langue des réponses : choix du compte, sinon celui fait sur la page
-        d'accueil, sinon le réglage de Lyra, sinon celle du navigateur."""
+        d'accueil, sinon le réglage de Lyrathek, sinon celle du navigateur."""
         picked = re.search(r"(?:^|;\s*)lyra_lang=(\w\w)", self.headers.get("Cookie") or "")
         i18n.set_lang(lang_of(user) or (picked and picked[1]) or config.LANGUAGE
                       or i18n.from_header(self.headers.get("Accept-Language")))
@@ -2997,7 +2997,7 @@ class Handler(BaseHTTPRequestHandler):
         Navidrome : le lui dire, plutôt qu'un simple « échec de connexion »."""
         if path != "/auth/login" and not path.startswith("/rest/"):
             return False
-        text = tr("Cette adresse est celle du site Lyra. Pour l'application, utilise celle de "
+        text = tr("Cette adresse est celle du site Lyrathek. Pour l'application, utilise celle de "
                   "l'onglet Écouter : {url}", url=config.LISTEN_URL or "Navidrome")
         q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
         if path == "/auth/login":
@@ -3174,7 +3174,7 @@ class Handler(BaseHTTPRequestHandler):
                     days = int(b.get("days") or 30)
                     exp = int((time.time() + min(max(days, 1), 365) * 86400) * 1000)
                     res = user_call(user, "createShare", id=pid, expires=exp,
-                                    description=f"Playlist « {p['name']} » — Lyra")
+                                    description=f"Playlist « {p['name']} » — Lyrathek")
                     sh = ((res.get("shares") or {}).get("share") or [{}])[0]
                     if not sh.get("url"):
                         raise RuntimeError(tr("Navidrome n'a pas rendu de lien"))
@@ -3214,12 +3214,12 @@ class Handler(BaseHTTPRequestHandler):
                         limit = tr("{cap} titres max par semaine", cap=cap) if cap else tr("sans limite")
                         FEED.add(user, (
                             tr("🔔 Tu suis {name} : ses prochaines vidéos arriveront toutes "
-                               "seules dans Lyra ({limit}). Pour son catalogue actuel : « "
+                               "seules dans Lyrathek ({limit}). Pour son catalogue actuel : « "
                                "Tout prendre ».",
                                name=ex['name'], limit=limit)
                             if ex.get("channel") else
                             tr("🔔 Tu suis {name} : ses prochains albums et singles "
-                               "arriveront tout seuls dans Lyra ({limit}). Pour son "
+                               "arriveront tout seuls dans Lyrathek ({limit}). Pour son "
                                "catalogue actuel : « Tout prendre ».",
                                name=ex['name'], limit=limit)))
                     return self._send(200, {"ok": True, "id": fid})
@@ -3331,7 +3331,7 @@ class Handler(BaseHTTPRequestHandler):
             ok = navidrome_login(user, pw)
         except Exception as e:
             print(f"[web] navidrome injoignable : {e}", flush=True)
-            return self._send(502, {"error": tr("Lyra ne répond pas, réessaie dans un instant.")})
+            return self._send(502, {"error": tr("Lyrathek ne répond pas, réessaie dans un instant.")})
         if not ok or (WEB_USERS and user not in WEB_USERS):
             _FAILS.setdefault(ip, []).append(time.time())
             return self._send(401, {"error": tr("Identifiant ou mot de passe incorrect.")})
@@ -3415,7 +3415,7 @@ class Handler(BaseHTTPRequestHandler):
         if ext not in OWN_FILES and n <= config.FILE_MAX_MB * 1024 * 1024:
             self._receive(n, ".bin", keep=False)     # lu en entier, sinon la réponse se perd
         if ext not in OWN_FILES:
-            raise ValueError(tr("Format non pris en charge. Lyra accepte : {names}.",
+            raise ValueError(tr("Format non pris en charge. Lyrathek accepte : {names}.",
                                 names=", ".join(x[1:].upper() for x in OWN_FILES)))
         if n <= 0:
             raise ValueError(tr("rien reçu"))
@@ -3470,7 +3470,7 @@ class Handler(BaseHTTPRequestHandler):
             shutil.copyfileobj(f, self.wfile)
 
     def api_restore(self, user):
-        """Restaure une sauvegarde du serveur (?name=) ou envoyée, puis relance Lyra."""
+        """Restaure une sauvegarde du serveur (?name=) ou envoyée, puis relance Lyrathek."""
         q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
         name = (q.get("name") or [""])[0]
         if name:
@@ -3488,7 +3488,7 @@ class Handler(BaseHTTPRequestHandler):
                 backup.restore(tmp)
             finally:
                 Path(tmp).unlink(missing_ok=True)
-        print(f"[web] restauration demandée par {user} : Lyra redémarre", flush=True)
+        print(f"[web] restauration demandée par {user} : Lyrathek redémarre", flush=True)
         self._send(200, {"ok": True})
         threading.Timer(1, lambda: os.execv(
             sys.executable, [sys.executable, *sys.orig_argv[1:]])).start()
@@ -3502,7 +3502,7 @@ class Handler(BaseHTTPRequestHandler):
             config.save({"LYRA_DOWNLOADS": "1" if on else "0"})
         except OSError as e:
             print(f"[web] réglages non écrits : {e}", flush=True)
-            return self._send(500, {"error": tr("Lyra n'a pas le droit d'écrire dans {file}.",
+            return self._send(500, {"error": tr("Lyrathek n'a pas le droit d'écrire dans {file}.",
                                                 file=config.CONFIG_FILE)})
         config.DOWNLOADS = on
         print(f"[web] téléchargements {'activés' if on else 'coupés'} par {user}", flush=True)
@@ -3570,7 +3570,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, {"ok": True})
 
     def api_share(self):
-        """Raccourci iPhone « Envoyer à Lyra » : X-Lyra-Key + {"text": …}."""
+        """Raccourci iPhone « Envoyer à Lyrathek » : X-Lyra-Key + {"text": …}."""
         ip = self.client_ip()
         txt = lambda code, m: self._send(code, m, "text/plain; charset=utf-8")
         if too_many_fails(ip):
@@ -3602,7 +3602,7 @@ class Handler(BaseHTTPRequestHandler):
         print(f"[web] raccourci : {user}", flush=True)
         FEED.add(user, f"📱 {text}", kind="me")
         enqueue(user, job_text, text)
-        return txt(200, tr("✅ Demandé à Lyra ! Ouvre le site pour suivre (ou choisir si "
+        return txt(200, tr("✅ Demandé à Lyrathek ! Ouvre le site pour suivre (ou choisir si "
                            "j'hésite)."))
 
     def api_artist(self, user):
@@ -3677,7 +3677,7 @@ def main():
     setup = config.needs_setup()
     bad = config.problems(setup)
     if bad:
-        sys.exit("Lyra ne peut pas démarrer :\n" + "\n".join(f"  - {x}" for x in bad)
+        sys.exit("Lyrathek ne peut pas démarrer :\n" + "\n".join(f"  - {x}" for x in bad)
                  + f"\nRéglages lus dans {config.CONFIG_FILE} et dans l'environnement.")
     if setup:
         from . import setup as assistant
@@ -3693,7 +3693,7 @@ def main():
                   job_artist_check, job_discover, job_fete))
     for task in (navidrome.first_admin, worker, tracker, nightly, covers_loop):
         threading.Thread(target=task, daemon=True).start()
-    print(f"[web] Lyra {__version__} sur {config.BIND}:{config.PORT} | "
+    print(f"[web] Lyrathek {__version__} sur {config.BIND}:{config.PORT} | "
           f"musique={config.MUSIC_DIR} | "
           f"admins={','.join(sorted(WEB_ADMINS))} | "
           f"Shazam={'oui' if core.shazam_ok() else 'non'} | "

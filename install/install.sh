@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installe Lyra, ou le met à jour, sur Debian 12 ou plus récent (ou Ubuntu 24.04).
+# Installe Lyrathek, ou le met à jour, sur Debian 12 ou plus récent (ou Ubuntu 24.04).
 # Lancé en root depuis le dossier du code : bash install/install.sh
 #
 # Réglages possibles, en variables ou dans un fichier donné par LYRA_ANSWERS :
@@ -36,7 +36,7 @@ step() {
 
 [ "$(id -u)" = 0 ] || die "Lance cette commande en root." "Run this command as root."
 command -v apt-get >/dev/null && [ -d /run/systemd/system ] ||
-  die "Lyra s'installe sur Debian ou Ubuntu, avec systemd." "Lyra installs on Debian or Ubuntu, with systemd."
+  die "Lyrathek s'installe sur Debian ou Ubuntu, avec systemd." "Lyrathek installs on Debian or Ubuntu, with systemd."
 ARCH=$(dpkg --print-architecture)
 case "$ARCH" in amd64|arm64) ;; *) die "Processeur non pris en charge : $ARCH." "Unsupported processor: $ARCH." ;; esac
 
@@ -45,7 +45,7 @@ VERSION=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$SRC/lyra/__init__.py")
 ID=$VERSION-$(cd "$SRC" && find . -type f ! -path './.git/*' ! -name '*.pyc' -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-8)
 NEW=$BASE/versions/$ID
 if [ $FIRST = 0 ] && [ "$(readlink -f "$BASE/current")" = "$NEW" ] && [ -z "${LYRA_FORCE:-}" ]; then
-  say "Lyra $VERSION est déjà à jour." "Lyra $VERSION is already up to date."; exit 0
+  say "Lyrathek $VERSION est déjà à jour." "Lyrathek $VERSION is already up to date."; exit 0
 fi
 
 packages() {
@@ -98,7 +98,7 @@ navidrome_install() {
   local have deb sum
   have=$(dpkg-query -W -f '${Version}' navidrome 2>/dev/null || true)
   if [ -n "$have" ] && ! [ -f "$ND_MARK" ]; then
-    echo "Navidrome $have était déjà là : Lyra n'y touche pas."; return 0
+    echo "Navidrome $have était déjà là : Lyrathek n'y touche pas."; return 0
   fi
   # Jamais de retour à une version plus ancienne : sa base ne s'ouvrirait plus
   if [ -n "$have" ] && dpkg --compare-versions "$have" ge "$NAVIDROME_VERSION"; then return 0; fi
@@ -117,7 +117,7 @@ navidrome_install() {
     # Fermé au réseau jusqu'à la création de l'administrateur : sinon le premier
     # venu pourrait le créer à sa place (voir « lyra open-navidrome »)
     cat > "$ND_TOML" <<'T'
-# Réglages de Navidrome, écrits par Lyra à l'installation.
+# Réglages de Navidrome, écrits par Lyrathek à l'installation.
 # Toutes les options : https://www.navidrome.org/docs/usage/configuration/options/
 MusicFolder = "/music"
 DataFolder = "/var/lib/navidrome"
@@ -181,12 +181,12 @@ prune() {
 
 # shellcheck disable=SC2046
 export -f $(compgen -A function)
-if [ $FIRST = 1 ]; then say "Installation de Lyra $VERSION (quelques minutes)" "Installing Lyra $VERSION (a few minutes)"
-else say "Mise à jour vers Lyra $VERSION" "Updating to Lyra $VERSION"; fi
+if [ $FIRST = 1 ]; then say "Installation de Lyrathek $VERSION (quelques minutes)" "Installing Lyrathek $VERSION (a few minutes)"
+else say "Mise à jour vers Lyrathek $VERSION" "Updating to Lyrathek $VERSION"; fi
 
 step "Programmes nécessaires" "Required programs" packages || exit 1
 step "Comptes et dossiers" "Accounts and folders" accounts || exit 1
-step "Lyra" "Lyra" code || exit 1
+step "Lyrathek" "Lyrathek" code || exit 1
 step "yt-dlp" "yt-dlp" ytdlp || exit 1
 
 if [ $FIRST = 1 ]; then
@@ -195,7 +195,7 @@ if [ $FIRST = 1 ]; then
   fi
   step "Réglages" "Settings" answers || exit 1
   activate "$NEW"
-  if ! { step "Démarrage automatique" "Automatic start" units && step "Démarrage de Lyra" "Starting Lyra" start; }; then
+  if ! { step "Démarrage automatique" "Automatic start" units && step "Démarrage de Lyrathek" "Starting Lyrathek" start; }; then
     journalctl -u lyra -n 15 --no-pager | sed 's/^/    /'
     rm -f "$BASE/current"                      # relancer l'installation reprend au début
     exit 1
@@ -209,7 +209,7 @@ else
   OLD=$(readlink -f "$BASE/current")
   systemctl stop lyra
   activate "$NEW"
-  if step "Démarrage automatique" "Automatic start" units && step "Redémarrage de Lyra" "Restarting Lyra" start; then
+  if step "Démarrage automatique" "Automatic start" units && step "Redémarrage de Lyrathek" "Restarting Lyrathek" start; then
     [ "$OLD" = "$NEW" ] || ln -sfn "$OLD" "$BASE/previous"
     prune
   else
@@ -220,8 +220,8 @@ else
     as_lyra restore "$(cat "$BASE/avant-mise-a-jour")" || true
     units >>"$LOG" 2>&1 || true
     [ "$OLD" = "$NEW" ] || rm -rf "$NEW"
-    restart_lyra || die "Lyra ne démarre plus. Regarde « lyra logs »." "Lyra no longer starts. See “lyra logs”."
+    restart_lyra || die "Lyrathek ne démarre plus. Regarde « lyra logs »." "Lyrathek no longer starts. See “lyra logs”."
     die "Mise à jour annulée, rien n'est perdu." "Update cancelled, nothing is lost."
   fi
 fi
-say "Lyra $VERSION est prêt." "Lyra $VERSION is ready."
+say "Lyrathek $VERSION est prêt." "Lyrathek $VERSION is ready."

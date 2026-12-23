@@ -5,7 +5,7 @@ USAGE = """Usage : python -m lyra [commande]
 
   (rien)                     lance le site
   invites new|list|revoke    codes d'invitation
-  backup [fichier]           sauvegarde les données de Lyra
+  backup [fichier]           sauvegarde les données de Lyrathek
   restore fichier            les restaure au prochain démarrage
   link                       adresse de l'assistant de démarrage"""
 

@@ -1,12 +1,12 @@
 """
-Pochettes de playlists au style de Lyra.
+Pochettes de playlists au style de Lyrathek.
 
 Même univers que le site : fond spatial (#05060f), nébuleuses violet / cyan /
 magenta + une couleur propre à la playlist, une CONSTELLATION dessinée au
 centre (étoile principale dorée comme Véga dans le logo), titre en Fraunces
 avec le dégradé de la marque, petit « ✦ LYRA » en haut.
 
-- Playlists de Lyra (fêtes, automatiques, découvertes, Mes demandes) :
+- Playlists de Lyrathek (fêtes, automatiques, découvertes, Mes demandes) :
   constellation en forme de symbole (sapin, cœur, soleil, horloge…).
 - Playlists faites par les comptes : constellation unique tirée du nom (le
   même nom donne toujours la même pochette), couleur tirée du nom aussi.
@@ -27,7 +27,7 @@ FONTS = Path(__file__).resolve().parent / "fonts"
 SPACE = (5, 6, 15)
 STAR = (255, 216, 135)
 VIOLET, CYAN, MAGENTA = (139, 124, 255), (94, 230, 224), (255, 119, 194)
-BRAND = [(255, 237, 194), VIOLET, CYAN]          # dégradé du mot « Lyra »
+BRAND = [(255, 237, 194), VIOLET, CYAN]          # dégradé du mot « Lyrathek »
 
 
 def _font(name, size):
@@ -105,7 +105,7 @@ def _shapes():
 
 SHAPES = _shapes()
 
-# Couleur propre (nébuleuse) de chaque playlist de Lyra
+# Couleur propre (nébuleuse) de chaque playlist de Lyrathek
 ACCENTS = {"noel": (214, 58, 70), "nouvel-an": (220, 180, 70), "saint-valentin": (255, 79, 123),
            "paques": (122, 211, 137), "fete-musique": (255, 138, 61), "ete": (255, 170, 50),
            "halloween": (255, 122, 26), "top": STAR, "again": (176, 124, 255),
@@ -212,7 +212,7 @@ def render(title, subtitle="", shape=None, accent=None, seed=None, size=600, qua
     accent = accent or PALETTE[seed % len(PALETTE)]
 
     img = Image.new("RGBA", (S, S), SPACE + (255,))
-    # nébuleuses : couleurs de Lyra + couleur de la playlist
+    # nébuleuses : couleurs de Lyrathek + couleur de la playlist
     others = [c for c in (VIOLET, CYAN, MAGENTA) if c != accent]
     rnd.shuffle(others)
     img.alpha_composite(_blob(S, (S * rnd.uniform(.1, .3), S * rnd.uniform(.05, .25)), S * .42, accent, 150))
@@ -288,7 +288,7 @@ def render(title, subtitle="", shape=None, accent=None, seed=None, size=600, qua
     return buf.getvalue()
 
 
-# Pochettes des playlists de Lyra : clé -> (titre, sous-titre)
+# Pochettes des playlists de Lyrathek : clé -> (titre, sous-titre)
 
 
 
@@ -296,13 +296,13 @@ def render(title, subtitle="", shape=None, accent=None, seed=None, size=600, qua
 
 # =============================================================================
 # Pochettes « façon YouTube Music / Spotify » : collage des pochettes des
-# morceaux de la playlist + bandeau aux couleurs de Lyra + gros titre.
+# morceaux de la playlist + bandeau aux couleurs de Lyrathek + gros titre.
 # =============================================================================
 from PIL import ImageOps  # noqa: E402
 
 GREEN, BLUE, ORANGE, PINK, RED = (61, 220, 151), (58, 134, 255), (255, 138, 61), (255, 79, 123), (214, 58, 70)
 
-# Couleurs du bandeau des playlists de Lyra
+# Couleurs du bandeau des playlists de Lyrathek
 LYRA_COLORS = {
     "top": (STAR, MAGENTA), "again": (VIOLET, MAGENTA), "new": (CYAN, VIOLET),
     "mix": (MAGENTA, CYAN), "discover": (GREEN, CYAN), "demandes": (VIOLET, CYAN),
@@ -350,7 +350,7 @@ def _words(s):
 
 
 def _hue_colors(images):
-    """Couleur moyenne des pochettes -> la plus proche de la palette de Lyra."""
+    """Couleur moyenne des pochettes -> la plus proche de la palette de Lyrathek."""
     import colorsys
     pal = [VIOLET, CYAN, MAGENTA, STAR, GREEN, BLUE, ORANGE, PINK, RED]
     tot, n = [0, 0, 0], 0
@@ -418,7 +418,7 @@ def _fit_title(d, title, max_w, sizes, max_lines=2):
 
 
 def render_mix(images, title, colors=None, badge=None, sub=None, size=600, quality=90):
-    """Pochette façon YouTube Music aux couleurs de Lyra. images : PIL.Image
+    """Pochette façon YouTube Music aux couleurs de Lyrathek. images : PIL.Image
     (pochettes des morceaux, les plus représentatives d'abord)."""
     title = clean_title(title) or "Playlist"
     if not images:
@@ -454,7 +454,7 @@ def render_mix(images, title, colors=None, badge=None, sub=None, size=600, quali
         alpha.putpixel((0, y), a)
     grad.putalpha(alpha.resize((S, S)))
     base.alpha_composite(grad)
-    # quelques étoiles dans le bandeau (touche Lyra)
+    # quelques étoiles dans le bandeau (touche Lyrathek)
     rnd = random.Random(_seed(title))
     st = ImageDraw.Draw(base)
     for _ in range(26):
@@ -476,7 +476,7 @@ def render_mix(images, title, colors=None, badge=None, sub=None, size=600, quali
     if sub:
         d.text((pad + 4, S - pad), sub, font=_font("Inter-SemiBold.ttf", 40),
                fill=(255, 255, 255, 215), anchor="ls")
-    # pastille Lyra (comme l'icône en haut à gauche de YouTube Music)
+    # pastille Lyrathek (comme l'icône en haut à gauche de YouTube Music)
     cx, cy, r = 70, 70, 34
     chip = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     ImageDraw.Draw(chip).ellipse([cx - r, cy - r, cx + r, cy + r], fill=SPACE + (190,))
@@ -492,7 +492,7 @@ def render_mix(images, title, colors=None, badge=None, sub=None, size=600, quali
     return buf.getvalue()
 
 
-# Titres affichés sur les pochettes des playlists de Lyra
+# Titres affichés sur les pochettes des playlists de Lyrathek
 LYRA_TITLES = {
     "top": mark("Mes incontournables"), "again": mark("À redécouvrir"), "new": mark("Nouveautés pour toi"),
     "mix": mark("Mix découverte"), "discover": mark("Découvertes"), "demandes": mark("Mes demandes"),

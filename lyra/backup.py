@@ -1,8 +1,8 @@
-"""Sauvegarde et restauration des données de Lyra : comptes liés, demandes, choix
+"""Sauvegarde et restauration des données de Lyrathek : comptes liés, demandes, choix
 en attente, playlists suivies, invitations. Ni la musique, ni les réglages
 (lyra.env), ni la base de Navidrome n'y sont.
 
-Une restauration se fait toujours au démarrage, avant que Lyra lise ses données :
+Une restauration se fait toujours au démarrage, avant que Lyrathek lise ses données :
 restore() vérifie le fichier et le met en place, apply_waiting() l'applique.
 """
 import json
@@ -45,7 +45,7 @@ def _files():
 
 
 def _copy_db(src, dst):
-    """Copie d'une base même si Lyra est en train d'y écrire."""
+    """Copie d'une base même si Lyrathek est en train d'y écrire."""
     a, b = sqlite3.connect(src), sqlite3.connect(dst)
     try:
         a.backup(b)
@@ -101,18 +101,18 @@ def listing():
 
 
 def check(path):
-    """Refuse tout ce qui n'est pas une sauvegarde de Lyra, entière et sans piège."""
+    """Refuse tout ce qui n'est pas une sauvegarde de Lyrathek, entière et sans piège."""
     try:
         with zipfile.ZipFile(path) as z:
             names = [i for i in z.infolist() if not i.is_dir()]
             if INFO not in z.namelist():
-                raise Bad(tr("Ce fichier n'est pas une sauvegarde de Lyra."))
+                raise Bad(tr("Ce fichier n'est pas une sauvegarde de Lyrathek."))
             for i in names:
                 rel = PurePosixPath(i.filename)
                 if (rel.is_absolute() or ".." in rel.parts or "\\" in i.filename
                         or (i.external_attr >> 16) & 0o170000 == 0o120000
                         or not (i.filename == INFO or _wanted(rel))):
-                    raise Bad(tr("Ce fichier n'est pas une sauvegarde de Lyra."))
+                    raise Bad(tr("Ce fichier n'est pas une sauvegarde de Lyrathek."))
             if sum(i.file_size for i in names) > MAX_SIZE:
                 raise Bad(tr("Cette sauvegarde est trop grosse."))
             if z.testzip():
@@ -127,7 +127,7 @@ def check(path):
 
 
 def restore(path):
-    """Prépare une restauration : elle a lieu au prochain démarrage de Lyra."""
+    """Prépare une restauration : elle a lieu au prochain démarrage de Lyrathek."""
     check(path)
     tmp = WAITING.with_suffix(".tmp")
     shutil.copyfile(path, tmp)

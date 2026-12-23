@@ -69,7 +69,7 @@ FETES = [
     {"key": "fete-musique", "name": mark("🎶 Fête de la musique"), "when": _day(6, 21),
      "words": ["dance", "danse", "fete", "party", "musique", "music", "festival", "dj"],
      "genres": ["dance", "edm", "electro", "house", "pop", "disco", "funk"],
-     "top": True,                       # + les morceaux les plus écoutés de Lyra
+     "top": True,                       # + les morceaux les plus écoutés de Lyrathek
      "deezer": "fete de la musique", "msg": mark("pour la Fête de la musique")},
     {"key": "ete", "name": mark("☀️ Été"), "when": lambda y: (date(y, 7, 1), date(y, 8, 31)),
      "words": ["summer", "ete", "sun", "soleil", "beach", "plage", "holiday", "vacances",
@@ -134,7 +134,7 @@ def _hits(text, words):
 
 def library_pick(f, songs, top_ids=(), limit=LIB_MAX):
     """Ids des morceaux de la bibliothèque qui vont avec la fête (les plus
-    écoutés d'abord). top_ids : morceaux les plus écoutés de Lyra (pour la
+    écoutés d'abord). top_ids : morceaux les plus écoutés de Lyrathek (pour la
     Fête de la musique)."""
     scored = []
     for s in songs:
@@ -146,7 +146,7 @@ def library_pick(f, songs, top_ids=(), limit=LIB_MAX):
             scored.append((sc, int(s.get("playCount") or 0), s["id"]))
     scored.sort(key=lambda x: (-x[0], -x[1]))
     ids = [i for _, _, i in scored]
-    if f.get("top"):                       # mélange : thème + incontournables de Lyra
+    if f.get("top"):                       # mélange : thème + incontournables de Lyrathek
         mix = []
         for i, j in zip(ids, list(top_ids)):
             mix += [i, j]
@@ -162,7 +162,7 @@ def library_pick(f, songs, top_ids=(), limit=LIB_MAX):
 
 def deezer_candidates(f, get, owned=lambda a, t: False, want=DL_MAX * 2):
     """Morceaux de la playlist Deezer publique la plus suivie sur le thème,
-    absents de Lyra : [{artist, title, album, cover}] (les plus populaires
+    absents de Lyrathek : [{artist, title, album, cover}] (les plus populaires
     d'abord)."""
     q = urllib.parse.quote(f["deezer"])
     pls = json.loads(get(f"https://api.deezer.com/search/playlist?q={q}&limit=15",

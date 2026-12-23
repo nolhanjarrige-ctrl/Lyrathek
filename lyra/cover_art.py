@@ -25,7 +25,7 @@ from pathlib import Path
 from . import __version__
 
 MIN_PX = 500
-UA = f"Lyra/{__version__} (self-hosted music library)"
+UA = f"Lyrathek/{__version__} (self-hosted music library)"
 _GOOG = re.compile(r"=w\d+-h\d+[^/]*$")
 _YTIMG = re.compile(r"i\.ytimg\.com/vi(?:_webp)?/([A-Za-z0-9_-]{11})/")
 

@@ -1,16 +1,16 @@
-# Lyra et Navidrome. Dans ce dossier :
+# Lyrathek et Navidrome. Dans ce dossier :
 #   docker compose up -d --build            démarrer
 #   docker compose exec lyra lyra link      adresse de l'assistant de démarrage
 #
 # Rien n'est à modifier ici : les réglages vont dans un fichier .env à côté (voir
 # docker/env.example). Navidrome déjà installé ailleurs : compose.navidrome-ailleurs.yaml.
 # HTTPS sur un serveur loué : compose.https.yaml.
-name: lyra
+name: lyrathek
 
 services:
   # Donne les dossiers au compte PUID:PGID, puis s'arrête. Le reste tourne sans root
   prepare:
-    image: ${LYRA_IMAGE:-lyra:local}
+    image: ${LYRA_IMAGE:-lyrathek:local}
     build: .
     command: prepare
     network_mode: none
@@ -22,7 +22,7 @@ services:
       - ${MUSIC_DIR:-./music}:/music
 
   lyra:
-    image: ${LYRA_IMAGE:-lyra:local}
+    image: ${LYRA_IMAGE:-lyrathek:local}
     build: .
     restart: unless-stopped
     depends_on:

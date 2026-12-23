@@ -12,7 +12,7 @@ from mutagen import File as MutagenFile
 
 from . import __version__
 
-UA = f"Lyra/{__version__} (self-hosted music library)"
+UA = f"Lyrathek/{__version__} (self-hosted music library)"
 BASE = "https://lrclib.net/api"
 
 

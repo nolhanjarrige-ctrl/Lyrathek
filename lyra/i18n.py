@@ -1,4 +1,4 @@
-"""Les textes de Lyra dans la langue de la personne.
+"""Les textes de Lyrathek dans la langue de la personne.
 
 Le français est écrit dans le code et sert de clé ; locales/<langue>.json donne
 la traduction : {"texte français": "texte traduit"}. Un texte absent du fichier

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Crée un conteneur Proxmox avec Lyra et Navidrome, ou met à jour un Lyra installé
+# Crée un conteneur Proxmox avec Lyrathek et Navidrome, ou met à jour un Lyrathek installé
 # ainsi. À lancer en root sur le serveur Proxmox VE (8 ou plus récent) :
 #
-#   bash lyra-proxmox.sh                      installer
-#   bash lyra-proxmox.sh update <numéro>      mettre à jour le conteneur
+#   bash lyrathek-proxmox.sh                      installer
+#   bash lyrathek-proxmox.sh update <numéro>      mettre à jour le conteneur
 #
 # Sans questions : LYRA_YES=1, et au besoin LYRA_CTID, LYRA_HOSTNAME, LYRA_STORAGE,
 # LYRA_DISK et LYRA_MUSIC_DISK (Go), LYRA_RAM (Mo), LYRA_CORES, LYRA_BRIDGE, LYRA_VLAN,
 # LYRA_IP (dhcp ou 192.0.2.10/24), LYRA_GATEWAY, LYRA_DNS, LYRA_WITH_NAVIDROME (1 ou 0).
-# Les réglages de Lyra (LYRA_LANGUAGE, LYRA_NAVIDROME_USER, LYRA_NAVIDROME_PASSWORD…)
+# Les réglages de Lyrathek (LYRA_LANGUAGE, LYRA_NAVIDROME_USER, LYRA_NAVIDROME_PASSWORD…)
 # sont transmis au conteneur : avec un compte, l'assistant n'est plus nécessaire.
 # shellcheck disable=SC1111,SC2015,SC2086,SC2329
 set -euo pipefail
@@ -48,7 +48,7 @@ finish() {
 }
 trap finish EXIT
 
-# Le code de Lyra : LYRA_SOURCE (fichier ou adresse https), sinon celui joint à la
+# Le code de Lyrathek : LYRA_SOURCE (fichier ou adresse https), sinon celui joint à la
 # fin de ce fichier par install/build.sh
 fetch_code() {
   local out=$WORK/lyra.tar.gz line
@@ -57,8 +57,8 @@ fetch_code() {
     ?*) cp "$LYRA_SOURCE" "$out" ;;
     *)
       line=$(grep -an -m1 '^__LYRA__$' "$0" 2>/dev/null | cut -d: -f1 || true)
-      [ -n "$line" ] || die "Le code de Lyra n'est pas joint à ce fichier : utilise lyra-proxmox.sh, ou donne LYRA_SOURCE." \
-        "Lyra's code is not attached to this file: use lyra-proxmox.sh, or set LYRA_SOURCE."
+      [ -n "$line" ] || die "Le code de Lyrathek n'est pas joint à ce fichier : utilise lyrathek-proxmox.sh, ou donne LYRA_SOURCE." \
+        "Lyrathek's code is not attached to this file: use lyrathek-proxmox.sh, or set LYRA_SOURCE."
       tail -n "+$((line + 1))" "$0" | base64 -d > "$out" ;;
   esac
   gzip -t "$out" 2>/dev/null || die "Le fichier est incomplet : copie-le de nouveau." "The file is incomplete: copy it again."
@@ -78,9 +78,9 @@ PVE=$(pveversion | sed -n 's|^pve-manager/\([0-9]*\).*|\1|p')
 if [ "${1:-}" = update ]; then
   CTID=${2:-}
   [[ $CTID =~ ^[0-9]+$ ]] && pct status "$CTID" >/dev/null 2>&1 ||
-    die "Donne le numéro du conteneur de Lyra : update 120" "Give the number of Lyra's container: update 120"
-  inside test -x /usr/local/bin/lyra || die "Lyra n'est pas dans le conteneur $CTID, ou il est arrêté." \
-    "Lyra is not in container $CTID, or it is stopped."
+    die "Donne le numéro du conteneur de Lyrathek : update 120" "Give the number of Lyrathek's container: update 120"
+  inside test -x /usr/local/bin/lyra || die "Lyrathek n'est pas dans le conteneur $CTID, ou il est arrêté." \
+    "Lyrathek is not in container $CTID, or it is stopped."
   fetch_code
   pct push "$CTID" "$WORK/lyra.tar.gz" /root/lyra.tar.gz
   inside /usr/local/bin/lyra update /root/lyra.tar.gz
@@ -91,7 +91,7 @@ fi
 
 # --- Installation : réglages de départ -------------------------------------------------
 fetch_code
-printf '\n  ✦ Lyra\n\n'
+printf '\n  ✦ Lyrathek\n\n'
 if [ -z "$UI_LANG" ]; then
   UI_LANG=en
   if [ "$YES" != 1 ]; then
@@ -120,7 +120,7 @@ TPL_STORE=$(pick_store "$TPL_STORES" local)
 BRIDGES=$(ip -o link show type bridge 2>/dev/null | awk -F': ' '{print $2}' | grep -v '^fwbr' || true)
 
 CTID=${LYRA_CTID:-$(pvesh get /cluster/nextid)}
-NAME=${LYRA_HOSTNAME:-lyra}
+NAME=${LYRA_HOSTNAME:-lyrathek}
 STORE=${LYRA_STORAGE:-$(pick_store "$ROOT_STORES" local-lvm local-zfs)}
 DISK=${LYRA_DISK:-8}
 MUSIC=${LYRA_MUSIC_DISK:-32}
@@ -134,7 +134,7 @@ DNS=${LYRA_DNS:-}
 WITH_ND=${LYRA_WITH_NAVIDROME:-1}
 
 summary() {
-  local nd; nd=$(t "installé avec Lyra" "installed with Lyra")
+  local nd; nd=$(t "installé avec Lyrathek" "installed with Lyrathek")
   [ "$WITH_ND" = 1 ] || nd=$(t "le tien, ailleurs" "yours, elsewhere")
   cat <<S
   $(t "Conteneur" "Container")      $CTID ($NAME)
@@ -158,7 +158,7 @@ wrong() {
     [[ $n =~ ^[1-9][0-9]{0,6}$ ]] || { t "« $n » n'est pas un nombre entier." "“$n” is not a whole number."; return; }
   done
   [ "$DISK" -ge 5 ] || { t "Le système a besoin de 5 Go au moins." "The system needs at least 5 GB."; return; }
-  [ "$RAM" -ge 1024 ] || { t "Lyra a besoin de 1024 Mo de mémoire au moins." "Lyra needs at least 1024 MB of memory."; return; }
+  [ "$RAM" -ge 1024 ] || { t "Lyrathek a besoin de 1024 Mo de mémoire au moins." "Lyrathek needs at least 1024 MB of memory."; return; }
   free=$(awk -v n="$STORE" '$1 == n {print int($2 / 1048576)}' <<<"$ROOT_STORES")
   [ -n "$free" ] || { t "Le stockage $STORE n'existe pas ou n'accepte pas de conteneur. Possibles : $(awk '{print $1}' <<<"$ROOT_STORES" | xargs)." \
     "Storage $STORE does not exist or does not accept containers. Possible: $(awk '{print $1}' <<<"$ROOT_STORES" | xargs)."; return; }
@@ -188,7 +188,7 @@ change() {
   ask IP "Adresse : dhcp, ou par exemple 192.0.2.10/24" "Address: dhcp, or for example 192.0.2.10/24"
   if [ "$IP" = dhcp ]; then GATEWAY=; else ask GATEWAY "Passerelle (l'adresse de ta box)" "Gateway (your router's address)"; fi
   ask DNS "Serveur DNS (vide = celui de Proxmox)" "DNS server (empty = Proxmox's)"
-  ask WITH_ND "Installer Navidrome avec Lyra : 1 = oui, 0 = j'en ai déjà un" "Install Navidrome with Lyra: 1 = yes, 0 = I already have one"
+  ask WITH_ND "Installer Navidrome avec Lyrathek : 1 = oui, 0 = j'en ai déjà un" "Install Navidrome with Lyrathek: 1 = yes, 0 = I already have one"
   printf '\n'
 }
 
@@ -234,7 +234,7 @@ create() {
   pct create "$CTID" "$TPL_STORE:vztmpl/$TEMPLATE" --hostname "$NAME" --ostype debian --arch "$ARCH" \
     --unprivileged 1 --features nesting=1 --cores "$CORES" --memory "$RAM" --swap 512 \
     --rootfs "$STORE:$DISK" --mp0 "$STORE:$MUSIC,mp=/music,backup=1" --net0 "$net" \
-    ${DNS:+--nameserver "$DNS"} --timezone host --onboot 1 --tags lyra || return 1
+    ${DNS:+--nameserver "$DNS"} --timezone host --onboot 1 --tags lyrathek || return 1
   CREATED=$CTID
   pct start "$CTID"
 }
@@ -249,7 +249,7 @@ online() {
 }
 upgrade() { inside env DEBIAN_FRONTEND=noninteractive sh -c 'apt-get update && apt-get -y upgrade'; }
 send() {
-  # Tout réglage LYRA_* de Lyra va au conteneur dans un fichier : un mot de passe ne
+  # Tout réglage LYRA_* de Lyrathek va au conteneur dans un fichier : un mot de passe ne
   # doit pas apparaître dans la liste des programmes
   local v
   (umask 077
@@ -267,7 +267,7 @@ step "Modèle Debian $DEBIAN" "Debian $DEBIAN template" template
 step "Création du conteneur $CTID" "Creating container $CTID" create
 step "Connexion à Internet" "Internet connection" online
 step "Mises à jour de Debian" "Debian updates" upgrade
-step "Envoi de Lyra" "Sending Lyra" send
+step "Envoi de Lyrathek" "Sending Lyrathek" send
 printf '\n'
 RC=0
 inside env LYRA_ANSWERS=/root/lyra-answers bash /root/lyra/install/install.sh || RC=$?
@@ -277,7 +277,7 @@ CREATED=
 
 LINK=$(inside /usr/local/bin/lyra link | tail -n 1 | sed 's/^ *//')
 SITE=${LINK%%\?*}; SITE=${SITE##*: }
-pct set "$CTID" --description "$(printf '# Lyra\n\n%s\n\n%s' "$SITE" \
+pct set "$CTID" --description "$(printf '# Lyrathek\n\n%s\n\n%s' "$SITE" \
   "$(t "Commandes, dans la console du conteneur : \`lyra status\`, \`lyra link\`, \`lyra backup\`, \`lyra help\`." \
     "Commands, in the container's console: \`lyra status\`, \`lyra link\`, \`lyra backup\`, \`lyra help\`.")")" >>"$LOG" 2>&1 || true
 

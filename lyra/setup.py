@@ -2,7 +2,7 @@
 
 Il prend la place du site tant qu'aucun compte Navidrome n'est réglé : langue,
 compte administrateur, dossier de musique, téléchargements, présentation. À la
-fin il écrit le fichier de réglages et relance Lyra : l'assistant n'existe plus.
+fin il écrit le fichier de réglages et relance Lyrathek : l'assistant n'existe plus.
 
 Un inconnu qui trouverait le serveur avant son propriétaire ne peut rien faire :
 il faut le code de démarrage, écrit dans le journal et dans le dossier de
@@ -71,7 +71,7 @@ def code_ok(given):
 
 
 def claim():
-    """Prend tout de suite le Navidrome livré avec Lyra : son premier compte est le
+    """Prend tout de suite le Navidrome livré avec Lyrathek : son premier compte est le
     compte de service. L'assistant y ajoutera celui de l'administrateur."""
     while not _DONE.is_set():
         new = navidrome.is_new(DEFAULT_URL)
@@ -83,7 +83,7 @@ def claim():
                 json.dump([name, secret], f)
             try:
                 navidrome.create_first(DEFAULT_URL, name, secret)
-                print("[assistant] Navidrome est réservé à Lyra", flush=True)
+                print("[assistant] Navidrome est réservé à Lyrathek", flush=True)
                 return
             except OSError as e:
                 print(f"[assistant] Navidrome : {e}", flush=True)
@@ -165,11 +165,11 @@ def check_music(b, account=None):
         raise Problem("music", tr("Le dossier {folder} n'existe pas sur ce serveur. Crée-le, ou "
                                   "branche le disque, puis réessaie.", folder=folder))
     if config.music_problems(folder):
-        raise Problem("music", tr("Lyra n'a pas le droit d'écrire dans {folder}. Donne ce droit au "
-                                  "compte qui fait tourner Lyra, puis réessaie.", folder=folder))
+        raise Problem("music", tr("Lyrathek n'a pas le droit d'écrire dans {folder}. Donne ce droit au "
+                                  "compte qui fait tourner Lyrathek, puis réessaie.", folder=folder))
     for own in (config.TRASH_DIR, config.DATA_DIR):
         if own.resolve().is_relative_to(folder.resolve()):
-            raise Problem("music", tr("Ce dossier contient les données de Lyra. Choisis un dossier "
+            raise Problem("music", tr("Ce dossier contient les données de Lyrathek. Choisis un dossier "
                                       "qui ne sert qu'à la musique."))
     if account and not account[3]:
         url, user, password, _new = account
@@ -218,11 +218,11 @@ def _add_admin(url, service, user, password):
 
 
 def _service_account(url, admin, password):
-    """Compte réservé à Lyra dans un Navidrome neuf : changer le mot de passe de
-    l'administrateur n'arrêtera pas Lyra."""
+    """Compte réservé à Lyrathek dans un Navidrome neuf : changer le mot de passe de
+    l'administrateur n'arrêtera pas Lyrathek."""
     token = _login(url, admin, password)["token"]
     name, secret = _service_names()
-    navidrome.request(url, "/api/user", {"userName": name, "name": "Lyra", "password": secret,
+    navidrome.request(url, "/api/user", {"userName": name, "name": "Lyrathek", "password": secret,
                                          "isAdmin": True}, token)
     return name, secret
 
@@ -302,7 +302,7 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/status":            # pour la supervision
             return self._send(200, {"status": "setup", "version": __version__})
         if url.path.startswith("/api/"):
-            return self._send(503, {"error": tr("Lyra n'est pas encore installé."), "setup": True})
+            return self._send(503, {"error": tr("Lyrathek n'est pas encore installé."), "setup": True})
         return self._send(303, "", "text/plain; charset=utf-8", {"Location": "/"})
 
     def do_POST(self):
@@ -331,7 +331,7 @@ class Handler(BaseHTTPRequestHandler):
                                                 "un instant."), "step": "account"})
         except OSError as e:
             print(f"[assistant] {e}", flush=True)
-            return self._send(500, {"error": tr("Lyra n'a pas le droit d'écrire dans {file}.",
+            return self._send(500, {"error": tr("Lyrathek n'a pas le droit d'écrire dans {file}.",
                                                 file=config.CONFIG_FILE)})
         except Exception:
             traceback.print_exc()
@@ -351,7 +351,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/setup/finish":
             with _LOCK:
                 if _DONE.is_set():
-                    raise Problem("code", tr("Lyra est déjà installé."))
+                    raise Problem("code", tr("Lyrathek est déjà installé."))
                 res = finish(b)
                 _DONE.set()
             return res
@@ -369,12 +369,12 @@ def main():
     threading.Thread(target=server.serve_forever, daemon=True).start()
     if config.INCLUDED_NAVIDROME:
         threading.Thread(target=claim, daemon=True).start()
-    print(f"\n  Lyra {__version__} est prêt à être installé. Ouvre cette adresse :\n\n"
+    print(f"\n  Lyrathek {__version__} est prêt à être installé. Ouvre cette adresse :\n\n"
           f"    {link(value).replace('{ip}', '<adresse du serveur>')}\n\n"
           f"  Code de démarrage : {value} (gardé dans {CODE_FILE})\n", flush=True)
     _DONE.wait()
     time.sleep(1)                                # la dernière réponse part d'abord
     server.shutdown()
     server.server_close()
-    print("[assistant] Lyra redémarre avec ses réglages.", flush=True)
+    print("[assistant] Lyrathek redémarre avec ses réglages.", flush=True)
     os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])

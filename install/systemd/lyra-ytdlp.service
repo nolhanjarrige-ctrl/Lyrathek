@@ -1,5 +1,5 @@
 [Unit]
-Description=Mise à jour de yt-dlp pour Lyra
+Description=Mise à jour de yt-dlp pour Lyrathek
 After=network-online.target
 Wants=network-online.target
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>[[Installer Lyra]]</title>
+<title>[[Installer Lyrathek]]</title>
 <meta name="theme-color" content="#05060f">
 <link rel="icon" href="/icon.svg">
 <style>
@@ -55,34 +55,34 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--violet);outline
 <div class="wrap">
   <header>
     <svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#0b0e22"/><path d="M50 14l7 25 25 7-25 7-7 25-7-25-25-7 25-7z" fill="#ffd887"/></svg>
-    <h1>[[Installer Lyra]]</h1>
+    <h1>[[Installer Lyrathek]]</h1>
   </header>
   <ol class="steps" id="dots" aria-hidden="true"></ol>
   <form class="card" id="form" autocomplete="off">
 
     <section data-step="code">
       <h2>[[Code de démarrage]]</h2>
-      <p class="hint">[[Il prouve que ce serveur est à toi. Il est affiché à la fin de l'installation et dans le journal de Lyra.]]</p>
+      <p class="hint">[[Il prouve que ce serveur est à toi. Il est affiché à la fin de l'installation et dans le journal de Lyrathek.]]</p>
       <label class="f" for="code">[[Code de démarrage]]</label>
       <input type="text" id="code" autocapitalize="none" autocorrect="off" spellcheck="false">
     </section>
 
     <section data-step="lang" class="hidden">
       <h2>[[Bienvenue]]</h2>
-      <p class="hint">[[Quelques questions, et Lyra est prêt. Quelle langue préfères-tu ? Chaque personne pourra changer la sienne.]]</p>
+      <p class="hint">[[Quelques questions, et Lyrathek est prêt. Quelle langue préfères-tu ? Chaque personne pourra changer la sienne.]]</p>
       <label class="opt"><input type="radio" name="lang" value="fr"><span><b lang="fr">Français</b></span></label>
       <label class="opt"><input type="radio" name="lang" value="en"><span><b lang="en">English</b></span></label>
     </section>
 
     <section data-step="account" class="hidden">
       <h2>[[Le compte administrateur]]</h2>
-      <p class="hint">[[Lyra travaille avec Navidrome, qui lit la musique et la joue dans les applications.]]</p>
-      <label class="opt" id="optNew"><input type="radio" name="kind" value="included"><span><b>[[Navidrome inclus]]</b><span>[[Installé avec Lyra. C'est le plus simple.]]</span></span></label>
-      <label class="opt"><input type="radio" name="kind" value="existing"><span><b>[[J'ai déjà un Navidrome]]</b><span>[[Lyra s'y branche. Tes comptes et tes morceaux ne changent pas.]]</span></span></label>
+      <p class="hint">[[Lyrathek travaille avec Navidrome, qui lit la musique et la joue dans les applications.]]</p>
+      <label class="opt" id="optNew"><input type="radio" name="kind" value="included"><span><b>[[Navidrome inclus]]</b><span>[[Installé avec Lyrathek. C'est le plus simple.]]</span></span></label>
+      <label class="opt"><input type="radio" name="kind" value="existing"><span><b>[[J'ai déjà un Navidrome]]</b><span>[[Lyrathek s'y branche. Tes comptes et tes morceaux ne changent pas.]]</span></span></label>
       <div data-kind="existing">
         <label class="f" for="url">[[Adresse de Navidrome, vue depuis ce serveur]]</label>
         <input type="url" id="url" placeholder="http://192.0.2.10:4533">
-        <p class="hint" style="margin:14px 0 0">[[Donne un compte administrateur de ce Navidrome. Lyra garde son mot de passe dans son fichier de réglages, lisible par lui seul.]]</p>
+        <p class="hint" style="margin:14px 0 0">[[Donne un compte administrateur de ce Navidrome. Lyrathek garde son mot de passe dans son fichier de réglages, lisible par lui seul.]]</p>
       </div>
       <p class="hint" data-kind="included" style="margin:14px 0 0">[[Crée ton compte. Il servira sur ce site et dans l'application de musique.]]</p>
       <label class="f" for="user">[[Identifiant]]</label>
@@ -97,7 +97,7 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--violet);outline
 
     <section data-step="music" class="hidden">
       <h2>[[Le dossier de musique]]</h2>
-      <p class="hint">[[C'est là que Lyra range les morceaux. Navidrome doit lire ce même dossier.]]</p>
+      <p class="hint">[[C'est là que Lyrathek range les morceaux. Navidrome doit lire ce même dossier.]]</p>
       <label class="f" for="music">[[Chemin du dossier sur ce serveur]]</label>
       <input type="text" id="music" autocapitalize="none" autocorrect="off" spellcheck="false">
       <p class="hint" style="margin:10px 0 0">[[Garde la valeur proposée si tu n'as pas de raison d'en changer. Un disque ou un NAS doit déjà être branché au serveur.]]</p>
@@ -108,12 +108,12 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--violet);outline
       <h2>[[Les téléchargements]]</h2>
       <div class="box">
         <p><b>[[À lire avant d'activer]]</b></p>
-        <p>[[Lyra peut chercher sur Internet les morceaux demandés et les télécharger, pour un usage personnel. Le droit d'auteur et les conditions des sites s'appliquent, et ils changent selon les pays.]]</p>
+        <p>[[Lyrathek peut chercher sur Internet les morceaux demandés et les télécharger, pour un usage personnel. Le droit d'auteur et les conditions des sites s'appliquent, et ils changent selon les pays.]]</p>
         <p>[[Tu es responsable de ce que ton serveur télécharge et des personnes que tu invites.]]</p>
         <p id="limits"></p>
       </div>
       <label class="opt"><input type="checkbox" id="dl"><span><b>[[J'ai lu et j'active les téléchargements]]</b><span>[[Tu peux changer d'avis à tout moment dans l'onglet Admin.]]</span></span></label>
-      <p class="hint">[[Sans téléchargement, Lyra range les fichiers que tu lui envoies et garde les comptes, les playlists et l'écoute.]]</p>
+      <p class="hint">[[Sans téléchargement, Lyrathek range les fichiers que tu lui envoies et garde les comptes, les playlists et l'écoute.]]</p>
       <button type="button" class="btn ghost" id="test">[[Tester les téléchargements]]</button>
       <div class="res" id="testRes" role="status"></div>
     </section>
@@ -130,8 +130,8 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--violet);outline
 
     <section data-step="end" class="hidden">
       <h2>[[C'est prêt]]</h2>
-      <p class="hint" id="endText" role="status">[[Lyra redémarre avec tes réglages. Cette page s'ouvrira toute seule.]]</p>
-      <a class="btn hidden" id="open" href="/" style="text-decoration:none;display:inline-block">[[Ouvrir Lyra]]</a>
+      <p class="hint" id="endText" role="status">[[Lyrathek redémarre avec tes réglages. Cette page s'ouvrira toute seule.]]</p>
+      <a class="btn hidden" id="open" href="/" style="text-decoration:none;display:inline-block">[[Ouvrir Lyrathek]]</a>
     </section>
 
     <div class="err" id="err" role="alert"></div>
@@ -183,7 +183,7 @@ async function post(path) {
   try {
     r = await fetch("/api/setup/" + path, { method: "POST", body: JSON.stringify(answers()),
       headers: { "X-Lyra": "1", "Content-Type": "application/json" } });
-  } catch (e) { throw new Error(T`Lyra ne répond pas. Vérifie qu'il est démarré, puis réessaie.`); }
+  } catch (e) { throw new Error(T`Lyrathek ne répond pas. Vérifie qu'il est démarré, puis réessaie.`); }
   const d = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(d.error || T`Erreur ${r.status}`); e.step = d.step; throw e; }
   return d;
@@ -195,7 +195,7 @@ async function loadState() {
   $("#url").value = info.included ? "" : info.url;
   $("#music").value = info.music; $("#music").disabled = info.music_locked;
   $("#dl").checked = info.downloads; $("#dl").disabled = info.downloads_locked;
-  $("#limits").textContent = T`Lyra reste lent exprès : ${info.hourly_user} morceaux par heure et par compte, ${info.hourly_total} au total.`;
+  $("#limits").textContent = T`Lyrathek reste lent exprès : ${info.hourly_user} morceaux par heure et par compte, ${info.hourly_total} au total.`;
   pick("mode", "simple");
   $("#listen").value = info.listen || (info.included ? `http://${location.hostname}:4533` : "");
 }
@@ -245,7 +245,7 @@ $("#test").addEventListener("click", async () => {
     const r = await post("test");
     box.className = "res " + (r.ok ? "good" : "warn");
     box.textContent = r.ok ? T`✅ Les téléchargements marchent depuis ce serveur.`
-      : T`⚠️ Les téléchargements sont refusés : ${r.why}. C'est fréquent sur un serveur loué. Le reste de Lyra fonctionne.`;
+      : T`⚠️ Les téléchargements sont refusés : ${r.why}. C'est fréquent sur un serveur loué. Le reste de Lyrathek fonctionne.`;
   } catch (err) { box.className = "res warn"; box.textContent = err.message; }
   $("#test").disabled = false;
 });
@@ -262,7 +262,7 @@ async function waitForLyra() {
       location.replace("/"); return;
     } catch (e) {}
   }
-  $("#endText").textContent = T`Lyra met plus de temps que prévu à redémarrer. Regarde son journal, puis ouvre-le.`;
+  $("#endText").textContent = T`Lyrathek met plus de temps que prévu à redémarrer. Regarde son journal, puis ouvre-le.`;
   $("#open").classList.remove("hidden");
 }
 (async () => {

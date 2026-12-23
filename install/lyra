@@ -8,25 +8,25 @@ OUT=/var/backups/lyra
 
 usage() {
   t "Commandes :
-  lyra status            état de Lyra, de Navidrome et de yt-dlp
+  lyra status            état de Lyrathek, de Navidrome et de yt-dlp
   lyra link              adresse de l'assistant de démarrage
   lyra logs              journal (Ctrl+C pour quitter)
-  lyra restart           redémarre Lyra
-  lyra update [fichier]  met Lyra à jour, après une sauvegarde
+  lyra restart           redémarre Lyrathek
+  lyra update [fichier]  met Lyrathek à jour, après une sauvegarde
   lyra rollback [--data] revient à la version d'avant (--data : et à ses données)
   lyra ytdlp             met yt-dlp à jour tout de suite
-  lyra backup [fichier]  sauvegarde complète : Lyra, réglages et comptes Navidrome
+  lyra backup [fichier]  sauvegarde complète : Lyrathek, réglages et comptes Navidrome
   lyra restore fichier   restaure une sauvegarde
   lyra invites …         codes d'invitation
 " "Commands:
-  lyra status            state of Lyra, Navidrome and yt-dlp
+  lyra status            state of Lyrathek, Navidrome and yt-dlp
   lyra link              address of the setup assistant
   lyra logs              log (Ctrl+C to quit)
-  lyra restart           restarts Lyra
-  lyra update [file]     updates Lyra, after a backup
+  lyra restart           restarts Lyrathek
+  lyra update [file]     updates Lyrathek, after a backup
   lyra rollback [--data] goes back to the previous version (--data: and its data)
   lyra ytdlp             updates yt-dlp now
-  lyra backup [file]     full backup: Lyra, settings and Navidrome accounts
+  lyra backup [file]     full backup: Lyrathek, settings and Navidrome accounts
   lyra restore file      restores a backup
   lyra invites …         invitation codes
 "
@@ -38,36 +38,36 @@ included() { [ -f "$ND_MARK" ]; }
 address() { local a; for a in $(hostname -I); do case "$a" in *:*) ;; *) echo "$a"; return ;; esac; done; hostname; }
 
 link() {
-  local l; l=$(as_lyra link) || { say "Lyra est déjà installé : http://$(address):$(port)/" "Lyra is already set up: http://$(address):$(port)/"; return; }
+  local l; l=$(as_lyra link) || { say "Lyrathek est déjà installé : http://$(address):$(port)/" "Lyrathek is already set up: http://$(address):$(port)/"; return; }
   printf '%s\n' "${l/\{ip\}/$(address)}"
 }
 
 status() {
   local s; s=$(curl -s -m 8 "http://127.0.0.1:$(port)/api/status" || true)
   case "$s" in
-    *'"ok"'*) say "✓ Lyra fonctionne : http://$(address):$(port)/" "✓ Lyra is running: http://$(address):$(port)/" ;;
-    *'"setup"'*) say "… Lyra attend l'assistant de démarrage :" "… Lyra is waiting for the setup assistant:"; printf '    '; link ;;
-    *'"error"'*) say "✗ Lyra tourne mais Navidrome ne répond pas." "✗ Lyra is running but Navidrome does not answer." ;;
-    *) say "✗ Lyra ne répond pas. Regarde « lyra logs »." "✗ Lyra does not answer. See “lyra logs”." ;;
+    *'"ok"'*) say "✓ Lyrathek fonctionne : http://$(address):$(port)/" "✓ Lyrathek is running: http://$(address):$(port)/" ;;
+    *'"setup"'*) say "… Lyrathek attend l'assistant de démarrage :" "… Lyrathek is waiting for the setup assistant:"; printf '    '; link ;;
+    *'"error"'*) say "✗ Lyrathek tourne mais Navidrome ne répond pas." "✗ Lyrathek is running but Navidrome does not answer." ;;
+    *) say "✗ Lyrathek ne répond pas. Regarde « lyra logs »." "✗ Lyrathek does not answer. See “lyra logs”." ;;
   esac
   if included; then
     if systemctl is-active -q navidrome; then say "✓ Navidrome fonctionne" "✓ Navidrome is running"
     else say "✗ Navidrome est arrêté : systemctl start navidrome" "✗ Navidrome is stopped: systemctl start navidrome"; fi
   fi
-  say "Lyra $(basename "$(readlink -f "$BASE/current")"), yt-dlp $("$BASE/yt-dlp/bin/yt-dlp" --version)" "Lyra $(basename "$(readlink -f "$BASE/current")"), yt-dlp $("$BASE/yt-dlp/bin/yt-dlp" --version)"
+  say "Lyrathek $(basename "$(readlink -f "$BASE/current")"), yt-dlp $("$BASE/yt-dlp/bin/yt-dlp" --version)" "Lyrathek $(basename "$(readlink -f "$BASE/current")"), yt-dlp $("$BASE/yt-dlp/bin/yt-dlp" --version)"
   say "Place libre pour la musique : $(df -h --output=avail /music | tail -n 1 | tr -d ' ')" "Free space for music: $(df -h --output=avail /music | tail -n 1 | tr -d ' ')"
   case "$s" in *'"ok"'*|*'"setup"'*) return 0 ;; *) return 1 ;; esac
 }
 
 update() {
   local from=${1:-${LYRA_SOURCE:-}} dir
-  [ -n "$from" ] || die "Lyra n'a pas encore d'adresse publique : donne le fichier de la nouvelle version, « lyra update fichier.tar.gz »." \
-    "Lyra has no public address yet: give the file of the new version, “lyra update file.tar.gz”."
+  [ -n "$from" ] || die "Lyrathek n'a pas encore d'adresse publique : donne le fichier de la nouvelle version, « lyra update fichier.tar.gz »." \
+    "Lyrathek has no public address yet: give the file of the new version, “lyra update file.tar.gz”."
   dir=$(tmpdir)
   case "$from" in https://*) curl -fsSL --retry 3 -o "$dir/lyra.tar.gz" "$from"; from=$dir/lyra.tar.gz ;; esac
   mkdir "$dir/src"
   tar -C "$dir/src" --no-same-owner --strip-components=1 -xzf "$from" && [ -f "$dir/src/install/install.sh" ] ||
-    die "Ce fichier n'est pas une version de Lyra." "This file is not a Lyra version."
+    die "Ce fichier n'est pas une version de Lyrathek." "This file is not a Lyrathek version."
   bash "$dir/src/install/install.sh"
 }
 
@@ -79,9 +79,9 @@ rollback() {
   activate "$old"; ln -sfn "$now" "$BASE/previous"
   install -m 644 "$BASE"/current/install/systemd/* /etc/systemd/system/
   systemctl daemon-reload
-  restart_lyra || die "Lyra ne répond pas. Regarde « lyra logs »." "Lyra does not answer. See “lyra logs”."
-  say "Retour à Lyra $(basename "$old"). « lyra rollback » de nouveau pour revenir à $(basename "$now")." \
-    "Back to Lyra $(basename "$old"). Run “lyra rollback” again to return to $(basename "$now")."
+  restart_lyra || die "Lyrathek ne répond pas. Regarde « lyra logs »." "Lyrathek does not answer. See “lyra logs”."
+  say "Retour à Lyrathek $(basename "$old"). « lyra rollback » de nouveau pour revenir à $(basename "$now")." \
+    "Back to Lyrathek $(basename "$old"). Run “lyra rollback” again to return to $(basename "$now")."
 }
 
 backup() {
@@ -106,7 +106,7 @@ restore() {
   dir=$(tmpdir)
   case "$from" in *.zip) cp "$from" "$dir/lyra.zip" ;; *) tar -C "$dir" --no-same-owner -xzf "$from" ;; esac
   zip=$dir/lyra.zip
-  [ -f "$zip" ] || die "Ce fichier n'est pas une sauvegarde de Lyra." "This file is not a Lyra backup."
+  [ -f "$zip" ] || die "Ce fichier n'est pas une sauvegarde de Lyrathek." "This file is not a Lyrathek backup."
   chmod 755 "$CLEAN" "$dir"; chown lyra "$zip"; as_lyra restore "$zip" || exit 1
   if [ -f "$dir/navidrome.db" ] && included; then
     systemctl stop lyra navidrome
@@ -117,7 +117,7 @@ restore() {
     systemctl start navidrome
   fi
   if [ -f "$dir/lyra.env" ]; then install -m 600 -o lyra -g lyra "$dir/lyra.env" "$ENV_FILE"; fi
-  restart_lyra || die "Lyra ne répond pas. Regarde « lyra logs »." "Lyra does not answer. See “lyra logs”."
+  restart_lyra || die "Lyrathek ne répond pas. Regarde « lyra logs »." "Lyrathek does not answer. See “lyra logs”."
   say "Sauvegarde restaurée." "Backup restored."
 }
 
@@ -145,7 +145,7 @@ case "$cmd" in
   status) status ;;
   link) link ;;
   logs) exec journalctl -u lyra -n 100 -f ;;
-  restart) restart_lyra && say "Lyra a redémarré." "Lyra has restarted." ;;
+  restart) restart_lyra && say "Lyrathek a redémarré." "Lyrathek has restarted." ;;
   update) update "$@" ;;
   rollback) rollback "$@" ;;
   ytdlp) say "Un instant…" "One moment…"
