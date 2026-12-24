@@ -168,6 +168,8 @@ P
 units() {
   install -m 644 "$BASE"/current/install/systemd/* /etc/systemd/system/
   ln -sfn "$BASE/current/install/lyra" /usr/local/bin/lyra
+  # « pct enter » et « pct exec » ne cherchent pas dans /usr/local/bin
+  ln -sfn "$BASE/current/install/lyra" /usr/bin/lyra
   systemctl daemon-reload
   systemctl enable lyra.service lyra-ytdlp.timer lyra-update.timer lyra-update.path
   systemctl start lyra-ytdlp.timer lyra-update.timer lyra-update.path
