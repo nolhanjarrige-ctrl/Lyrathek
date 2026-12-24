@@ -38,7 +38,7 @@ from mutagen import File as MutagenFile
 from mutagen import MutagenError
 
 from . import (__version__, backup, config, core, db, files, i18n, library, navidrome, pace, player,
-               playlist_cover, updates)
+               playlist_cover, stats, updates)
 from .i18n import tr
 from . import fetes as FT            # playlists de fêtes
 from . import playlists as PL        # import, suivi et playlists automatiques
@@ -61,6 +61,7 @@ FEED_KEEP = 60                       # messages gardés par compte
 PREVIEW_TTL = 2 * 86400              # extraits gardés 2 jours
 ARTIST_LIST = 300                    # morceaux listés au plus pour un artiste
 TRACK_EVERY = 90                     # s entre deux vérifications Navidrome
+STATS_EVERY = 600                    # s entre deux relevés des écoutes
 TRACK_DAYS = 7                       # on suit un ajout pendant 7 jours
 COOKIE = "lyra_session"
 OWN_FILES = (".mp3", ".m4a", ".flac", ".ogg", ".opus")   # morceaux qu'on peut ajouter
@@ -1010,6 +1011,7 @@ def delete_account(admin, user):
             store.data = {k: v for k, v in store.data.items() if v.get("user") != user}
             store.save()
     core.forget_user(user)
+    stats.forget(user)
     with FEED.lock:
         FEED.data.pop(user, None)
         FEED._save()
@@ -2587,6 +2589,40 @@ def covers_loop():
         time.sleep(900)
 
 
+# --- Statistiques d'écoute -------------------------------------------------------
+def stats_loop():
+    time.sleep(20)
+    while True:
+        for user in list(TOKENS.data):
+            try:
+                songs = lib_songs(user)
+                if user in TOKENS.data:                  # pas supprimé entre-temps
+                    stats.poll(user, songs)
+            except Exception as e:
+                print(f"[stats] {user} : {e}", flush=True)
+        time.sleep(STATS_EVERY)
+
+
+def stats_view(user, period, who):
+    """Mes statistiques, celles d'un compte public, ou celles de tous les comptes publics."""
+    public = stats.public_users()
+    if who in ("", "me", user):
+        who, users = "me", [user]
+    elif who == "all":
+        users = public
+    elif who in public:
+        users = [who]
+    else:
+        raise PermissionError(tr("Ce compte garde ses statistiques pour lui."))
+    out = stats.view(users, period)
+    others = [u for u in public if u != user]
+    if who == "me":
+        out["alike"] = stats.alike(user, others)
+    else:
+        out["recent"] = []                               # l'historique détaillé reste privé
+    return {**out, "who": who, "people": others, "public": user in public, "linked": user in TOKENS.data}
+
+
 # --- Tâches de nuit --------------------------------------------------------------
 def nightly():
     """Chaque nuit (LYRA_NIGHT_HOUR) : playlists automatiques,
@@ -3083,10 +3119,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.api_backup_get(user)
         if path == "/api/playlists":
             return self._send(200, playlists_view(user))
-        if path == "/api/admin/invites":
+        if path == "/api/stats":
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            try:
+                return self._send(200, stats_view(user, q.get("period", [""])[0], q.get("who", [""])[0]))
+            except PermissionError as e:
+                return self._send(403, {"error": str(e)})
+        if path in ("/api/admin/invites", "/api/admin/origins"):
             if user not in WEB_ADMINS:
                 return self._send(403, {"error": tr("réservé aux admins")})
-            return self._send(200, invites_view())
+            return self._send(200, invites_view() if path.endswith("invites") else {"artists": stats.origins()})
         return self._send(404, {"error": tr("introuvable")})
 
     # -- POST
@@ -3136,6 +3178,18 @@ class Handler(BaseHTTPRequestHandler):
                 if b.get("mode") in ("simple", "full"):
                     new["mode"] = b["mode"]
                 set_pref(user, **new)
+                return self._send(200, {"ok": True})
+            if path == "/api/stats/public":
+                stats.set_public(user, bool(self._json_body().get("on")))
+                return self._send(200, {"ok": True})
+            if path == "/api/admin/origins":
+                if user not in WEB_ADMINS:
+                    return self._send(403, {"error": tr("réservé aux admins")})
+                b = self._json_body()
+                name, country = str(b.get("artist") or "").strip(), str(b.get("country") or "")
+                if name not in {a["name"] for a in stats.origins()}:
+                    raise ValueError(tr("introuvable"))
+                stats.set_country(name, country, manual=True) if country else stats.ask_again(name)
                 return self._send(200, {"ok": True})
             if path in ("/api/admin/downloads", "/api/admin/downloads/test"):
                 if user not in WEB_ADMINS:
@@ -3785,7 +3839,10 @@ def main():
     WORK.restore((core.handle_spotify, job_text, job_heard, job_pick, job_action, job_correct,
                   job_take_all, job_artist, job_playlist_import, job_playlist_sync,
                   job_artist_check, job_discover, job_fete))
-    for task in (navidrome.first_admin, worker, tracker, nightly, covers_loop):
+    tasks = [navidrome.first_admin, worker, tracker, nightly, covers_loop, stats_loop]
+    if config.ARTIST_COUNTRIES:
+        tasks.append(stats.countries_loop)
+    for task in tasks:
         threading.Thread(target=task, daemon=True).start()
     print(f"[web] Lyrathek {__version__} sur {config.BIND}:{config.PORT} | "
           f"musique={config.MUSIC_DIR} | "

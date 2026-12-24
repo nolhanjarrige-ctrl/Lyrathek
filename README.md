@@ -152,6 +152,9 @@ new version starts for the first time. yt-dlp updates itself every day.
 The site's Listen tab is a player: library, search, playlists, favourites, queue, and controls on the phone's
 lock screen. Playlists and favourites are Navidrome's own.
 
+The Stats tab (full mode) shows top artists, songs and albums, a world map of the artists, listening hours and a
+review of each year, whether the music was played on the site or in an app.
+
 To listen offline you need a Subsonic app, with the same username and password. The address to give it is
 Navidrome's (port 4533), not Lyrathek's. To listen away from home you need HTTPS or a VPN.
 
@@ -174,6 +177,10 @@ Lyrathek sends no data to the project: it only asks GitHub for the number of the
 updates are on or when the administrator checks. Its pages load no font or script from other sites. The small
 pictures of search results do come from YouTube and Deezer. To do its job, the server queries YouTube and YouTube Music, Shazam (the fingerprint of the sound to recognise), the sites of
 the links you paste, and cover and lyrics services. `LYRA_LYRICS=0` turns lyrics off.
+
+Statistics stay on your server. Each account sees only its own, unless it chooses to show them to the others. For the
+world map, the server sends the names of the artists played, and nothing else, to MusicBrainz;
+`LYRA_ARTIST_COUNTRIES=0` turns this off.
 
 ## Run it by hand
 
@@ -198,5 +205,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Report a vulnerability in private: [SECU
 
 Lyrathek's code is under the [MIT license](LICENSE). It uses [mutagen](https://github.com/quodlibet/mutagen),
 which is under GPL-2.0-or-later: the assembled program, such as the Docker image, is therefore distributed
-under the terms of the GPL. The Inter and Fraunces fonts are under the SIL Open Font License, and qrcodejs is
+under the terms of the GPL. The world map comes from Natural Earth, in the public domain. The Inter and Fraunces fonts are under the SIL Open Font License, and qrcodejs is
 under MIT; their texts are next to the files. Navidrome (GPL-3.0), ffmpeg and yt-dlp are separate programs.

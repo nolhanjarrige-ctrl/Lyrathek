@@ -155,6 +155,10 @@ sauvegardées avant le premier démarrage de la nouvelle version. yt-dlp se met 
 L'onglet Écouter du site est un lecteur : bibliothèque, recherche, playlists, favoris, file de lecture, et
 commandes sur l'écran verrouillé du téléphone. Playlists et favoris sont ceux de Navidrome.
 
+L'onglet Stats (mode complet) montre les artistes, morceaux et albums les plus écoutés, une carte du monde des
+artistes, les heures d'écoute et le bilan de chaque année, que la musique ait été jouée sur le site ou dans une
+application.
+
 Pour écouter sans réseau, il faut une application Subsonic, avec le même identifiant et le même mot de
 passe. L'adresse à lui donner est celle de Navidrome (port 4533), pas celle de Lyrathek. Pour écouter hors
 de chez soi, il faut un accès HTTPS ou un VPN.
@@ -180,6 +184,10 @@ Les petites images des résultats viennent, elles, de YouTube et de Deezer.
 Pour faire son travail, le serveur interroge YouTube et YouTube Music, Shazam (l'empreinte du son à
 reconnaître), les sites des liens collés, et des services de pochettes et de paroles. `LYRA_LYRICS=0`
 coupe les paroles.
+
+Les statistiques restent sur ton serveur. Chaque compte ne voit que les siennes, sauf celles que d'autres
+choisissent de montrer. Pour la carte du monde, le serveur envoie à MusicBrainz les noms des artistes
+écoutés, et rien d'autre ; `LYRA_ARTIST_COUNTRIES=0` coupe ces questions.
 
 ## Lancer Lyrathek à la main
 
@@ -239,5 +247,5 @@ Voir [CONTRIBUTING.md](CONTRIBUTING.md). Une faille se signale en privé : [SECU
 
 Le code de Lyrathek est sous [licence MIT](LICENSE). Il utilise [mutagen](https://github.com/quodlibet/mutagen),
 sous GPL-2.0-or-later : le programme assemblé, comme l'image Docker, est donc distribué selon les termes de
-la GPL. Les polices Inter et Fraunces sont sous licence SIL Open Font, et qrcodejs sous MIT ; leurs textes
+la GPL. La carte du monde vient de Natural Earth, dans le domaine public. Les polices Inter et Fraunces sont sous licence SIL Open Font, et qrcodejs sous MIT ; leurs textes
 sont à côté des fichiers. Navidrome (GPL-3.0), ffmpeg et yt-dlp sont des programmes à part.

@@ -303,7 +303,7 @@ code{background:rgba(5,6,15,.6);border:1px solid var(--line);border-radius:6px;p
 .langs button.on{background:rgba(139,124,255,.28);color:var(--txt)}
 .foot .langs{margin-bottom:12px}
 #menu{position:absolute;right:0;top:calc(100% - 4px);z-index:30;background:var(--card-solid);min-width:240px}
-@media (max-width:370px){.tab{font-size:13px;padding:10px 3px;min-width:0}}
+@media (max-width:460px){.tabs{gap:4px}.tab{flex:1 1 auto;font-size:13px;padding:10px 3px;min-width:0}}
 @media (max-width:560px){.tools{flex-wrap:wrap}.tools .btn{flex:1 1 40%}}
 /* ---- Lecteur ---- */
 body.music{--pb:calc(66px + env(safe-area-inset-bottom))}
@@ -356,6 +356,57 @@ body.music .composer{bottom:var(--pb);padding-bottom:12px}
 #appGuide{margin-top:14px}
 #appGuide>summary{cursor:pointer;font-weight:600}
 @media (max-width:420px){.song .dur{display:none}}
+/* ---- Statistiques ---- */
+#stFilters{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+#stats{display:grid;gap:12px}
+#stats .side{display:grid;gap:12px}
+#stats h3{margin:0 0 10px;font-size:16px}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.kpi b{display:block;font:600 26px/1.2 Inter,sans-serif}
+.kpi span{font-size:13px;color:var(--muted)}
+.kpis .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.year{border-color:rgba(255,216,135,.45)}
+.year h2{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:26px;margin:0 0 6px}
+.year ul{margin:0;padding:0;list-style:none}
+.year li{padding:6px 0;border-top:1px solid var(--line)}
+.year li:first-child{border-top:0}
+.rank{display:flex;align-items:center;gap:10px;width:100%;padding:5px 2px;font:inherit;font-size:15px;color:var(--txt);text-align:left;background:none;border:0}
+button.rank{cursor:pointer}
+.rank .art{width:42px;height:42px;flex:none}
+.rank .i{width:20px;flex:none;color:var(--muted);font-size:13px;text-align:right}
+.rank .k{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.rank .b{display:block;height:4px;border-radius:0 4px 4px 0;background:var(--violet);margin-top:4px}
+.world{width:100%;height:auto;display:block}
+.world :is(path,circle){stroke:#0b0e22;stroke-width:.6;cursor:pointer}
+.world .sel{stroke:#fff;stroke-width:1.6}
+.s0{fill:#262c52;background:#262c52}.s1{fill:#5a5264;background:#5a5264}.s2{fill:#8c7b6e;background:#8c7b6e}.s3{fill:#c5a97a;background:#c5a97a}.s4{fill:#ffd887;background:#ffd887}
+.scale{display:flex;align-items:center;gap:3px;font-size:12px;color:var(--muted);margin-top:8px}
+.scale i{width:16px;height:10px;border-radius:2px}
+.scale i:first-of-type{margin-left:5px}.scale i:last-of-type{margin-right:5px}
+.read{font-size:13px;color:var(--muted);min-height:20px;margin-bottom:6px}
+.bars{display:flex;align-items:flex-end;gap:2px;height:110px;border-bottom:1px solid var(--line)}
+.bars span{flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center;cursor:pointer}
+.bars i{width:100%;max-width:24px;background:var(--violet);border-radius:4px 4px 0 0}
+.bars span.at i{background:#c0b6ff}
+.barlab{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:4px}
+.heat{display:grid;grid-template-columns:auto repeat(24,minmax(0,1fr));gap:2px;font-size:11px;color:var(--muted);align-items:center}
+.heat i{height:18px;border-radius:3px;cursor:pointer}
+.heat i.at{outline:2px solid #fff}
+.heat .d{padding-right:4px}
+.heat .h{grid-column:span 6}
+.pills .pill[data-cc]{background:none;font:inherit;font-size:13px;padding:5px 10px;cursor:pointer;color:var(--txt)}
+.pills .pill.sel{border-color:var(--star)}
+.switch{display:flex;align-items:flex-start;gap:10px;margin:0}
+.switch input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:var(--violet)}
+:is(.rank,.pill[data-cc],.tab):focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+@media (min-width:1000px){
+  #stFilters{flex-direction:row;flex-wrap:wrap;align-items:center}
+  #stats{grid-template-columns:repeat(6,minmax(0,1fr));align-items:start}
+  #stats>*{grid-column:span 6}
+  #stats .kpis{grid-template-columns:repeat(4,1fr)}
+  #stats .w4{grid-column:span 4}#stats .w3{grid-column:span 3}#stats .w2{grid-column:span 2}
+  #stats .side{grid-column:span 2}
+}
 body.simple [data-full]{display:none!important}
 .dlwarn{border:1px solid rgba(255,216,135,.45);border-radius:12px;padding:10px 12px;margin:10px 0;font-size:15px}
 </style>
@@ -498,6 +549,7 @@ body.simple [data-full]{display:none!important}
       <button class="tab on" data-tab="feed">[[Demander]]</button>
       <button class="tab" data-tab="recent">[[Mes ajouts]]</button>
       <button class="tab" data-tab="play">[[Écouter]]</button>
+      <button class="tab" data-tab="stats" data-full>[[Stats]]</button>
       <button class="tab hidden" data-tab="admin" id="adminTab">[[Admin]]</button>
     </div>
 
@@ -544,6 +596,11 @@ body.simple [data-full]{display:none!important}
         <div id="libBody"></div>
       </div>
       <details class="card" id="appGuide"><summary>[[📱 Écouter dans une application]]</summary></details>
+    </div>
+
+    <div id="statsPane" class="hidden" data-full>
+      <div id="stFilters"><div class="langs" id="stPeriod" role="group" aria-label="[[Période]]"></div><div class="libnav" id="stWho" style="margin:0"></div></div>
+      <div id="stats"></div>
     </div>
 
     <div id="adminPane" class="hidden">
@@ -667,6 +724,7 @@ document.querySelectorAll("[data-lang]").forEach(b => {
 });
 function setMode(mode) {
   document.body.classList.toggle("simple", mode === "simple");
+  if (mode === "simple" && document.querySelector('.tab.on[data-tab="stats"]')) document.querySelector('.tab[data-tab="feed"]').click();
   document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
 }
 document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", async () => {
@@ -745,7 +803,9 @@ document.querySelectorAll(".tab[data-tab]").forEach(t => t.addEventListener("cli
   $("#feedPane").classList.toggle("hidden", tab !== "feed");
   $("#recentPane").classList.toggle("hidden", tab !== "recent");
   $("#playPane").classList.toggle("hidden", tab !== "play");
+  $("#statsPane").classList.toggle("hidden", tab !== "stats");
   $("#adminPane").classList.toggle("hidden", tab !== "admin");
+  if (tab === "stats") loadStats();
   if (tab === "recent") loadRecent();
   if (tab === "play") lib(history.state && history.state.lib, !!LISTS.length);
   if (tab === "feed") { sideT = 0; loadSide(); }
@@ -1246,6 +1306,7 @@ function loadQueue() {
 function closePlayer() {
   snd.pause(); snd.removeAttribute("src"); snd.load();
   Q.list = []; Q.i = -1; Q.base = null; Q.at = 0; sheet(false); drawNow();
+  ST.r = null; ST.who = "me"; ST.cc = ""; $("#stats").innerHTML = "";
   LISTS = []; $("#libBody").innerHTML = ""; $("#libQ").value = "";
 }
 function playList(list, i, mixed) {
@@ -1753,7 +1814,7 @@ async function loadAdmin() {
   box.innerHTML = `<div class="hint">${T`Chargement…`}</div>`;
   try {
     const r = await api("/api/admin");
-    box.innerHTML = `<div class="card" id="invites" style="margin-bottom:12px"><div class="hint">${T`Chargement…`}</div></div>` + downloadsHtml(r.downloads) + updatesHtml(UP = r.updates) + backupsHtml(r.backups) + fetesHtml(r.fetes) +
+    box.innerHTML = `<div class="card" id="invites" style="margin-bottom:12px"><div class="hint">${T`Chargement…`}</div></div>` + downloadsHtml(r.downloads) + updatesHtml(UP = r.updates) + backupsHtml(r.backups) + fetesHtml(r.fetes) + `<div class="card" id="origins" style="margin-bottom:12px"></div>` +
       `<div class="card" style="margin-bottom:12px"><b>${T`File d'attente`}</b> : ${r.running ? T`en cours pour ${esc(r.running)}` : T`libre`}${r.queue ? T` · ${r.queue} en attente` : ""}</div>` +
       (r.users.length ? r.users.map(u => `<details class="card urow"><summary><div style="flex:1">
           <div class="u">${esc(u.user)}</div><div class="hint">${u.last ? T`vu ${ago(u.last)}` : T`jamais venu sur le site`}</div>
@@ -1769,7 +1830,7 @@ async function loadAdmin() {
           <div class="flog">${u.feed.map(i => `<div class="${i.kind === "me" ? "me" : ""}"><span class="hint">${hhmm(i.ts)}</span> ${esc(i.text)}</div>`).join("")}</div>
           ${u.can_delete ? `<div class="acts" style="margin-top:10px"><button class="btn ghost small" data-deluser="${esc(u.user)}">${T`🗑 Supprimer ce compte`}</button></div>` : ""}
         </details>`).join("") : `<div class="hint">${T`Aucune demande pour l'instant.`}</div>`);
-    loadInvites();
+    loadInvites(); loadOrigins();
   } catch (err) { box.innerHTML = `<div class="err">${esc(err.message)}</div>`; }
 }
 
@@ -1905,6 +1966,160 @@ $("#admin").addEventListener("click", async e => {
       UP = (await api("/api/admin")).updates; draw();
     } else { UP = await api("/api/admin/updates", { body: { on: what === "on" } }); draw(); }
   } catch (err) { $("#upRes").textContent = err.message; b.disabled = false; }
+});
+
+/* ---- Statistiques ---- */
+const ST = { period: "month", who: "me", cc: "", r: null, n: 0 };
+let WORLD = null;
+const NAMES = (() => { try { return new Intl.DisplayNames([LOCALE], { type: "region" }); } catch (e) { return null; } })();
+const land = c => { try { return NAMES.of(c); } catch (e) { return c; } };
+const num = n => n.toLocaleString(LOCALE);
+const step = (n, max) => !n ? 0 : Math.min(4, Math.max(1, Math.ceil(4 * Math.sqrt(n / max))));     // 4 teintes : la racine laisse voir les petits nombres
+const plays = n => n === 1 ? T`1 écoute` : T`${num(n)} écoutes`;
+const spent = m => m >= 120 ? T`${num(Math.round(m / 60))} h` : T`${m} min`;
+const dayName = (d, o) => new Date(d + "T12:00").toLocaleDateString(LOCALE, o);
+const slot = (x, unit) => unit === "day" ? dayName(x, { day: "numeric", month: "short" }) : unit === "year" ? x : dayName(x + "-01", { month: "short", year: "numeric" });
+const scaleHtml = max => `<div class="scale">${T`moins`}${[0, 1, 2, 3, 4].map(k => `<i class="s${k}"></i>`).join("")}${T`plus`} · ${T`${num(max)} au plus`}</div>`;
+
+async function loadStats() {
+  const n = ++ST.n;
+  if (!ST.r) $("#stats").innerHTML = `<div class="hint">${T`Chargement…`}</div>`;
+  try {
+    const [r, w] = await Promise.all([api(`/api/stats?period=${ST.period}&who=${encodeURIComponent(ST.who)}`),
+      WORLD || fetch("/f/world.json").then(x => x.json()).catch(() => ({ paths: {}, dots: {} }))]);
+    if (n !== ST.n) return;
+    ST.r = r; WORLD = w; drawStats();
+  } catch (err) { if (n === ST.n) $("#stats").innerHTML = `<div class="err">${esc(err.message)}</div>`; }
+}
+function rankCard(title, rows, line) {
+  if (!rows.length) return "";
+  return `<div class="card w2"><h3>${title}</h3>${rows.map((x, i) => line(x, i, `<span class="b" style="width:${Math.max(3, Math.round(x.n / rows[0].n * 100))}%"></span>`)).join("")}</div>`;
+}
+function mapCard(r) {
+  const known = Object.entries(r.countries).filter(([c]) => c !== "?").sort((a, b) => b[1].n - a[1].n);
+  const max = known.length ? known[0][1].n : 1, unknown = (r.countries["?"] || { n: 0 }).n;
+  const look = c => `data-cc="${c}" class="s${step((r.countries[c] || { n: 0 }).n, max)}${ST.cc === c ? " sel" : ""}"`;
+  const pick = r.countries[ST.cc];
+  const pill = ([c, x]) => `<button class="pill${ST.cc === c ? " sel" : ""}" data-cc="${c}">${esc(land(c))} ${num(x.n)}</button>`;
+  return `<div class="card w4" id="stMap"><h3>${T`🌍 D'où viennent les artistes`}</h3>
+    <div class="read" data-rest>${!ST.cc ? T`Touche un pays pour voir ses artistes.` : pick
+      ? `<b style="color:var(--txt)">${esc(land(ST.cc))}</b> · ${plays(pick.n)} : ${pick.artists.map(([a, k]) => `${esc(a)} (${num(k)})`).join(", ")}` : T`${esc(land(ST.cc))} : aucun artiste sur cette période.`}</div>
+    <svg class="world" viewBox="${esc(WORLD.viewBox || "0 0 1000 440")}" role="img" aria-label="${T`Carte du monde des écoutes`}">
+      <path d="${esc(WORLD.other || "")}" class="s0"/>${Object.entries(WORLD.paths).map(([c, d]) => `<path d="${d}" ${look(c)}/>`).join("")}
+      ${Object.entries(WORLD.dots).filter(([c]) => r.countries[c]).map(([c, [x, y]]) => `<circle cx="${x}" cy="${y}" r="5" ${look(c)}/>`).join("")}</svg>
+    ${known.length ? scaleHtml(max) + `<div class="pills" style="margin-top:10px">${known.slice(0, 8).map(pill).join("")}</div>
+      ${known.length > 8 ? `<details style="margin-top:8px" ${known.slice(8).some(([c]) => c === ST.cc) ? "open" : ""}><summary class="hint">${T`Tous les pays (${known.length})`}</summary><div class="pills">${known.slice(8).map(pill).join("")}</div></details>` : ""}` : ""}
+    ${unknown ? `<div class="hint" style="margin-top:8px">${T`Pays inconnu : ${plays(unknown)}.`}${r.pending ? " " + T`Encore ${num(r.pending)} artiste(s) à chercher, la carte se remplit petit à petit.` : ""}</div>` : ""}</div>`;
+}
+function timeCard(r) {
+  const max = Math.max(1, ...r.activity.map(a => a[1])), a = r.activity;
+  return `<div class="card"><h3>${T`📈 Écoutes au fil du temps`}</h3><div class="read" data-rest>${T`${num(max)} au plus`}</div>
+    <div class="bars">${a.map(([d, n]) => `<span data-tip="${esc(slot(d, r.unit))} · ${plays(n)}">${n ? `<i style="height:${Math.max(2, n / max * 100)}%"></i>` : ""}</span>`).join("")}</div>
+    <div class="barlab"><span>${esc(slot(a[0][0], r.unit))}</span><span>${esc(slot(a[a.length - 1][0], r.unit))}</span></div></div>`;
+}
+function hoursCard(r) {
+  const max = Math.max(1, ...r.hours.flat()), day = i => dayName("2024-01-0" + (i + 1), { weekday: "short" }), long = i => dayName("2024-01-0" + (i + 1), { weekday: "long" });
+  return `<div class="card"><h3>${T`🕒 Heures d'écoute`}</h3><div class="read" data-rest>${T`${num(max)} au plus`}</div>
+    <div class="heat">${r.hours.map((l, i) => `<span class="d">${esc(day(i))}</span>${l.map((n, h) => `<i class="s${step(n, max)}" data-tip="${esc(long(i))}, ${T`${h} h`} · ${plays(n)}"></i>`).join("")}`).join("")}
+      <span></span>${[0, 6, 12, 18].map(h => `<span class="h">${T`${h} h`}</span>`).join("")}</div>${scaleHtml(max)}</div>`;
+}
+function yearCard(r) {
+  const [a, t, b, g] = [r.artists[0], r.tracks[0], r.albums[0], r.best], li = (k, v) => `<li><span class="hint">${k}</span><br><b>${v}</b></li>`;
+  return `<div class="card year"><h2>${ST.who === "me" ? T`✨ Ton année ${r.period}` : T`✨ L'année ${r.period}`}</h2>
+    <ul>${a ? li(T`Artiste de l'année`, `${esc(a[0])} · ${plays(a[1])}`) : ""}${t ? li(T`Morceau de l'année`, `${esc(t.title)}, ${esc(t.artist)} · ${plays(t.n)}`) : ""}
+      ${b ? li(T`Album de l'année`, `${esc(b.name)}, ${esc(b.artist)}`) : ""}${g ? li(T`Plus grosse journée`, `${dayName(g.day, { day: "numeric", month: "long" })} · ${plays(g.n)}`)
+        + (g.streak > 1 ? li(T`Plus longue série`, T`${g.streak} jours de suite`) : "") + (g.new ? li(T`Artistes découverts`, num(g.new)) : "") : ""}</ul>
+    ${r.tracks.length ? `<div class="acts2"><button class="btn small" id="stPlay">▶ ${T`Écouter les morceaux de l'année`}</button></div>` : ""}</div>`;
+}
+function drawStats() {
+  const r = ST.r, mine = r.who === "me", year = /^\d/.test(r.period);
+  const periods = [["week", T`7 jours`], ["month", T`30 jours`], ["year", T`1 an`], ["all", T`Toujours`]];
+  $("#stPeriod").innerHTML = periods.map(([k, l]) => `<button class="${k === ST.period ? "on" : ""}" aria-pressed="${k === ST.period}" data-period="${k}">${l}</button>`).join("");
+  const years = r.years.slice(0, 5); if (year && !years.includes(+r.period)) years.unshift(+r.period);
+  $("#stWho").innerHTML = years.map(y => `<button class="${String(y) === ST.period ? "on" : ""}" aria-pressed="${String(y) === ST.period}" data-period="${y}">✨ ${y}</button>`).join("")
+    + (r.people.length || r.public ? [["me", T`Moi`], ["all", T`Tout Lyrathek`], ...r.people.map(p => [p, p])].map(([k, l]) => `<button class="${k === ST.who ? "on" : ""}" aria-pressed="${k === ST.who}" data-who="${esc(k)}">${esc(l)}</button>`).join("") : "");
+  const priv = mine ? `<div class="card"><h3>${T`🔒 Qui voit mes statistiques ?`}</h3><label class="switch"><input type="checkbox" id="stPublic" ${r.public ? "checked" : ""}>
+    <span>${T`Les montrer aux autres comptes de Lyrathek. Tes dernières écoutes, elles, restent toujours privées.`}</span></label></div>` : "";
+  const note = !r.linked && mine ? T`Déconnecte-toi puis reconnecte-toi une fois : Lyrathek pourra alors relever tes écoutes.`
+    : r.since ? T`Écoutes relevées toutes les 10 minutes depuis le ${new Date(r.since * 1000).toLocaleDateString(LOCALE, { day: "numeric", month: "long", year: "numeric" })}, sur ce site et dans ton application. Avant cette date, seule la dernière écoute de chaque morceau est connue ; les autres ne comptent que dans « Toujours ».` : T`Le premier relevé arrive dans quelques minutes.`;
+  if (!r.listens) {
+    $("#stats").innerHTML = `<div class="card"><b>${T`Pas encore d'écoute sur cette période.`}</b><p class="hint" style="margin-bottom:0">${note}</p></div>` + priv;
+    return;
+  }
+  const lands = Object.keys(r.countries).filter(c => c !== "?").length;
+  $("#stats").innerHTML = (year ? yearCard(r) : "")
+    + `<div class="kpis">${[[num(r.listens), T`écoutes`], [spent(r.minutes), T`de musique`], [num(r.artists_n), T`artistes`], [num(lands), T`pays`]].map(([b, s]) => `<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join("")}</div>`
+    + mapCard(r) + `<div class="side">${timeCard(r)}${r.hours.flat().some(n => n) ? hoursCard(r) : ""}</div>`
+    + rankCard(T`🎤 Artistes`, r.artists.map(([name, n]) => ({ name, n })), (x, i, b) => `<button class="rank" data-find="${esc(x.name)}"><span class="i">${i + 1}</span><span class="tx"><b>${esc(x.name)}</b>${b}</span><span class="k">${num(x.n)}</span></button>`)
+    + rankCard(T`🎵 Morceaux`, r.tracks.slice(0, 10), (x, i, b) => `<button class="rank" data-play1="${esc(x.id)}"><span class="i">${i + 1}</span>${art(x.id, 96)}<span class="tx"><b>${esc(x.title)}</b><span>${esc(x.artist)}</span>${b}</span><span class="k">${num(x.n)}</span></button>`)
+    + rankCard(T`💿 Albums`, r.albums, (x, i, b) => `<button class="rank" data-find="${esc(x.name)}"><span class="i">${i + 1}</span>${art(x.id, 96, "💿")}<span class="tx"><b>${esc(x.name)}</b><span>${esc(x.artist)}</span>${b}</span><span class="k">${num(x.n)}</span></button>`)
+    + ((r.alike || []).length ? `<div class="card w3"><h3>${T`🤝 Goûts proches`}</h3>${r.alike.map(x => `<button class="rank" data-who="${esc(x.user)}"><span class="tx"><b>${esc(x.user)}</b><span>${T`En commun : ${esc(x.artists.join(", "))}`}</span></span><span class="k">${x.percent} %</span></button>`).join("")}</div>` : "")
+    + (r.recent.length ? `<div class="card w3"><h3>${T`🕘 Dernières écoutes`}</h3>${r.recent.slice(0, 8).map(x => `<button class="rank" data-play1="${esc(x.id)}">${art(x.id, 96)}<span class="tx"><b>${esc(x.title)}</b><span>${esc(x.artist)}</span></span><span class="k">${ago(x.ts)}</span></button>`).join("")}</div>` : "")
+    + priv + (mine ? `<div class="hint">${note}</div>` : "");
+}
+const songsOf = async ids => (await Promise.allSettled(ids.map(id => api("/api/music/song?id=" + encodeURIComponent(id))))).flatMap(x => x.status === "fulfilled" ? x.value.songs : []);
+$("#statsPane").addEventListener("click", async e => {
+  const b = e.target.closest("[data-period],[data-who],[data-cc],[data-play1],[data-find],#stPlay"); if (!b) return;
+  const d = b.dataset;
+  if (d.period) { ST.period = d.period; ST.cc = ""; loadStats(); }
+  else if (d.who) { ST.who = d.who; ST.cc = ""; loadStats(); }
+  else if (d.cc) { ST.cc = ST.cc === d.cc ? "" : d.cc; $("#stMap").outerHTML = mapCard(ST.r); }
+  else if (d.find) { document.querySelector('.tab[data-tab="play"]').click(); go({ k: "search", q: d.find }); }
+  else {
+    b.disabled = true;
+    try {
+      const list = await songsOf(d.play1 ? [d.play1] : ST.r.tracks.map(t => t.id));
+      if (list.length) playList(list, 0); else alert(T`Ce morceau n'est plus dans la bibliothèque.`);
+    } finally { b.disabled = false; }
+  }
+});
+/* La valeur touchée ou survolée s'écrit au-dessus du graphique */
+function readTip(e) {
+  const x = e.target.closest("[data-tip]"), box = e.target.closest("#stats .card"), was = $("#stats .at");
+  if (was && was !== x) { const out = was.closest(".card").querySelector(".read"); out.textContent = out.dataset.rest; was.classList.remove("at"); }
+  if (!x || x === was) return;
+  const out = box.querySelector(".read");
+  if (!out.dataset.rest) out.dataset.rest = out.textContent;
+  out.textContent = x.dataset.tip; x.classList.add("at");
+}
+$("#statsPane").addEventListener("pointerover", readTip);
+$("#statsPane").addEventListener("click", readTip);
+$("#statsPane").addEventListener("change", async e => {
+  if (e.target.id !== "stPublic") return;
+  try { await api("/api/stats/public", { body: { on: e.target.checked } }); } catch (err) { alert(err.message); }
+  loadStats();
+});
+
+/* ---- Admin : pays des artistes ---- */
+let ORIG = [];
+async function loadOrigins() {
+  const box = $("#origins"); if (!box) return;
+  try {
+    ORIG = (await api("/api/admin/origins")).artists;
+    if (!WORLD) WORLD = await (await fetch("/f/world.json")).json();
+  } catch (err) { box.innerHTML = `<div class="err">${esc(err.message)}</div>`; return; }
+  const lost = ORIG.filter(a => !a.country && !a.manual).slice(0, 12);
+  const all = [...Object.keys(WORLD.paths), ...Object.keys(WORLD.dots)].map(c => [c, land(c)]).sort((a, b) => a[1].localeCompare(b[1], LOCALE));
+  box.innerHTML = `<b>${T`🌍 Pays des artistes`}</b><div class="hint" style="margin-top:4px">${T`Pour la carte des statistiques. Lyrathek les demande à MusicBrainz ; corrige ici ceux qui manquent ou qui sont faux.`}</div>
+    ${lost.length ? `<div class="pills" style="margin-top:8px">${lost.map(a => `<button class="pill" data-cc data-artist="${esc(a.name)}">${esc(a.name)}</button>`).join("")}</div>` : ""}
+    <input id="orName" list="orList" placeholder="${T`Artiste`}" aria-label="${T`Artiste`}" autocomplete="off" style="margin-top:8px"><datalist id="orList">${ORIG.map(a => `<option value="${esc(a.name)}">`).join("")}</datalist>
+    <select id="orCountry" class="capsel" aria-label="${T`Pays`}" style="margin-top:8px;width:100%"><option value="">${T`Demander à MusicBrainz`}</option>${all.map(([c, l]) => `<option value="${c}">${esc(l)}</option>`).join("")}</select>
+    <div class="acts" style="margin-top:8px"><button class="btn small" id="orSave">${T`Enregistrer`}</button></div><div class="hint" id="orRes" role="status" style="margin-top:6px"></div>`;
+}
+function showOrigin() {
+  const a = ORIG.find(x => x.name === $("#orName").value.trim());
+  if (a) $("#orCountry").value = a.country || "";
+}
+$("#admin").addEventListener("input", e => { if (e.target.id === "orName") showOrigin(); });
+$("#admin").addEventListener("click", async e => {
+  const p = e.target.closest("[data-artist]");
+  if (p) { $("#orName").value = p.dataset.artist; showOrigin(); $("#orCountry").focus(); return; }
+  if (e.target.id !== "orSave") return;
+  const name = $("#orName").value.trim(), country = $("#orCountry").value;
+  try {
+    await api("/api/admin/origins", { body: { artist: name, country } });
+    await loadOrigins(); $("#orRes").textContent = country ? T`✅ ${name} : ${land(country)}` : T`✅ ${name} sera redemandé à MusicBrainz.`;
+  } catch (err) { $("#orRes").textContent = err.message; }
 });
 
 /* ---- Admin : playlists de fêtes ---- */

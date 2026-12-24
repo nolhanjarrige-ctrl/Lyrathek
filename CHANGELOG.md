@@ -1,3 +1,16 @@
+# 0.3.0
+
+Listening statistics, in a new Stats tab: top artists, songs and albums, world map of the artists, plays over
+time, listening hours, a review of each year, similar tastes. They count what is played on the site and in the
+apps, and stay private unless the account shows them. The administrator can correct an artist's country.
+On Proxmox, the `lyra` command now works right after `pct enter`.
+
+Les statistiques d'écoute, dans un nouvel onglet Stats : artistes, morceaux et albums les plus écoutés, carte du
+monde des artistes, écoutes au fil du temps, heures d'écoute, bilan de chaque année, goûts proches. Elles
+comptent ce qui est joué sur le site et dans les applications, et restent privées tant que le compte ne les
+montre pas. L'administrateur peut corriger le pays d'un artiste. Sur Proxmox, la commande `lyra` marche
+maintenant dès `pct enter`.
+
 # 0.2.0
 
 A player in the Listen tab: library, search, playlists, favourites, queue, shuffle and repeat. Automatic updates,
