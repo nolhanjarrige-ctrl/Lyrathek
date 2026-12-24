@@ -406,6 +406,8 @@ button.rank{cursor:pointer}
   #stats .kpis{grid-template-columns:repeat(4,1fr)}
   #stats .w4{grid-column:span 4}#stats .w3{grid-column:span 3}#stats .w2{grid-column:span 2}
   #stats .side{grid-column:span 2}
+  .year ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 24px}
+  .year li:nth-child(-n+3){border-top:0}
 }
 body.simple [data-full]{display:none!important}
 .dlwarn{border:1px solid rgba(255,216,135,.45);border-radius:12px;padding:10px 12px;margin:10px 0;font-size:15px}
