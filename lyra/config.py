@@ -123,6 +123,11 @@ PUBLIC_URL = _str("LYRA_PUBLIC_URL").rstrip("/")     # adresse du site
 LISTEN_URL = _str("LYRA_LISTEN_URL").rstrip("/")     # adresse de Navidrome pour les applis
 PLAYER_URL = _str("LYRA_PLAYER_URL", LISTEN_URL)     # lecteur web
 
+# --- Mises à jour de Lyrathek ------------------------------------------------
+AUTO_UPDATE = _bool("LYRA_AUTO_UPDATE", False)
+# Fichier où le programme de mise à jour note ce qu'il fait (vide = il n'y en a pas)
+UPDATER = Path(_str("LYRA_UPDATER")) if _str("LYRA_UPDATER") else None
+
 # --- Identification et téléchargement ----------------------------------------
 # Rien n'est téléchargé tant que l'administrateur ne l'a pas activé lui-même
 DOWNLOADS = _bool("LYRA_DOWNLOADS", False)

@@ -1,0 +1,31 @@
+# Mises à jour de Lyrathek depuis l'onglet Admin. À ajouter à la commande habituelle :
+#   docker compose -f compose.yaml -f compose.maj-auto.yaml up -d
+#
+# Un conteneur ne peut pas se remplacer lui-même : « updater » le fait pour lui. Il reçoit
+# l'accès à Docker, donc à tout le serveur. Il n'a pas de réseau, et le site ne peut lui
+# dire que deux choses : le réglage oui ou non, et « maintenant ».
+services:
+  lyra:
+    environment:
+      LYRA_UPDATER: /maj/update.json
+    volumes:
+      - maj:/maj:ro
+
+  updater:
+    image: docker:28-cli
+    restart: unless-stopped
+    network_mode: none
+    entrypoint: ["sh", "/updater.sh"]
+    init: true
+    volumes:
+      - ./docker/updater.sh:/updater.sh:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${DATA_DIR:-./data}:/data
+      - maj:/maj
+    logging:
+      options:
+        max-size: 1m
+        max-file: "2"
+
+volumes:
+  maj:

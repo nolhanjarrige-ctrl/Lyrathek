@@ -6,7 +6,7 @@ Demander, ranger et écouter sa musique, chez soi, avec [Navidrome](https://www.
 
 ![L'assistant de démarrage et la page de demande](docs/apercu.png)
 
-> Version 0.1, la première. Elle s'installe sur Proxmox avec un script, ou partout ailleurs avec Docker,
+> Version 0.2. Lyrathek s'installe sur Proxmox avec un script, ou partout ailleurs avec Docker,
 > et se règle dans le navigateur, en français ou en anglais.
 
 - [Installer sur Proxmox](#installer-sur-proxmox)
@@ -83,6 +83,11 @@ Dans la console du conteneur (ou `pct exec <numéro> -- lyra …` sur le serveur
 | `lyra restore <fichier>` | restaure une sauvegarde, même dans un conteneur neuf |
 | `lyra ytdlp` | met yt-dlp à jour tout de suite (il l'est aussi chaque nuit) |
 
+**Mises à jour automatiques :** coupées au départ, elles s'activent dans l'onglet Admin. Chaque nuit,
+Lyrathek demande à GitHub s'il y a une nouvelle version, vérifie son empreinte et l'installe. Les données
+sont sauvegardées avant, et l'ancienne version revient si la nouvelle ne démarre pas. Celle-là n'est
+alors plus proposée d'office. Activer ce réglage, c'est faire confiance aux versions publiées ici.
+
 Depuis le serveur Proxmox, `bash lyrathek-proxmox.sh update <numéro>` met à jour avec la version jointe
 au fichier. L'onglet Admin sauvegarde et restaure aussi les données de Lyrathek. Pour la supervision,
 `/api/status` répond 200 si tout va bien et 503 si Navidrome ou la musique manque.
@@ -124,7 +129,18 @@ dossier, un port ou le compte propriétaire des fichiers, copier
 YouTube refuse souvent les serveurs loués. L'assistant et l'onglet Admin testent les
 téléchargements ; le reste de Lyrathek marche sans eux.
 
-**Mettre à jour :** `git pull && docker compose pull && docker compose up -d`. Les données de Lyrathek sont
+**Mettre à jour tout seul :** ajouter `compose.maj-auto.yaml` à la commande, puis activer les mises à jour
+dans l'onglet Admin :
+
+```sh
+docker compose -f compose.yaml -f compose.maj-auto.yaml up -d
+```
+
+Ce fichier ajoute un petit conteneur qui remplace celui de Lyrathek. Il a accès à Docker, donc à tout le
+serveur : c'est pour cela qu'il n'est pas là d'office. Il faut Linux, et l'image publiée (une image
+construite sur place n'est pas remplacée). Navidrome et les fichiers `compose` ne changent pas.
+
+**Mettre à jour à la main :** `git pull && docker compose pull && docker compose up -d`. Les données de Lyrathek sont
 sauvegardées avant le premier démarrage de la nouvelle version. yt-dlp se met à jour seul chaque jour.
 
 **Revenir en arrière :** mettre `LYRA_IMAGE=ghcr.io/nolhanjarrige-ctrl/lyrathek:<version>` dans `.env`,
@@ -136,9 +152,12 @@ sauvegardées avant le premier démarrage de la nouvelle version. yt-dlp se met 
 
 ## Écouter
 
-Lyrathek n'a pas de lecteur : la musique s'écoute dans Navidrome (port 4533) ou dans une application
-Subsonic, avec le même identifiant et le même mot de passe. L'adresse à donner à l'application est celle
-de Navidrome, pas celle de Lyrathek. Pour écouter hors de chez soi, il faut un accès HTTPS ou un VPN.
+L'onglet Écouter du site est un lecteur : bibliothèque, recherche, playlists, favoris, file de lecture, et
+commandes sur l'écran verrouillé du téléphone. Playlists et favoris sont ceux de Navidrome.
+
+Pour écouter sans réseau, il faut une application Subsonic, avec le même identifiant et le même mot de
+passe. L'adresse à lui donner est celle de Navidrome (port 4533), pas celle de Lyrathek. Pour écouter hors
+de chez soi, il faut un accès HTTPS ou un VPN.
 
 Les autres personnes s'inscrivent avec un code d'invitation, créé dans l'onglet Admin.
 
@@ -155,7 +174,8 @@ Les autres personnes s'inscrivent avec un code d'invitation, créé dans l'ongle
 
 ## Vie privée
 
-Lyrathek n'envoie aucune donnée au projet et ses pages ne chargent ni police ni script d'un autre site.
+Lyrathek n'envoie aucune donnée au projet : il demande seulement à GitHub le numéro de la dernière version,
+si les mises à jour automatiques sont actives ou quand l'administrateur la cherche. Ses pages ne chargent ni police ni script d'un autre site.
 Les petites images des résultats viennent, elles, de YouTube et de Deezer.
 Pour faire son travail, le serveur interroge YouTube et YouTube Music, Shazam (l'empreinte du son à
 reconnaître), les sites des liens collés, et des services de pochettes et de paroles. `LYRA_LYRICS=0`
@@ -202,6 +222,8 @@ Tous les réglages sont décrits dans [lyra.env.example](lyra.env.example).
 | `setup.py`, `setup.html` | l'assistant de démarrage |
 | `pace.py` | accord pour télécharger, limites par heure et pauses |
 | `i18n.py`, `locales/` | les langues : le français est dans le code, les autres dans `locales/` |
+| `player.py` | le lecteur : la bibliothèque et le son, demandés à Navidrome |
+| `updates.py` | mises à jour, avec `install/lyra auto-update` ou `docker/updater.sh` |
 | `web.py`, `web.html` | le site, la file d'attente, les tâches de nuit |
 | `playlists.py`, `fetes.py`, `playlist_cover.py` | playlists importées, automatiques, de fêtes, et leurs pochettes |
 | `smart_search.py`, `shazam_id.py`, `title_tidy.py`, `cover_art.py`, `lyrics.py` | recherche, reconnaissance, titres, pochettes, paroles |

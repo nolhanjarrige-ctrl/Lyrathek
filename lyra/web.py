@@ -8,9 +8,11 @@ messages de chaque compte et les tâches de fond.
 Connexion : le compte Navidrome, vérifié auprès de Navidrome.
 """
 import base64
+import functools
 import hashlib
 import hmac
 import html
+import http.client
 import io
 import ipaddress
 import json
@@ -35,8 +37,8 @@ from pathlib import Path
 from mutagen import File as MutagenFile
 from mutagen import MutagenError
 
-from . import (__version__, backup, config, core, db, files, i18n, library, navidrome, pace,
-               playlist_cover)
+from . import (__version__, backup, config, core, db, files, i18n, library, navidrome, pace, player,
+               playlist_cover, updates)
 from .i18n import tr
 from . import fetes as FT            # playlists de fêtes
 from . import playlists as PL        # import, suivi et playlists automatiques
@@ -1129,8 +1131,8 @@ def welcome(user):
                       user=user, server=server, playlist_name=PLAYLIST_NAME))
 
 
-def user_call(user, endpoint, **params):
-    """Appel Subsonic AU NOM du compte (jeton gardé à la connexion)."""
+def user_url(user, endpoint, **params):
+    """Adresse d'un appel Subsonic AU NOM du compte (jeton gardé à la connexion)."""
     tok = TOKENS.data.get(user)
     if not tok:
         raise PermissionError(tr("pas de jeton (reconnexion nécessaire)"))
@@ -1141,8 +1143,11 @@ def user_call(user, endpoint, **params):
     for k, v in params.items():
         for x in (v if isinstance(v, (list, tuple)) else [v]):
             items.append((k, x))
-    url = f"{config.NAVIDROME_URL}/rest/{endpoint}?{urllib.parse.urlencode(items)}"
-    with urllib.request.urlopen(url, timeout=20) as r:
+    return f"{config.NAVIDROME_URL}/rest/{endpoint}?{urllib.parse.urlencode(items)}"
+
+
+def user_call(user, endpoint, **params):
+    with urllib.request.urlopen(user_url(user, endpoint, **params), timeout=20) as r:
         res = json.loads(r.read().decode("utf-8"))["subsonic-response"]
     if res.get("status") != "ok":
         err = res.get("error") or {}
@@ -2814,7 +2819,7 @@ def recent_view(user):
         out.append({"id": e["id"], "artist": e.get("artist"),
                     "title": e.get("title"), "ago": core._ago(e["ts"]),
                     "name": e.get("user"), "mine": mine,
-                    "status": added_status(e)})
+                    "status": added_status(e), "sid": (TRACK.data.get(e["id"]) or {}).get("sid")})
     return out[:30]
 
 
@@ -2854,7 +2859,7 @@ def admin_view():
     busy = busy_info("")
     return {"users": out, "queue": WORK.waiting(),
             "running": _STATE["current"], "busy": busy["busy"], "fetes": fetes_view(),
-            "downloads": downloads_view(),
+            "downloads": downloads_view(), "updates": updates.view(),
             "backups": backup.listing()}
 
 
@@ -2927,7 +2932,7 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "LyraWeb"
 
     def log_message(self, fmt, *args):     # journal plus sobre
-        if not self.path.startswith(("/api/feed", "/api/preview", "/api/status")):
+        if not self.path.startswith(("/api/feed", "/api/preview", "/api/status", "/api/music/")):
             print(f"[web] {self.client_ip()} {fmt % args}", flush=True)
 
     def client_ip(self):
@@ -3066,6 +3071,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, suggest(user, q))
         if path == "/api/preview":
             return self.api_preview(user)
+        if path.startswith("/api/music/"):
+            return self.api_music(user, path.removeprefix("/api/music/"))
         if path == "/api/key":
             return self._send(200, {"key": key_of(user)})
         if path == "/api/admin":
@@ -3113,6 +3120,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.api_listen(user)
             if path == "/api/upload":
                 return self.api_upload(user)
+            if path in ("/api/music/star", "/api/music/heard"):
+                b = self._json_body()
+                act = player.star if path.endswith("star") else player.heard
+                try:
+                    act(functools.partial(user_call, user), str(b.get("id") or "")[:100], bool(b.get("on")))
+                except (OSError, RuntimeError) as e:
+                    return self._music_error(user, e)
+                return self._send(200, {"ok": True})
             if path == "/api/prefs":
                 b = self._json_body()
                 new = {}
@@ -3129,6 +3144,10 @@ class Handler(BaseHTTPRequestHandler):
                     why = core.test_download()
                     return self._send(200, {"ok": not why, "why": why})
                 return self.api_downloads(user, bool(self._json_body().get("on")))
+            if path in ("/api/admin/updates", "/api/admin/updates/check", "/api/admin/updates/now"):
+                if user not in WEB_ADMINS:
+                    return self._send(403, {"error": tr("réservé aux admins")})
+                return self.api_updates(user, path.rsplit("/", 1)[1])
             if path in ("/api/admin/backup", "/api/admin/restore"):
                 if user not in WEB_ADMINS:
                     return self._send(403, {"error": tr("réservé aux admins")})
@@ -3495,17 +3514,46 @@ class Handler(BaseHTTPRequestHandler):
         threading.Timer(1, lambda: os.execv(
             sys.executable, [sys.executable, *sys.orig_argv[1:]])).start()
 
-    def api_downloads(self, user, on):
-        """L'administrateur active ou coupe les téléchargements."""
-        if config.fixed("LYRA_DOWNLOADS"):
-            return self._send(409, {"error": tr("Ce réglage est imposé par la variable "
-                                                "LYRA_DOWNLOADS du serveur.")})
+    def _switch(self, key, on):
+        """Écrit un réglage oui/non. False : refusé, et la réponse est déjà partie."""
+        if config.fixed(key):
+            self._send(409, {"error": tr("Ce réglage est imposé par la variable {key} du serveur.", key=key)})
+            return False
         try:
-            config.save({"LYRA_DOWNLOADS": "1" if on else "0"})
+            config.save({key: "1" if on else "0"})
         except OSError as e:
             print(f"[web] réglages non écrits : {e}", flush=True)
-            return self._send(500, {"error": tr("Lyrathek n'a pas le droit d'écrire dans {file}.",
-                                                file=config.CONFIG_FILE)})
+            self._send(500, {"error": tr("Lyrathek n'a pas le droit d'écrire dans {file}.",
+                                         file=config.CONFIG_FILE)})
+            return False
+        return True
+
+    def api_updates(self, user, what):
+        """Mises à jour : réglage, recherche d'une version, demande d'installation."""
+        if what == "check":
+            try:
+                version = updates.latest()
+            except OSError as e:
+                print(f"[web] dernière version inconnue : {e}", flush=True)
+                return self._send(502, {"error": tr("GitHub ne répond pas. Réessaie plus tard.")})
+            return self._send(200, {"latest": version, "newer": updates.newer(version)})
+        if not updates.view()["can"]:
+            return self._send(409, {"error": tr("Lyrathek ne peut pas se mettre à jour tout seul ici.")})
+        if what == "now":
+            updates.ask()
+            print(f"[web] mise à jour demandée par {user}", flush=True)
+        else:
+            on = bool(self._json_body().get("on"))
+            if not self._switch("LYRA_AUTO_UPDATE", on):
+                return None
+            config.AUTO_UPDATE = on
+            print(f"[web] mises à jour automatiques {'activées' if on else 'coupées'} par {user}", flush=True)
+        return self._send(200, updates.view())
+
+    def api_downloads(self, user, on):
+        """L'administrateur active ou coupe les téléchargements."""
+        if not self._switch("LYRA_DOWNLOADS", on):
+            return None
         config.DOWNLOADS = on
         print(f"[web] téléchargements {'activés' if on else 'coupés'} par {user}", flush=True)
         return self._send(200, downloads_view())
@@ -3550,6 +3598,50 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "private, max-age=3600")
         self.end_headers()
         self.wfile.write(body)
+
+    def _music_error(self, user, e):
+        if user not in TOKENS.data:                  # jamais eu, ou mot de passe changé
+            return self._send(409, {"error": tr("Reconnecte-toi une fois pour écouter ta musique ici."),
+                                    "relogin": True})
+        print(f"[lecteur] {user} : {str(e)[:200]}", flush=True)
+        return self._send(502, {"error": tr("Navidrome ne répond pas, ou ne trouve plus ce morceau.")})
+
+    def api_music(self, user, kind):
+        """Le lecteur : une vue de la bibliothèque, une pochette ou le son d'un morceau."""
+        q = {k: v[0][:200] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).items()}
+        try:
+            if view := player.VIEWS.get(kind):
+                return self._send(200, view(functools.partial(user_call, user), q))
+            if kind not in ("stream", "cover"):
+                return self._send(404, {"error": tr("introuvable")})
+            endpoint, params = player.media(kind, q)
+            req = urllib.request.Request(user_url(user, endpoint, **params), headers={
+                k: self.headers[k] for k in ("Range", "If-Range") if self.headers.get(k)})
+            up = urllib.request.urlopen(req, timeout=60)
+        except (KeyError, ValueError):
+            return self._send(400, {"error": tr("introuvable")})
+        except urllib.error.HTTPError as e:
+            if e.code != 416:
+                return self._music_error(user, e)
+            up = e                                   # fin du morceau déjà atteinte
+        except (OSError, RuntimeError) as e:
+            return self._music_error(user, e)
+        with up:
+            ctype = up.headers.get("Content-Type") or ""
+            wanted = ("image/",) if kind == "cover" else ("audio/", "video/", "application/ogg")
+            if up.status != 416 and (not ctype.startswith(wanted) or "svg" in ctype):
+                return self._music_error(user, RuntimeError(up.read(300).decode("utf-8", "replace")))
+            self.send_response(up.status)
+            for k in ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified"):
+                if up.headers.get(k):
+                    self.send_header(k, up.headers[k])
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "private, max-age=" + ("604800" if kind == "cover" else "3600"))
+            self.end_headers()
+            try:
+                shutil.copyfileobj(up, self.wfile, 64 * 1024)
+            except (OSError, http.client.HTTPException):
+                self.close_connection = True         # morceau passé, page fermée
 
     def _own_item(self, user, mid):
         for it in feed_view(user):

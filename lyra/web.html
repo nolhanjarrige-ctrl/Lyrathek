@@ -305,6 +305,57 @@ code{background:rgba(5,6,15,.6);border:1px solid var(--line);border-radius:6px;p
 #menu{position:absolute;right:0;top:calc(100% - 4px);z-index:30;background:var(--card-solid);min-width:240px}
 @media (max-width:370px){.tab{font-size:13px;padding:10px 3px;min-width:0}}
 @media (max-width:560px){.tools{flex-wrap:wrap}.tools .btn{flex:1 1 40%}}
+/* ---- Lecteur ---- */
+body.music{--pb:calc(66px + env(safe-area-inset-bottom))}
+body.music .wrap{padding-bottom:var(--pb)}
+body.music .composer{bottom:var(--pb);padding-bottom:12px}
+.libbar{display:flex;gap:8px;align-items:center}
+.libnav{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}
+.libnav button{flex:none;border:1px solid var(--line);background:none;color:var(--muted);font:600 14px Inter,sans-serif;padding:8px 12px;border-radius:999px;cursor:pointer}
+.libnav button.on{color:var(--txt);background:rgba(139,124,255,.2);border-color:rgba(139,124,255,.45)}
+#libBody{margin-top:10px;min-height:120px}
+#libBody h2,.sheetTitle .tx b{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:22px;margin:0;line-height:1.2;overflow-wrap:anywhere}
+#libBody h3{font-size:16px;margin:18px 0 8px}
+.art{display:grid;place-items:center;object-fit:cover;background:#1b2045;border-radius:10px;font-size:22px;overflow:hidden}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px 12px}
+.tiles.line{display:flex;overflow-x:auto;padding-bottom:6px;scrollbar-width:thin}
+.tiles.line .tile{flex:0 0 130px}
+.tile{display:block;min-width:0;text-align:left;background:none;border:0;padding:0;color:var(--txt);font:inherit;cursor:pointer}
+.tile .art{width:100%;aspect-ratio:1;height:auto;font-size:40px;margin-bottom:6px}
+.tile b,.tile>span:not(.art),.tx b,.tx>span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile b{font-size:14.5px;font-weight:600}.tile>span:not(.art),.tx>span{font-size:13px;color:var(--muted)}
+.tx{min-width:0;flex:1}.tx b{font-weight:600;font-size:15.5px;line-height:1.3}
+.libhead{display:flex;gap:14px;align-items:center}
+.libhead .art{width:110px;height:110px;flex:none;font-size:40px}
+.acts2{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 6px}
+.song{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line);padding:5px 0}
+.song:last-child{border-bottom:0}
+.song.on b{color:var(--star)}
+.spick{display:flex;align-items:center;gap:12px;flex:1;min-width:0;text-align:left;background:none;border:0;padding:2px;color:var(--txt);font:inherit;cursor:pointer}
+.spick .art{width:46px;height:46px;flex:none}
+.sbtn{flex:none;min-width:40px;height:40px;border:0;border-radius:10px;background:none;color:var(--muted);font-size:20px;cursor:pointer;padding:0}
+.sbtn.lit{color:var(--magenta)}
+.sbtn[aria-pressed=true]{background:rgba(139,124,255,.35)}
+.libbar .sbtn{font-size:28px;color:var(--txt)}
+:is(.spick,.tile,.sbtn,.play,.libnav button):focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+#now{position:fixed;left:0;right:0;bottom:0;z-index:11;display:flex;align-items:center;gap:8px;padding:8px max(12px,calc(50vw - 620px)) calc(8px + env(safe-area-inset-bottom));
+  background:rgba(18,22,49,.98);border-top:1px solid var(--line);cursor:pointer}
+#nowProg{position:absolute;left:0;top:-1px;height:2px;width:0;background:var(--star)}
+#sheet{width:min(460px,100vw);max-width:none;max-height:100dvh;height:min(820px,100dvh);border:1px solid var(--line);border-radius:var(--radius);background:var(--card-solid);color:var(--txt);padding:16px 20px calc(16px + env(safe-area-inset-bottom));overflow-y:auto}
+#sheet::backdrop{background:rgba(5,6,15,.8)}
+#sheetClose{display:block;margin-left:auto}
+#sheetArt .art{width:min(280px,60vw,38dvh);height:auto;aspect-ratio:1;margin:0 auto 16px;font-size:80px;border-radius:16px}
+#sheetArt img.art{display:block}
+.sheetTitle{display:flex;align-items:center;gap:8px}
+#sheet input[type=range]{padding:0;height:26px;border:0;background:none;box-shadow:none;accent-color:var(--star)}
+.times{display:flex;justify-content:space-between}
+.ctl{display:flex;align-items:center;justify-content:space-between;margin:10px 0}
+.play.big{width:62px;height:62px;font-size:20px}
+.vol{display:flex;align-items:center;gap:8px;margin:0 0 6px}
+@media (hover:none){.vol{display:none}}
+#appGuide{margin-top:14px}
+#appGuide>summary{cursor:pointer;font-weight:600}
+@media (max-width:420px){.song .dur{display:none}}
 body.simple [data-full]{display:none!important}
 .dlwarn{border:1px solid rgba(255,216,135,.45);border-radius:12px;padding:10px 12px;margin:10px 0;font-size:15px}
 </style>
@@ -391,7 +442,7 @@ body.simple [data-full]{display:none!important}
     <div id="guideHome">
     <section class="guide" aria-label="[[Écouter Lyrathek]]">
       <h2 class="gtitle" id="guideTitle">[[Écouter Lyrathek en 3 étapes]]</h2>
-      <p class="hint gsub" id="guideSub">[[Une fois ton compte créé, la musique s'écoute dans une application.]]</p>
+      <p class="hint gsub" id="guideSub">[[Une fois ton compte créé, la musique s'écoute sur ce site ou dans une application.]]</p>
 
       <div class="step"><div class="node">1</div><div class="card">
         <h3>[[Installe l'application]]</h3>
@@ -485,7 +536,15 @@ body.simple [data-full]{display:none!important}
       </aside>
     </div>
 
-    <div id="playPane" class="hidden"></div>
+    <div id="playPane" class="hidden">
+      <div class="card" id="lib">
+        <div class="libbar"><button class="sbtn hidden" id="libBack" aria-label="[[Retour]]">‹</button>
+          <input id="libQ" type="search" placeholder="[[Chercher dans ta bibliothèque]]" aria-label="[[Chercher dans ta bibliothèque]]" autocomplete="off"></div>
+        <div class="libnav"><button data-lib="home">[[Accueil]]</button><button data-lib="albums">[[Albums]]</button><button data-lib="artists">[[Artistes]]</button><button data-lib="starred">[[Favoris]]</button><button id="libMix">🔀 [[Au hasard]]</button></div>
+        <div id="libBody"></div>
+      </div>
+      <details class="card" id="appGuide"><summary>[[📱 Écouter dans une application]]</summary></details>
+    </div>
 
     <div id="adminPane" class="hidden">
       <div id="admin"></div>
@@ -526,6 +585,27 @@ body.simple [data-full]{display:none!important}
     </div>
   </section>
 </div>
+
+<!-- Lecteur -->
+<div id="now" class="hidden" role="region" aria-label="[[Lecteur]]">
+  <button class="spick" aria-label="[[Ouvrir le lecteur]]"><span id="nowArt"></span><span class="tx"><b data-now="title"></b><span data-now="artist"></span></span></button>
+  <button class="play" data-pp>▶</button>
+  <button class="play" data-next aria-label="[[Morceau suivant]]">⏭</button>
+  <span id="nowProg"></span>
+</div>
+<dialog id="sheet" aria-label="[[Lecteur]]">
+  <button class="sbtn" id="sheetClose" aria-label="[[Fermer]]">✕</button>
+  <div id="sheetArt"></div>
+  <div class="sheetTitle"><div class="tx"><b data-now="title"></b><span data-now="artist"></span></div><button class="sbtn" id="nowStar">♡</button></div>
+  <input type="range" id="seek" min="0" max="1000" value="0" aria-label="[[Position dans le morceau]]">
+  <div class="times hint"><span id="tNow">0:00</span><span id="tEnd">0:00</span></div>
+  <div class="ctl"><button class="sbtn" id="shuf" aria-label="[[Lecture aléatoire]]">🔀</button><button class="play" id="prevBtn" aria-label="[[Morceau précédent]]">⏮</button>
+    <button class="play big" data-pp>▶</button><button class="play" data-next aria-label="[[Morceau suivant]]">⏭</button><button class="sbtn" id="rep">🔁</button></div>
+  <label class="vol">🔈<input type="range" id="vol" min="0" max="100" value="100" aria-label="[[Volume]]">🔊</label>
+  <div class="err" id="nowErr" role="status"></div>
+  <b>[[File de lecture]]</b>
+  <div id="queue"></div>
+</dialog>
 
 <!-- Écoute (Shazam) -->
 <div id="rec">
@@ -603,15 +683,15 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") menu(false);
 
 /* Le guide « Écouter » : sur l'accueil, puis dans son onglet une fois connecté */
 function placeGuide(inApp) {
-  $(inApp ? "#playPane" : "#guideHome").append($(".guide"));
-  $("#guideTitle").textContent = inApp ? T`Écouter ta musique` : T`Écouter Lyrathek en 3 étapes`;
-  $("#guideSub").textContent = inApp ? T`Dans le navigateur, ou dans une application sur ton téléphone.`
-                                     : T`Une fois ton compte créé, la musique s'écoute dans une application.`;
+  $(inApp ? "#appGuide" : "#guideHome").append($(".guide"));
+  $("#guideTitle").textContent = inApp ? T`En 3 étapes` : T`Écouter Lyrathek en 3 étapes`;
+  $("#guideSub").textContent = inApp ? T`Pour écouter sans réseau, ou depuis une autre application que le navigateur.`
+                                     : T`Une fois ton compte créé, la musique s'écoute sur ce site ou dans une application.`;
 }
 
 /* ---- Écrans ---- */
 function showLogin() {
-  me = null; stopPoll(); lastSig = ""; lastCount = -1;
+  me = null; closePlayer(); stopPoll(); lastSig = ""; lastCount = -1;
   $("#app").classList.add("hidden"); $("#topbar").classList.add("hidden");
   $("#login").classList.remove("hidden");
   menu(false); placeGuide(false);
@@ -623,7 +703,7 @@ function showApp() {
   placeGuide(true);
   // le code d'invitation n'a plus rien à faire dans l'adresse
   if (location.search) history.replaceState(null, "", location.pathname);
-  refresh(); startPoll(); loadMe();
+  refresh(); startPoll(); loadMe(); loadQueue();
   setTimeout(sendShared, 300);
 }
 function authTab(which) {
@@ -667,6 +747,7 @@ document.querySelectorAll(".tab[data-tab]").forEach(t => t.addEventListener("cli
   $("#playPane").classList.toggle("hidden", tab !== "play");
   $("#adminPane").classList.toggle("hidden", tab !== "admin");
   if (tab === "recent") loadRecent();
+  if (tab === "play") lib(history.state && history.state.lib, !!LISTS.length);
   if (tab === "feed") { sideT = 0; loadSide(); }
   if (tab === "admin") loadAdmin();
 }));
@@ -1116,6 +1197,7 @@ async function startRec() {
     const type = (recorder.mimeType || mime || "audio/webm");
     await upload(new Blob(chunks, { type }), type);
   };
+  snd.pause();                                                  // ne pas reconnaître sa propre musique
   recCancelled = false;
   recorder.start(1000);
   $("#rec").classList.add("on");
@@ -1133,6 +1215,301 @@ function stopRec(cancel) {
   clearTimeout(recTimer);
   if (recorder && recorder.state !== "inactive") recorder.stop();
   else $("#rec").classList.remove("on");
+}
+
+/* ---- Lecteur : la bibliothèque de Navidrome, jouée dans la page ---- */
+const snd = new Audio(); snd.preload = "auto";
+const Q = { list: [], i: -1, base: null, repeat: "", at: 0 };   // base : l'ordre d'origine, si mélangé
+let LISTS = [], libN = 0, libMore = null, mp3 = false, fails = 0, counted = false, dragging = false;
+const cur = () => Q.list[Q.i];
+const mmss = s => { s = Math.max(0, Math.floor(s || 0)); const m = Math.floor(s / 60);
+  return (m >= 60 ? Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0") : m) + ":" + String(s % 60).padStart(2, "0"); };
+const artUrl = (id, size) => `/api/music/cover?id=${encodeURIComponent(id)}&size=${size}`;
+const art = (id, size, icon = "🎵") => id ? `<img class="art" src="${esc(artUrl(id, size))}" alt="" loading="lazy" data-icon="${icon}">` : `<span class="art">${icon}</span>`;
+document.addEventListener("error", e => {                       // pochette absente
+  if (!e.target.dataset || !e.target.dataset.icon) return;
+  const s = document.createElement("span"); s.className = "art"; s.textContent = e.target.dataset.icon; e.target.replaceWith(s);
+}, true);
+
+function saveQueue() {
+  if (!me) return;
+  const from = Math.max(0, Q.i - 50);
+  try { localStorage.setItem("lyraQueue", JSON.stringify({ user: me, list: Q.list.slice(from, from + 500), i: Q.i - from, repeat: Q.repeat, at: snd.currentTime || Q.at })); } catch (e) {}
+}
+function loadQueue() {
+  if (Q.list.length) return;
+  try {
+    const s = JSON.parse(localStorage.getItem("lyraQueue") || "null");
+    if (s && s.user === me && s.list[s.i]) { Q.list = s.list; Q.i = s.i; Q.repeat = s.repeat; Q.at = s.at || 0; drawNow(); }
+  } catch (e) {}
+}
+function closePlayer() {
+  snd.pause(); snd.removeAttribute("src"); snd.load();
+  Q.list = []; Q.i = -1; Q.base = null; Q.at = 0; sheet(false); drawNow();
+  LISTS = []; $("#libBody").innerHTML = ""; $("#libQ").value = "";
+}
+function playList(list, i, mixed) {
+  Q.base = null; Q.list = list.slice(); fails = 0;
+  if (mixed) { shuffle(true); i = 0; }
+  playAt(i);
+}
+function shuffle(on) {
+  const now = cur();
+  if (on) {
+    Q.base = Q.list.slice();
+    const rest = Q.list.filter((s, k) => k !== Q.i || !now);
+    for (let k = rest.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [rest[k], rest[j]] = [rest[j], rest[k]]; }
+    Q.list = now ? [now, ...rest] : rest; if (now) Q.i = 0;
+  } else if (Q.base) {
+    Q.list = Q.base; Q.base = null; Q.i = Math.max(0, Q.list.indexOf(now));
+  }
+}
+function load(at) {
+  Q.at = at || 0; counted = false;
+  snd.src = `/api/music/stream?id=${encodeURIComponent(cur().id)}${mp3 ? "&mp3=1" : ""}`;
+}
+function playAt(i, at) {
+  if (!Q.list[i]) return;
+  Q.i = i; mp3 = false; load(at); start(); drawNow(); saveQueue();
+  api("/api/music/heard", { body: { id: cur().id } }).catch(() => {});
+}
+function start() {
+  if (playKey) stopPlay();                                      // un extrait en cours
+  if (!snd.getAttribute("src")) load(Q.at);
+  snd.play().catch(() => {});
+}
+function toggle() { if (cur()) snd.paused ? start() : snd.pause(); }
+function next(auto) {
+  if (auto && Q.repeat === "one") { playAt(Q.i); return; }
+  if (Q.i + 1 < Q.list.length) playAt(Q.i + 1);
+  else if (Q.repeat === "all") playAt(0);
+  else if (auto) { load(0); drawNow(); }
+}
+function prev() { if (snd.currentTime > 4 || Q.i < 1) { snd.currentTime = 0; Q.at = 0; } else playAt(Q.i - 1); }
+const long = () => Number.isFinite(snd.duration) && snd.duration > 0 ? snd.duration : (cur() || {}).duration || 0;
+
+snd.addEventListener("loadedmetadata", () => { if (Q.at && Number.isFinite(snd.duration)) snd.currentTime = Q.at; Q.at = 0; });
+snd.addEventListener("playing", () => { fails = 0; drawPlay(); });
+snd.addEventListener("play", drawPlay);
+snd.addEventListener("pause", () => { drawPlay(); saveQueue(); });
+snd.addEventListener("waiting", drawPlay);
+snd.addEventListener("ended", () => next(true));
+snd.addEventListener("error", async () => {
+  if (!snd.getAttribute("src") || !cur()) return;
+  if (!mp3) { mp3 = true; load(Q.at); snd.play().catch(() => {}); return; }   // format inconnu du navigateur
+  snd.removeAttribute("src"); snd.load(); drawPlay();
+  let why = T`Ce morceau ne peut pas être lu.`;
+  try { await api("/api/music/song?id=" + encodeURIComponent(cur().id)); } catch (err) { why = err.message; }
+  if (!me) return;
+  $("#nowErr").textContent = why;
+  if (++fails < 3 && Q.i + 1 < Q.list.length) next(false);
+});
+snd.addEventListener("timeupdate", () => {
+  const t = snd.currentTime, d = long();
+  if (!dragging) { $("#seek").value = d ? t / d * 1000 : 0; $("#tNow").textContent = mmss(t); }
+  $("#nowProg").style.width = (d ? Math.min(100, t / d * 100) : 0) + "%";
+  if (!counted && d && t > Math.min(d / 2, 240)) {
+    counted = true;
+    api("/api/music/heard", { body: { id: cur().id, on: true } }).catch(() => {});
+  }
+});
+snd.addEventListener("durationchange", drawTimes);
+window.addEventListener("pagehide", saveQueue);
+player.addEventListener("play", () => snd.pause());
+
+function drawTimes() {
+  $("#tEnd").textContent = mmss(long());
+  $("#seek").disabled = !!snd.getAttribute("src") && snd.readyState > 0 && !Number.isFinite(snd.duration);
+}
+function drawPlay() {
+  const on = !snd.paused, wait = on && snd.readyState < 3;
+  document.querySelectorAll("[data-pp]").forEach(b => { b.textContent = on ? "❚❚" : "▶"; b.classList.toggle("load", wait);
+    b.setAttribute("aria-label", on ? T`Pause` : T`Lecture`); });
+  if (on) $("#nowErr").textContent = "";
+  if (navigator.mediaSession) navigator.mediaSession.playbackState = !cur() ? "none" : on ? "playing" : "paused";
+  markSongs();
+}
+function markSongs() {
+  const id = (cur() || {}).id;
+  document.querySelectorAll(".song").forEach(x => x.classList.toggle("on", x.dataset.id === id));
+}
+function drawNow() {
+  const s = cur();
+  document.body.classList.toggle("music", !!s);
+  $("#now").classList.toggle("hidden", !s);
+  if (!s) { drawPlay(); return; }
+  $("#nowArt").innerHTML = art(s.cover, 96); $("#sheetArt").innerHTML = art(s.cover, 600);
+  document.querySelectorAll("[data-now=title]").forEach(x => x.textContent = s.title);
+  document.querySelectorAll("[data-now=artist]").forEach(x => x.textContent = s.artist);
+  drawStar(s); drawTimes(); drawPlay();
+  $("#tNow").textContent = mmss(Q.at); $("#seek").value = s.duration ? Q.at / s.duration * 1000 : 0;
+  $("#nowProg").style.width = (s.duration ? Q.at / s.duration * 100 : 0) + "%";
+  $("#shuf").setAttribute("aria-pressed", Q.base ? "true" : "false");
+  $("#rep").setAttribute("aria-pressed", Q.repeat ? "true" : "false");
+  $("#rep").textContent = Q.repeat === "one" ? "🔂" : "🔁";
+  $("#rep").setAttribute("aria-label", Q.repeat === "one" ? T`Répéter ce morceau` : Q.repeat ? T`Répéter la liste` : T`Ne pas répéter`);
+  if ($("#sheet").open) drawQueue();
+  if (navigator.mediaSession && window.MediaMetadata) {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: s.title, artist: s.artist, album: s.album,
+      artwork: s.cover ? [{ src: location.origin + artUrl(s.cover, 300), sizes: "300x300" }] : [] });
+  }
+}
+function drawStar(s) {
+  $("#nowStar").textContent = s.star ? "♥" : "♡"; $("#nowStar").classList.toggle("lit", s.star);
+  $("#nowStar").setAttribute("aria-label", s.star ? T`Retirer des favoris` : T`Ajouter aux favoris`);
+}
+function drawQueue() {
+  const from = Math.max(0, Q.i - 3);
+  $("#queue").innerHTML = Q.list.slice(from, from + 100).map((s, k) => songHtml(s, "q", from + k)).join("");
+  markSongs();
+}
+function sheet(open) {
+  const d = $("#sheet");
+  if (open && !d.open) { d.showModal(); drawQueue(); }
+  if (!open && d.open) d.close();
+}
+if (navigator.mediaSession) {
+  const on = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) {} };
+  on("play", start); on("pause", () => snd.pause()); on("nexttrack", () => next(false)); on("previoustrack", prev);
+  on("seekto", d => { if (d.seekTime !== undefined) snd.currentTime = d.seekTime; });
+}
+async function setStar(s, on) {
+  s.star = on;
+  for (const x of [...Q.list, ...LISTS.flat()]) if (x.id === s.id) x.star = on;
+  document.querySelectorAll(".song").forEach(x => { if (x.dataset.id === s.id) x.querySelector("[data-star]").outerHTML = starHtml(s); });
+  if (cur() && cur().id === s.id) drawStar(s);
+  try { await api("/api/music/star", { body: { id: s.id, on } }); }
+  catch (err) { alert(err.message); if (s.star === on) { s.star = !on; drawNow(); lib(history.state && history.state.lib, true); } }
+}
+
+/* Les boutons du lecteur */
+$("#now").addEventListener("click", e => { if (!e.target.closest("button[data-pp],button[data-next]")) sheet(true); });
+$("#sheet").addEventListener("click", e => { if (e.target === $("#sheet")) sheet(false); });
+$("#sheetClose").addEventListener("click", () => sheet(false));
+document.querySelectorAll("[data-pp]").forEach(b => b.addEventListener("click", toggle));
+document.querySelectorAll("[data-next]").forEach(b => b.addEventListener("click", () => next(false)));
+$("#prevBtn").addEventListener("click", prev);
+$("#shuf").addEventListener("click", () => { shuffle(!Q.base); drawNow(); saveQueue(); });
+$("#rep").addEventListener("click", () => { Q.repeat = { "": "all", all: "one", one: "" }[Q.repeat]; drawNow(); saveQueue(); });
+$("#nowStar").addEventListener("click", () => setStar(cur(), !cur().star));
+$("#seek").addEventListener("input", () => { dragging = true; $("#tNow").textContent = mmss($("#seek").value / 1000 * long()); });
+$("#seek").addEventListener("change", () => {
+  const t = $("#seek").value / 1000 * long(); dragging = false;
+  if (snd.readyState > 0) snd.currentTime = t; else Q.at = t;
+});
+$("#vol").addEventListener("input", () => { snd.volume = $("#vol").value / 100; try { localStorage.setItem("lyraVol", $("#vol").value); } catch (e) {} });
+try { $("#vol").value = localStorage.getItem("lyraVol") || 100; snd.volume = $("#vol").value / 100; } catch (e) {}
+document.addEventListener("keydown", e => {
+  if (e.key !== " " || !cur() || e.target.closest("input,textarea,select,button,a,summary")) return;
+  e.preventDefault(); toggle();
+});
+
+/* La bibliothèque */
+const starHtml = s => `<button class="sbtn${s.star ? " lit" : ""}" data-star aria-label="${s.star ? T`Retirer des favoris` : T`Ajouter aux favoris`}">${s.star ? "♥" : "♡"}</button>`;
+const songHtml = (s, l, n) => `<div class="song" data-id="${esc(s.id)}" data-l="${l}" data-n="${n}">
+  <button class="spick" data-song>${art(s.cover, 96)}<span class="tx"><b>${esc(s.title)}</b><span>${esc(s.artist)}</span></span></button>
+  <span class="hint dur">${mmss(s.duration)}</span>${starHtml(s)}${l === "q" ? "" : `<button class="sbtn" data-add aria-label="${T`Ajouter à la file de lecture`}">＋</button>`}</div>`;
+function songsHtml(songs) {
+  if (!songs.length) return `<div class="hint">${T`Aucun morceau ici.`}</div>`;
+  const l = LISTS.push(songs) - 1;
+  return `<div>${songs.map((s, n) => songHtml(s, l, n)).join("")}</div>`;
+}
+const playBtns = l => `<div class="acts2"><button class="btn small" data-all="${l}">▶ ${T`Tout écouter`}</button>
+  <button class="btn ghost small" data-all="${l}" data-mix>🔀 ${T`Mélanger`}</button></div>`;
+const tile = (k, id, name, sub, cover, icon) => `<button class="tile" data-go="${k}" data-id="${esc(id)}">${art(cover, 300, icon)}<b>${esc(name)}</b><span>${esc(sub)}</span></button>`;
+const albumsHtml = l => l.map(a => tile("album", a.id, a.name, a.artist + (a.year ? " · " + a.year : ""), a.cover, "💿")).join("");
+const artistsHtml = l => l.map(a => tile("artist", a.id, a.name, T`${a.albums} album(s)`, a.cover, "🎤")).join("");
+const part = (title, inside, cls = "tiles") => inside ? `<h3>${title}</h3><div class="${cls}">${inside}</div>` : "";
+const headHtml = (cover, title, sub, icon) => `<div class="libhead">${art(cover, 300, icon)}<div><h2>${esc(title)}</h2><div class="hint">${sub}</div></div></div>`;
+const tracks = l => T`${l.length} morceau(x)` + " · " + mmss(l.reduce((a, s) => a + s.duration, 0));
+const LIB = {
+  home: r => (r.newest.length || r.playlists.length ? "" : `<div class="hint">${T`Ta bibliothèque est vide : demande ta première musique !`}</div>`)
+    + part(T`Playlists`, r.playlists.map(p => tile("playlist", p.id, p.name, T`${p.count} titre(s)` + (p.owner && p.owner !== me ? " · " + p.owner : ""), p.cover, "📻")).join(""), "tiles line")
+    + part(T`Réécouter`, albumsHtml(r.recent), "tiles line") + part(T`Derniers arrivés`, albumsHtml(r.newest)),
+  albums: r => { libMore = r.next; return `<div class="tiles">${albumsHtml(r.albums)}</div>${r.next ? `<button class="btn ghost small wide" data-albums style="margin-top:12px">${T`Voir la suite`}</button>` : ""}`; },
+  artists: r => `<div class="tiles">${artistsHtml(r.artists)}</div>`,
+  album: r => headHtml(r.album.cover, r.album.name, `${r.album.artistId ? `<button class="link" data-go="artist" data-id="${esc(r.album.artistId)}" style="padding:0">${esc(r.album.artist)}</button>` : esc(r.album.artist)}${r.album.year ? " · " + r.album.year : ""}<br>${tracks(r.songs)}`, "💿")
+    + playBtns(LISTS.length) + songsHtml(r.songs),
+  artist: (r, v) => headHtml(r.artist.cover, r.artist.name, T`${r.albums.length} album(s)`, "🎤")
+    + `<div class="acts2"><button class="btn small" data-artist-all="${esc(v.id)}">▶ ${T`Tout écouter`}</button><button class="btn ghost small" data-artist-all="${esc(v.id)}" data-mix>🔀 ${T`Mélanger`}</button></div><div class="tiles">${albumsHtml(r.albums)}</div>`,
+  playlist: r => headHtml(r.cover, r.name, tracks(r.songs), "📻") + playBtns(LISTS.length) + songsHtml(r.songs),
+  starred: r => (r.songs.length ? playBtns(LISTS.length) + songsHtml(r.songs) : `<div class="hint">${T`Touche ♡ à côté d'un morceau : il arrive ici, et dans les favoris de ton application.`}</div>`),
+  search: r => r.songs.length + r.albums.length + r.artists.length
+    ? part(T`Artistes`, artistsHtml(r.artists), "tiles line") + part(T`Albums`, albumsHtml(r.albums), "tiles line") + part(T`Morceaux`, r.songs.length ? songsHtml(r.songs) : "", "")
+    : `<div class="hint">${T`Rien dans la bibliothèque.`}</div><button class="btn small" data-ask style="margin-top:10px">${T`Demander « ${esc($("#libQ").value.trim())} »`}</button>`,
+};
+/* lib(vue) : affiche {k, id, q} ; push : le bouton Retour du téléphone y revient */
+async function lib(v, stay) {
+  v = v && LIB[v.k] ? v : { k: "home" };
+  const n = ++libN, box = $("#libBody"), top = window.scrollY;
+  document.querySelectorAll("[data-lib]").forEach(b => b.classList.toggle("on", b.dataset.lib === v.k));
+  $("#libBack").classList.toggle("hidden", v.k === "home");
+  if (v.k !== "search") $("#libQ").value = ""; else if (document.activeElement !== $("#libQ")) $("#libQ").value = v.q;
+  if (!stay) box.innerHTML = `<div class="hint">${T`Chargement…`}</div>`;
+  let html;
+  try {
+    const p = new URLSearchParams(); if (v.id) p.set("id", v.id); if (v.q) p.set("q", v.q);
+    const r = await api(`/api/music/${v.k}?${p}`);
+    if (n !== libN) return;
+    LISTS = []; html = LIB[v.k](r, v);
+  } catch (err) { if (n !== libN) return; html = `<div class="err">${esc(err.message)}</div>`; }
+  box.innerHTML = html; markSongs();
+  if (stay) window.scrollTo(0, top);
+}
+function go(v, replace) {
+  history[replace ? "replaceState" : "pushState"]({ lib: v }, "");
+  lib(v); window.scrollTo(0, 0);
+}
+window.addEventListener("popstate", e => { if (me) lib(e.state && e.state.lib); });
+$("#libBack").addEventListener("click", () => { if (history.state && history.state.lib) history.back(); else lib(); });
+document.querySelectorAll("[data-lib]").forEach(b => b.addEventListener("click", () => go({ k: b.dataset.lib })));
+$("#libMix").addEventListener("click", async () => {
+  try { playList((await api("/api/music/random")).songs, 0); } catch (err) { alert(err.message); }
+});
+let libT = null;
+$("#libQ").addEventListener("input", () => {
+  clearTimeout(libT);
+  libT = setTimeout(() => {
+    const q = $("#libQ").value.trim(), was = history.state && history.state.lib;
+    if (q) go({ k: "search", q }, was && was.k === "search"); else go({ k: "home" }, was && was.k === "search");
+  }, 300);
+});
+async function songClick(e) {
+  const row = e.target.closest(".song");
+  if (!row) return false;
+  const list = row.dataset.l === "q" ? Q.list : LISTS[+row.dataset.l], n = +row.dataset.n, s = list[n];
+  if (e.target.closest("[data-star]")) setStar(s, !s.star);
+  else if (e.target.closest("[data-add]")) {
+    if (!cur()) playList([s], 0);
+    else { Q.list.push(s); if (Q.base) Q.base.push(s); saveQueue(); }
+    const b = e.target.closest("[data-add]"); b.textContent = "✓"; setTimeout(() => b.textContent = "＋", 1200);
+  } else if (row.dataset.l === "q") playAt(n);
+  else if (cur() && cur().id === s.id) toggle();
+  else playList(list, n);
+  return true;
+}
+$("#queue").addEventListener("click", songClick);
+$("#libBody").addEventListener("click", async e => {
+  if (await songClick(e)) return;
+  const t = e.target.closest("[data-go]"), all = e.target.closest("[data-all]"), art = e.target.closest("[data-artist-all]"), more = e.target.closest("[data-albums]");
+  if (t) go({ k: t.dataset.go, id: t.dataset.id });
+  else if (all) playList(LISTS[+all.dataset.all] || [], 0, "mix" in all.dataset);
+  else if (art) {
+    art.disabled = true;
+    try { playList((await api("/api/music/artist-songs?id=" + encodeURIComponent(art.dataset.artistAll))).songs, 0, "mix" in art.dataset); }
+    catch (err) { alert(err.message); }
+    art.disabled = false;
+  } else if (more) {
+    more.disabled = true;
+    try { const r = await api("/api/music/albums?offset=" + libMore); libMore = r.next;
+      $("#libBody .tiles").insertAdjacentHTML("beforeend", albumsHtml(r.albums)); more.disabled = false; if (!r.next) more.remove(); }
+    catch (err) { alert(err.message); more.disabled = false; }
+  } else if (e.target.closest("[data-ask]")) {
+    ta.value = $("#libQ").value.trim(); document.querySelector('.tab[data-tab="feed"]').click(); ta.focus(); suggSoon();
+  }
+});
+async function playOne(id) {
+  try { playList((await api("/api/music/song?id=" + encodeURIComponent(id))).songs, 0); } catch (err) { alert(err.message); }
 }
 
 /* ---- Mes ajouts ---- */
@@ -1260,10 +1637,13 @@ async function loadRecent() {
     box.innerHTML = r.items.map(e => `<div class="item"><div><div class="t">${esc(e.title)}</div>
       <div class="a">${esc(e.artist)} · ${esc(e.ago)}${e.mine ? "" : " · " + esc(e.name)}</div>
       <div class="st ${e.status}">${ST[e.status] || ""}</div></div>
+      ${e.sid ? `<button class="play" data-one="${esc(e.sid)}" aria-label="${T`Écouter`}">▶</button>` : ""}
       <button class="btn ghost small" data-undo="${esc(e.id)}" data-label="${esc(e.artist + " — " + e.title)}">${T`Retirer`}</button></div>`).join("");
   } catch (err) { box.innerHTML = `<div class="err">${esc(err.message)}</div>`; }
 }
 $("#recent").addEventListener("click", async e => {
+  const one = e.target.closest("[data-one]");
+  if (one) { playOne(one.dataset.one); return; }
   const b = e.target.closest("[data-undo]");
   if (!b) return;
   if (!confirm(T`Retirer « ${b.dataset.label} » de la bibliothèque ?`)) return;
@@ -1373,7 +1753,7 @@ async function loadAdmin() {
   box.innerHTML = `<div class="hint">${T`Chargement…`}</div>`;
   try {
     const r = await api("/api/admin");
-    box.innerHTML = `<div class="card" id="invites" style="margin-bottom:12px"><div class="hint">${T`Chargement…`}</div></div>` + downloadsHtml(r.downloads) + backupsHtml(r.backups) + fetesHtml(r.fetes) +
+    box.innerHTML = `<div class="card" id="invites" style="margin-bottom:12px"><div class="hint">${T`Chargement…`}</div></div>` + downloadsHtml(r.downloads) + updatesHtml(UP = r.updates) + backupsHtml(r.backups) + fetesHtml(r.fetes) +
       `<div class="card" style="margin-bottom:12px"><b>${T`File d'attente`}</b> : ${r.running ? T`en cours pour ${esc(r.running)}` : T`libre`}${r.queue ? T` · ${r.queue} en attente` : ""}</div>` +
       (r.users.length ? r.users.map(u => `<details class="card urow"><summary><div style="flex:1">
           <div class="u">${esc(u.user)}</div><div class="hint">${u.last ? T`vu ${ago(u.last)}` : T`jamais venu sur le site`}</div>
@@ -1456,7 +1836,7 @@ function downloadsHtml(d) {
     <div class="acts" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
       ${d.locked ? "" : `<button class="btn small${d.on ? " ghost" : ""}" data-dl="${d.on ? 0 : 1}">${d.on ? T`Couper les téléchargements` : T`J'ai lu et j'active les téléchargements`}</button>`}
       <button class="btn ghost small" data-dltest>${T`Tester`}</button></div>
-    ${d.locked ? `<div class="hint" style="margin-top:6px">${T`Ce réglage est imposé par la variable LYRA_DOWNLOADS du serveur.`}</div>` : ""}
+    ${d.locked ? `<div class="hint" style="margin-top:6px">${T`Ce réglage est imposé par la variable ${"LYRA_DOWNLOADS"} du serveur.`}</div>` : ""}
     <div class="hint" id="dlRes" role="status" style="margin-top:6px"></div></div>`;
 }
 $("#admin").addEventListener("click", async e => {
@@ -1474,6 +1854,57 @@ $("#admin").addEventListener("click", async e => {
     } catch (err) { $("#dlRes").textContent = err.message; }
     test.disabled = false;
   }
+});
+
+/* ---- Admin : mises à jour de Lyrathek ---- */
+function updatesHtml(u, found) {
+  const l = u.last, when = l && new Date(l.ts * 1000).toLocaleString(LOCALE, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const fresh = l && Date.now() / 1000 - l.ts < 3600;
+  const said = !l ? "" : l.result === "ok" ? T`✅ Version ${esc(l.version)} installée le ${when}.`
+    : l.result === "same" ? T`✅ Déjà à jour, vérifié le ${when}.`
+    : l.result === "running" ? (fresh ? T`⏳ Installation de la version ${esc(l.version)}…` : "")
+    : l.result === "unreachable" ? T`⚠️ Le ${when}, la nouvelle version n'a pas pu être téléchargée.`
+    : l.result === "refused" ? T`⚠️ La version ${esc(l.version)} n'a pas démarré le ${when} : l'ancienne est revenue, rien n'est perdu. Lyrathek attendra la suivante.`
+    : l.result === "local" ? T`Cette image a été construite sur ton serveur : Lyrathek ne la remplace pas.`
+    : T`⚠️ La mise à jour du ${when} n'a pas abouti. Rien n'a changé.`;
+  return `<div class="card" id="upBox" style="margin-bottom:12px"><b>${T`🔄 Mises à jour`}</b>
+    <div class="hint" style="margin-top:4px">${T`Lyrathek ${esc(u.version)}`} · <a href="${esc(u.notes)}" target="_blank" rel="noopener" style="color:var(--cyan)">${T`Nouveautés`}</a></div>
+    ${u.can ? `<div class="st ${u.on ? "ok" : "wait"}" style="margin-top:4px">${u.on ? T`Automatiques` : T`À la main`}</div>
+      <div class="hint" style="margin-top:4px">${u.on ? T`Chaque nuit, Lyrathek installe la nouvelle version publiée sur GitHub s'il y en a une. Tes données sont sauvegardées avant, et l'ancienne version revient si la nouvelle ne démarre pas.`
+        : T`Lyrathek peut installer tout seul, la nuit, les nouvelles versions publiées sur GitHub.`}</div>`
+      : `<div class="hint" style="margin-top:4px">${T`Lyrathek ne peut pas se mettre à jour tout seul ici.`} ${T`La marche à suivre est dans la documentation.`}</div>`}
+    ${said ? `<div class="hint" style="margin-top:6px">${said}</div>` : ""}
+    <div class="acts" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+      ${u.can && !u.locked ? `<button class="btn small${u.on ? " ghost" : ""}" data-up="${u.on ? "off" : "on"}">${u.on ? T`Couper les mises à jour automatiques` : T`Activer les mises à jour automatiques`}</button>` : ""}
+      ${found && u.can ? `<button class="btn small" data-up="now">${T`Installer la version ${esc(found)}`}</button>` : `<button class="btn ghost small" data-up="check">${T`Chercher maintenant`}</button>`}</div>
+    ${u.can && u.locked ? `<div class="hint" style="margin-top:6px">${T`Ce réglage est imposé par la variable ${"LYRA_AUTO_UPDATE"} du serveur.`}</div>` : ""}
+    <div class="hint" id="upRes" role="status" style="margin-top:6px"></div></div>`;
+}
+let UP = null;
+$("#admin").addEventListener("click", async e => {
+  const b = e.target.closest("[data-up]"); if (!b) return;
+  const what = b.dataset.up, draw = found => { $("#upBox").outerHTML = updatesHtml(UP, found); };
+  b.disabled = true;
+  try {
+    if (what === "check") {
+      $("#upRes").textContent = T`Recherche en cours…`;
+      const r = await api("/api/admin/updates/check", { body: {} });
+      draw(r.newer ? r.latest : "");
+      $("#upRes").textContent = r.newer ? T`La version ${r.latest} est disponible.` : T`✅ Tu as la dernière version.`;
+    } else if (what === "now") {
+      if (!confirm(T`Installer la nouvelle version ? Lyrathek s'arrête une minute ou deux, puis cette page se recharge.`)) { b.disabled = false; return; }
+      UP = await api("/api/admin/updates/now", { body: {} });
+      $("#upRes").textContent = T`Installation en cours, garde cette page ouverte…`;
+      const was = JSON.stringify(UP.last), from = UP.version;
+      for (let i = 0; i < 200; i++) {                          // 10 minutes au plus
+        await new Promise(ok => setTimeout(ok, 3000));
+        let r; try { r = (await api("/api/admin")).updates; } catch (err) { if (!me) return; continue; }
+        if (r.version !== from) { location.reload(); return; }
+        if (!r.asked && r.last && r.last.result !== "running" && JSON.stringify(r.last) !== was) { UP = r; draw(); return; }
+      }
+      UP = (await api("/api/admin")).updates; draw();
+    } else { UP = await api("/api/admin/updates", { body: { on: what === "on" } }); draw(); }
+  } catch (err) { $("#upRes").textContent = err.message; b.disabled = false; }
 });
 
 /* ---- Admin : playlists de fêtes ---- */

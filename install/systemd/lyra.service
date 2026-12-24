@@ -10,6 +10,7 @@ WorkingDirectory=/opt/lyra/current
 ExecStart=/opt/lyra/current/venv/bin/python -m lyra
 Environment=PATH=/opt/lyra/yt-dlp/bin:/usr/local/bin:/usr/bin:/bin
 Environment=LYRA_YTDLP=/opt/lyra/yt-dlp/bin/yt-dlp LYRA_MUSIC_DIR=/music
+Environment=LYRA_UPDATER=/opt/lyra/update.json
 Environment=PYTHONUNBUFFERED=1 XDG_CACHE_HOME=/var/cache/lyra
 CacheDirectory=lyra
 UMask=0022

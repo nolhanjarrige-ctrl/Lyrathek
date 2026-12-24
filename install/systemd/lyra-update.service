@@ -1,0 +1,9 @@
+[Unit]
+Description=Mise à jour de Lyrathek, si l'administrateur l'a activée ou demandée
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/lyra/current/install/lyra auto-update
+Environment=HOME=/root

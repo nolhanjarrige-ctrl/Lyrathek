@@ -169,8 +169,9 @@ units() {
   install -m 644 "$BASE"/current/install/systemd/* /etc/systemd/system/
   ln -sfn "$BASE/current/install/lyra" /usr/local/bin/lyra
   systemctl daemon-reload
-  systemctl enable lyra.service lyra-ytdlp.timer
-  systemctl start lyra-ytdlp.timer
+  systemctl enable lyra.service lyra-ytdlp.timer lyra-update.timer lyra-update.path
+  systemctl start lyra-ytdlp.timer lyra-update.timer lyra-update.path
+  [ -f "$UPDATES" ] || { echo null > "$UPDATES"; chmod 644 "$UPDATES"; }
   if [ -f "$ND_MARK" ] && grep -q '^Address = "127.0.0.1"' "$ND_TOML"; then
     systemctl enable --now lyra-navidrome-open.path
   fi
@@ -232,7 +233,8 @@ else
     units >>"$LOG" 2>&1 || true
     [ "$OLD" = "$NEW" ] || rm -rf "$NEW"
     restart_lyra || die "Lyrathek ne démarre plus. Regarde « lyra logs »." "Lyrathek no longer starts. See “lyra logs”."
-    die "Mise à jour annulée, rien n'est perdu." "Update cancelled, nothing is lost."
+    say "Mise à jour annulée, rien n'est perdu." "Update cancelled, nothing is lost." >&2
+    exit 3                                     # la version est en cause, pas le réseau
   fi
 fi
 say "Lyrathek $VERSION est prêt." "Lyrathek $VERSION is ready."

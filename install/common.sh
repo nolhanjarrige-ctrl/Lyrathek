@@ -1,10 +1,12 @@
 # Fonctions communes à install.sh et à la commande lyra.
 # shellcheck shell=bash disable=SC2034,SC1111
-RELEASES=https://github.com/nolhanjarrige-ctrl/Lyrathek/releases/latest/download
+RELEASES=${LYRA_RELEASES:-https://github.com/nolhanjarrige-ctrl/Lyrathek/releases}
 BASE=/opt/lyra
 DATA=/var/lib/lyra
 ENV_FILE=/etc/lyra/lyra.env
 ND_TOML=/etc/navidrome/navidrome.toml
+UPDATES=$BASE/update.json                   # résultat de la dernière mise à jour, lu par le site
+REFUSED=$BASE/version-refusee               # version revenue en arrière : plus jamais d'office
 ND_MARK=/etc/lyra/navidrome-inclus          # ce Navidrome a été installé par Lyrathek
 
 setting() {
@@ -43,6 +45,15 @@ restart_lyra() {
   systemctl stop lyra
   systemctl reset-failed lyra 2>/dev/null || true
   systemctl start lyra && site_up 90
+}
+
+# Numéro d'une version installée (sans l'empreinte ajoutée à son dossier)
+version_of() { local v; v=$(basename "$(readlink -f "$1")"); printf '%s' "${v%-*}"; }
+
+# note résultat version : pour l'onglet Admin
+note() {
+  printf '{"ts": %s, "result": "%s", "version": "%s"}\n' "$(date +%s)" "$1" "$2" > "$UPDATES.tmp"
+  chmod 644 "$UPDATES.tmp"; mv "$UPDATES.tmp" "$UPDATES"
 }
 
 # Change la version active, d'un coup

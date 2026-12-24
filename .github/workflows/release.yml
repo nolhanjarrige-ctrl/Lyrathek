@@ -47,9 +47,14 @@ jobs:
       - run: bash install/build.sh dist
       - run: |
           (cd dist && sha256sum lyrathek* > SHA256SUMS)
+          # Les nouveautés de cette version seulement
+          awk '/^# /{n++; next} n==1' CHANGELOG.md > notes.md
           # La version existe déjà quand l'étiquette a été créée depuis la page « Releases » de GitHub
           gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
-            gh release create "$GITHUB_REF_NAME" --title "Lyrathek ${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md
+            gh release create "$GITHUB_REF_NAME" --title "Lyrathek ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          if [ -z "$(gh release view "$GITHUB_REF_NAME" --json body --jq .body)" ]; then
+            gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
+          fi
           gh release upload "$GITHUB_REF_NAME" dist/* --clobber
         env:
           GH_TOKEN: ${{ github.token }}

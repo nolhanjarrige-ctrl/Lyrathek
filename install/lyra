@@ -5,6 +5,7 @@ set -euo pipefail
 umask 022
 . "$(dirname "$(readlink -f "$0")")/common.sh"
 OUT=/var/backups/lyra
+ASK=/etc/lyra/update-request                # déposé par le site : « Installer maintenant »
 
 usage() {
   t "Commandes :
@@ -34,6 +35,10 @@ usage() {
 
 CLEAN=$(mktemp -d); trap 'rm -rf "$CLEAN"' EXIT
 tmpdir() { mktemp -d -p "$CLEAN"; }
+lock() {
+  exec 9>/run/lyra-update.lock
+  flock -n 9 || die "Une mise à jour est déjà en cours." "An update is already running."
+}
 included() { [ -f "$ND_MARK" ]; }
 address() { local a; for a in $(hostname -I); do case "$a" in *:*) ;; *) echo "$a"; return ;; esac; done; hostname; }
 
@@ -61,19 +66,57 @@ status() {
   case "$s" in *'"ok"'*|*'"setup"'*) return 0 ;; *) return 1 ;; esac
 }
 
+# Numéro de la dernière version publiée : GitHub renvoie vers la page de celle-ci
+latest() {
+  local url; url=$(curl -fsSL --retry 3 -m 60 -o /dev/null -w '%{url_effective}' "$RELEASES/latest") || return 1
+  [[ $url =~ /tag/v([0-9]+(\.[0-9]+)+)$ ]] && echo "${BASH_REMATCH[1]}"
+}
+
+# download version dossier : le code publié, vérifié avec son empreinte
+download() {
+  local file
+  for file in lyrathek.tar.gz SHA256SUMS; do
+    curl -fsSL --retry 3 -o "$2/$file" "$RELEASES/download/v$1/$file" || return 1
+  done
+  (cd "$2" && grep ' lyrathek\.tar\.gz$' SHA256SUMS | sha256sum -c --status)
+}
+
 update() {
-  local from=${1:-${LYRA_SOURCE:-$RELEASES/lyrathek.tar.gz}} dir
+  local from=${1:-${LYRA_SOURCE:-}} dir new
   dir=$(tmpdir)
-  case "$from" in https://*)
-    curl -fsSL --retry 3 -o "$dir/lyra.tar.gz" "$from" ||
-      die "Impossible de télécharger $from. Vérifie l'accès à Internet, ou donne un fichier : « lyra update fichier.tar.gz »." \
-        "Could not download $from. Check the Internet access, or give a file: “lyra update file.tar.gz”."
-    from=$dir/lyra.tar.gz ;;
-  esac
+  if [ -z "$from" ]; then
+    { new=$(latest) && download "$new" "$dir"; } ||
+      die "Impossible de télécharger la dernière version. Vérifie l'accès à Internet, ou donne un fichier : « lyra update fichier.tar.gz »." \
+        "Could not download the latest version. Check the Internet access, or give a file: “lyra update file.tar.gz”."
+    from=$dir/lyrathek.tar.gz
+  fi
   mkdir "$dir/src"
   tar -C "$dir/src" --no-same-owner --strip-components=1 -xzf "$from" && [ -f "$dir/src/install/install.sh" ] ||
     die "Ce fichier n'est pas une version de Lyrathek." "This file is not a Lyrathek version."
   bash "$dir/src/install/install.sh"
+}
+
+# Lancé chaque nuit, ou dès que l'administrateur le demande dans le site. Le site ne choisit
+# ni l'adresse ni la version : seulement oui ou non.
+auto_update() {
+  local asked=0 now new dir rc=0
+  if [ -e "$ASK" ] || [ -L "$ASK" ]; then asked=1; rm -f "$ASK"; fi
+  if [ $asked = 0 ]; then
+    case "$(setting LYRA_AUTO_UPDATE | tr '[:upper:]' '[:lower:]')" in ''|0|no|non|false|off) return 0 ;; esac
+  fi
+  now=$(version_of "$BASE/current")
+  new=$(latest) || { note unreachable ""; die "GitHub ne répond pas." "GitHub does not answer."; }
+  if ! dpkg --compare-versions "$new" gt "$now"; then note same "$now"; return 0; fi
+  if [ $asked = 0 ] && [ "$new" = "$(cat "$REFUSED" 2>/dev/null)" ]; then return 0; fi
+  note running "$new"
+  dir=$(tmpdir)
+  download "$new" "$dir" || { note unreachable "$new"; die "Téléchargement impossible ou incomplet." "Download failed or incomplete."; }
+  (update "$dir/lyrathek.tar.gz") || rc=$?
+  case $rc in
+    0) note ok "$new" ;;
+    3) echo "$new" > "$REFUSED"; note refused "$new"; return 1 ;;   # revenue en arrière
+    *) note failed "$new"; return 1 ;;                              # réseau coupé… : nouvel essai demain
+  esac
 }
 
 rollback() {
@@ -84,6 +127,7 @@ rollback() {
   activate "$old"; ln -sfn "$now" "$BASE/previous"
   install -m 644 "$BASE"/current/install/systemd/* /etc/systemd/system/
   systemctl daemon-reload
+  version_of "$now" > "$REFUSED"               # la mise à jour automatique ne la remet pas
   restart_lyra || die "Lyrathek ne répond pas. Regarde « lyra logs »." "Lyrathek does not answer. See “lyra logs”."
   say "Retour à Lyrathek $(basename "$old"). « lyra rollback » de nouveau pour revenir à $(basename "$now")." \
     "Back to Lyrathek $(basename "$old"). Run “lyra rollback” again to return to $(basename "$now")."
@@ -151,8 +195,9 @@ case "$cmd" in
   link) link ;;
   logs) exec journalctl -u lyra -n 100 -f ;;
   restart) restart_lyra && say "Lyrathek a redémarré." "Lyrathek has restarted." ;;
-  update) update "$@" ;;
-  rollback) rollback "$@" ;;
+  update) lock; update "$@" ;;
+  auto-update) lock; auto_update ;;
+  rollback) lock; rollback "$@" ;;
   ytdlp) say "Un instant…" "One moment…"
     systemctl start lyra-ytdlp.service || die "La mise à jour a échoué : journalctl -u lyra-ytdlp" "The update failed: journalctl -u lyra-ytdlp"
     say "yt-dlp $("$BASE/yt-dlp/bin/yt-dlp" --version) est en place." "yt-dlp $("$BASE/yt-dlp/bin/yt-dlp" --version) is in place." ;;

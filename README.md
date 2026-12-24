@@ -6,7 +6,7 @@ Request, organise and listen to your own music at home, with [Navidrome](https:/
 
 ![The setup assistant and the request page](docs/apercu.png)
 
-> Version 0.1, the first one. It installs on Proxmox with a script, or anywhere else with Docker, and is
+> Version 0.2. Lyrathek installs on Proxmox with a script, or anywhere else with Docker, and is
 > set up in the browser, in English or French.
 
 - [Install on Proxmox](#install-on-proxmox)
@@ -83,6 +83,11 @@ In the container's console (or `pct exec <number> -- lyra …` on the server):
 | `lyra restore <file>` | restores a backup, even in a new container |
 | `lyra ytdlp` | updates yt-dlp now (it is also updated every night) |
 
+**Automatic updates:** off at first, turned on in the Admin tab. Every night, Lyrathek asks GitHub whether there
+is a new version, checks its fingerprint and installs it. The data is backed up first, and the previous version
+comes back if the new one does not start; that one is then no longer installed by itself. Turning this on means
+trusting the versions published here.
+
 From the Proxmox server, `bash lyrathek-proxmox.sh update <number>` updates to the version attached to the
 file. The Admin tab can also back up and restore Lyrathek's data. For monitoring, `/api/status` answers 200
 when all is well and 503 when Navidrome or the music is missing.
@@ -122,7 +127,17 @@ and fill it in.
 YouTube often refuses rented servers. The assistant and the Admin tab test downloads; the rest of Lyrathek
 works without them.
 
-**Update:** `git pull && docker compose pull && docker compose up -d`. Lyrathek's data is backed up before the
+**Automatic updates:** add `compose.maj-auto.yaml` to the command, then turn updates on in the Admin tab:
+
+```sh
+docker compose -f compose.yaml -f compose.maj-auto.yaml up -d
+```
+
+This file adds a small container that replaces Lyrathek's. It has access to Docker, and so to the whole server:
+that is why it is not there by default. It needs Linux and the published image (an image built on the spot is not
+replaced). Navidrome and the `compose` files do not change.
+
+**Update by hand:** `git pull && docker compose pull && docker compose up -d`. Lyrathek's data is backed up before the
 new version starts for the first time. yt-dlp updates itself every day.
 
 **Go back:** set `LYRA_IMAGE=ghcr.io/nolhanjarrige-ctrl/lyrathek:<version>` in `.env`, run
@@ -134,9 +149,11 @@ new version starts for the first time. yt-dlp updates itself every day.
 
 ## Listening
 
-Lyrathek has no player: listen in Navidrome (port 4533) or in a Subsonic app, with the same username and
-password. The address to give the app is Navidrome's, not Lyrathek's. To listen away from home you need HTTPS
-or a VPN.
+The site's Listen tab is a player: library, search, playlists, favourites, queue, and controls on the phone's
+lock screen. Playlists and favourites are Navidrome's own.
+
+To listen offline you need a Subsonic app, with the same username and password. The address to give it is
+Navidrome's (port 4533), not Lyrathek's. To listen away from home you need HTTPS or a VPN.
 
 Other people sign up with an invitation code, created in the Admin tab.
 
@@ -153,7 +170,8 @@ Other people sign up with an invitation code, created in the Admin tab.
 
 ## Privacy
 
-Lyrathek sends no data to the project, and its pages load no font or script from other sites. The small
+Lyrathek sends no data to the project: it only asks GitHub for the number of the latest version, if automatic
+updates are on or when the administrator checks. Its pages load no font or script from other sites. The small
 pictures of search results do come from YouTube and Deezer. To do its job, the server queries YouTube and YouTube Music, Shazam (the fingerprint of the sound to recognise), the sites of
 the links you paste, and cover and lyrics services. `LYRA_LYRICS=0` turns lyrics off.
 

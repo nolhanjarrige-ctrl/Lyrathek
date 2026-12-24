@@ -1,0 +1,8 @@
+[Unit]
+Description=Mise à jour de Lyrathek demandée dans l'onglet Admin
+
+[Path]
+PathExists=/etc/lyra/update-request
+
+[Install]
+WantedBy=paths.target

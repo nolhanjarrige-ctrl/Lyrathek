@@ -1,0 +1,9 @@
+[Unit]
+Description=Mise à jour de Lyrathek chaque nuit
+
+[Timer]
+OnCalendar=*-*-* 04:20
+RandomizedDelaySec=20min
+
+[Install]
+WantedBy=timers.target
