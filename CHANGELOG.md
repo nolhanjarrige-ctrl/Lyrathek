@@ -1,3 +1,13 @@
+# 0.3.1
+
+YouTube previews and downloads that failed with "Requested format is not available": yt-dlp now chooses for itself
+how to talk to YouTube, instead of a list that had grown old. The map no longer stops for ten minutes each time
+MusicBrainz is busy.
+
+Les extraits et téléchargements YouTube qui échouaient avec « Requested format is not available » : yt-dlp choisit
+maintenant lui-même comment parler à YouTube, au lieu d'une liste devenue trop vieille. La carte ne s'arrête plus
+dix minutes chaque fois que MusicBrainz est occupé.
+
 # 0.3.0
 
 Listening statistics, in a new Stats tab: top artists, songs and albums, world map of the artists, plays over

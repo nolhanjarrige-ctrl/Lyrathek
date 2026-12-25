@@ -136,7 +136,7 @@ HOURLY_TOTAL = _int("LYRA_HOURLY_TOTAL", 100, 1)
 _near = Path(sys.executable).with_name("yt-dlp")     # installé dans le même venv
 YTDLP = _str("LYRA_YTDLP", str(_near) if _near.exists() else "yt-dlp")
 YTDLP_COOKIES = _str("LYRA_YTDLP_COOKIES")
-YT_PLAYER_CLIENTS = _str("LYRA_YT_PLAYER_CLIENTS", "android,web_safari,tv")
+YT_PLAYER_CLIENTS = _str("LYRA_YT_PLAYER_CLIENTS")   # vide = le choix de yt-dlp, qui suit YouTube
 SOUNDCLOUD_TRIES = _int("LYRA_SOUNDCLOUD_TRIES", 5, 1)
 CONFIDENCE = _int("LYRA_CONFIDENCE", 88, 0, 100)
 TITLE_FLOOR = _int("LYRA_TITLE_FLOOR", 70, 0, 100)

@@ -106,10 +106,10 @@ def run(cmd, timeout=300):
 
 
 def ytdlp_common():
-    args = ["--no-warnings",
-            "--extractor-args", f"youtube:player_client={config.YT_PLAYER_CLIENTS}",
-            "--retries", "5", "--fragment-retries", "5",
+    args = ["--no-warnings", "--retries", "5", "--fragment-retries", "5",
             "--sleep-requests", "1"]
+    if config.YT_PLAYER_CLIENTS:
+        args += ["--extractor-args", f"youtube:player_client={config.YT_PLAYER_CLIENTS}"]
     if config.YTDLP_COOKIES:
         args += ["--cookies", config.YTDLP_COOKIES]
     return args

@@ -1,5 +1,6 @@
 import json
 from datetime import datetime
+from urllib.error import HTTPError
 
 import pytest
 
@@ -68,6 +69,20 @@ def test_pays():
     stats.set_country("Zaz", "US")                       # MusicBrainz n'écrase pas un choix de l'admin
     r = stats.view(["lea"], "all", NOW)
     assert {c: x["n"] for c, x in r["countries"].items()} == {"RU": 1, "FR": 1} and r["pending"] == 0
+
+
+def test_musicbrainz_occupe():
+    stats.poll("lea", [song("1", 2), song("2", 1, artist="A/B")], NOW)
+    calls, slept = [], []
+
+    def get(url):
+        calls.append(url)
+        if len(calls) < 4 or "A%2FB" in url:
+            raise HTTPError(url, 503 if len(calls) < 4 else 400, "", {}, None)
+        return {"artists": [{"score": 100, "name": "Zaz", "country": "FR"}]}
+    stats.fill(stats.to_look_up(), get, slept.append)
+    assert [s for s in slept if s >= 5] == [5, 10, 20] and len(calls) == 5
+    assert {a["name"]: a["country"] for a in stats.origins()} == {"Zaz": "FR", "A/B": None}
 
 
 def test_prive_ou_public(monkeypatch):

@@ -8,12 +8,14 @@ Au premier relevé d'un compte, seule la dernière écoute de chaque morceau a u
 Les précédentes sont gardées à part (pre = 1) : elles comptent dans « Toujours », pas dans une
 période.
 
-Le pays des artistes vient de MusicBrainz : une question par seconde au plus, une fois par artiste.
+Le pays des artistes vient de MusicBrainz : moins d'une question par seconde, une fois par artiste.
 """
 import json
+import random
 import re
 import sqlite3
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections import Counter
@@ -179,19 +181,35 @@ def ask_again(name):
         conn.commit()
 
 
+def fill(names, get=None, sleep=time.sleep):
+    """Demande le pays de ces artistes. MusicBrainz refuse (503) dès qu'il reçoit plus d'une
+    question par seconde de la même adresse : on attend de plus en plus, puis on reprend."""
+    wait = 5
+    for name in names:
+        while True:
+            sleep(random.uniform(1.5, 3))
+            try:
+                found = look_up(name, get)
+            except Exception as e:
+                if isinstance(e, urllib.error.HTTPError) and e.code in (400, 404):
+                    found = None, None                   # nom que MusicBrainz ne comprend pas
+                else:
+                    print(f"[stats] MusicBrainz : {e} ; nouvel essai dans {wait} s", flush=True)
+                    sleep(wait)
+                    wait = min(wait * 2, 600)
+                    continue
+            wait = 5
+            set_country(name, *found)
+            break
+
+
 def countries_loop():
     while True:
-        todo = to_look_up()
-        for name in todo:
-            try:
-                set_country(name, *look_up(name))
-            except Exception as e:
-                print(f"[stats] MusicBrainz : {e}", flush=True)
-                time.sleep(600)
-                break
-            time.sleep(1.2)
-        if not todo:
-            time.sleep(60)
+        try:
+            fill(to_look_up())
+        except Exception as e:
+            print(f"[stats] pays : {e}", flush=True)
+        time.sleep(60)
 
 
 def origins():
