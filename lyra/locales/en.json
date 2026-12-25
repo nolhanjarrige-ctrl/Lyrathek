@@ -719,5 +719,6 @@
 "Demander à MusicBrainz": "Ask MusicBrainz",
 "Enregistrer": "Save",
 "✅ {0} : {1}": "✅ {0}: {1}",
-"✅ {0} sera redemandé à MusicBrainz.": "✅ {0} will be looked up again on MusicBrainz."
+"✅ {0} sera redemandé à MusicBrainz.": "✅ {0} will be looked up again on MusicBrainz.",
+"⏳ La version {0} vient d'être publiée, ses fichiers ne sont pas encore prêts. Réessaie dans quelques minutes.": "⏳ Version {0} has just been published, its files are not ready yet. Try again in a few minutes."
 }

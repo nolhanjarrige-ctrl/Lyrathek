@@ -7,6 +7,7 @@ la dernière version publiée, et note le résultat dans le fichier LYRA_UPDATER
 """
 import json
 import re
+import urllib.error
 import urllib.request
 
 from . import __version__, config
@@ -45,6 +46,18 @@ def latest():
     if not m:
         raise OSError(f"adresse inattendue : {r.url}")
     return m[1]
+
+
+def ready(version):
+    """Ses fichiers sont-ils déjà là ? GitHub les fabrique dans les minutes qui suivent la publication."""
+    url = f"{RELEASES}/download/v{version}/SHA256SUMS"
+    try:
+        with urllib.request.urlopen(url, timeout=15):
+            return True
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return False
+        raise
 
 
 def ask():

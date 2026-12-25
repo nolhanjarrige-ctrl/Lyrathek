@@ -3587,10 +3587,12 @@ class Handler(BaseHTTPRequestHandler):
         if what == "check":
             try:
                 version = updates.latest()
+                new = updates.newer(version)
+                ready = new and updates.ready(version)
             except OSError as e:
                 print(f"[web] dernière version inconnue : {e}", flush=True)
                 return self._send(502, {"error": tr("GitHub ne répond pas. Réessaie plus tard.")})
-            return self._send(200, {"latest": version, "newer": updates.newer(version)})
+            return self._send(200, {"latest": version, "newer": new, "ready": ready})
         if not updates.view()["can"]:
             return self._send(409, {"error": tr("Lyrathek ne peut pas se mettre à jour tout seul ici.")})
         if what == "now":

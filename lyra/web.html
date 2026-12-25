@@ -1952,8 +1952,9 @@ $("#admin").addEventListener("click", async e => {
     if (what === "check") {
       $("#upRes").textContent = T`Recherche en cours…`;
       const r = await api("/api/admin/updates/check", { body: {} });
-      draw(r.newer ? r.latest : "");
-      $("#upRes").textContent = r.newer ? T`La version ${r.latest} est disponible.` : T`✅ Tu as la dernière version.`;
+      draw(r.ready ? r.latest : "");
+      $("#upRes").textContent = r.ready ? T`La version ${r.latest} est disponible.`
+        : r.newer ? T`⏳ La version ${r.latest} vient d'être publiée, ses fichiers ne sont pas encore prêts. Réessaie dans quelques minutes.` : T`✅ Tu as la dernière version.`;
     } else if (what === "now") {
       if (!confirm(T`Installer la nouvelle version ? Lyrathek s'arrête une minute ou deux, puis cette page se recharge.`)) { b.disabled = false; return; }
       UP = await api("/api/admin/updates/now", { body: {} });

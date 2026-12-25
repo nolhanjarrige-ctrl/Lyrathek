@@ -1,3 +1,3 @@
 """Lyrathek : demander, ranger et écouter sa musique, chez soi."""
 
-__version__ = "0.3.1"
+__version__ = "0.3.2"

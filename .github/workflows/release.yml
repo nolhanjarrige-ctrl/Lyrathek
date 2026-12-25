@@ -38,12 +38,14 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
   files:
-    needs: image
+    needs: tests                    # sans attendre l'image, bien plus longue à fabriquer
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
+      - name: L'étiquette est-elle celle du code ?
+        run: test "$GITHUB_REF_NAME" = "v$(sed -n 's/^__version__ = "\(.*\)"/\1/p' lyra/__init__.py)"
       - run: bash install/build.sh dist
       - run: |
           (cd dist && sha256sum lyrathek* > SHA256SUMS)

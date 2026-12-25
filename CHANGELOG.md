@@ -1,3 +1,9 @@
+# 0.3.2
+
+A version that has just been published is offered only once its files are ready.
+
+Une version tout juste publiée n'est proposée qu'une fois ses fichiers prêts.
+
 # 0.3.1
 
 YouTube previews and downloads that failed with "Requested format is not available": yt-dlp now chooses for itself

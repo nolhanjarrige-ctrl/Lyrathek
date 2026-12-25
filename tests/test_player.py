@@ -1,6 +1,8 @@
+import contextlib
 import http.client
 import json
 import threading
+import urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -122,3 +124,18 @@ def test_mises_a_jour(ask, tmp_path, monkeypatch):
 def test_quelle_version_est_plus_recente(monkeypatch):
     monkeypatch.setattr(updates, "__version__", "0.9.1")
     assert updates.newer("0.10.0") and not updates.newer("0.9.1") and not updates.newer("0.9.0")
+
+
+def test_version_pas_encore_prete(ask, monkeypatch):
+    def answer(code):
+        def urlopen(url, timeout):
+            if code == 200:
+                return contextlib.nullcontext()
+            raise urllib.error.HTTPError(url, code, "", {}, None)
+        monkeypatch.setattr(updates.urllib.request, "urlopen", urlopen)
+        r, data = ask("/api/admin/updates/check", {}, user="jo")
+        return r.status, json.loads(data).get("ready")
+    monkeypatch.setattr(updates, "latest", lambda: "99.0")
+    assert [answer(c) for c in (200, 404, 500)] == [(200, True), (200, False), (502, None)]
+    monkeypatch.setattr(updates, "latest", lambda: "0.0.1")
+    assert answer(500) == (200, False)
