@@ -132,8 +132,8 @@ def test_le_dossier_temporaire_ne_vide_que_le_sien(tmp_path):
     old.parent.mkdir()
     old.write_text("x")
     clean = {k: v for k, v in os.environ.items() if not k.startswith("LYRA_")}
-    r = subprocess.run([sys.executable, "-c", "from lyra.server import app\n"
-                        "app.ThreadingHTTPServer = lambda *a: exit(0)\napp.main()"],
+    r = subprocess.run([sys.executable, "-c", "import os\nfrom lyra.server import app\n"      # _exit : les tâches de fond tournent
+                        "app.ThreadingHTTPServer = lambda *a: os._exit(0)\napp.main()"],
                        cwd=ROOT, capture_output=True, text=True, env={
         **clean, "LYRA_CONFIG": "/absent", "LYRA_DATA_DIR": str(tmp_path / "data"), "LYRA_YTDLP": sys.executable,
         "LYRA_MUSIC_DIR": str(music), "LYRA_TMP_DIR": str(music), "LYRA_NAVIDROME_URL": "http://127.0.0.1:9",
