@@ -1,25 +1,22 @@
 """
 Pochettes de playlists au style de Lyrathek.
 
-Même univers que le site : fond spatial (#05060f), nébuleuses violet / cyan /
-magenta + une couleur propre à la playlist, une CONSTELLATION dessinée au
-centre (étoile principale dorée comme Véga dans le logo), titre en Fraunces
-avec le dégradé de la marque, petit « ✦ LYRA » en haut.
+render_mix : collage des pochettes des morceaux, bandeau de couleur et gros titre, façon
+YouTube Music. render : sans aucune pochette, une constellation tirée du nom (le même nom
+donne toujours la même) sur un fond spatial.
 
-- Playlists de Lyrathek (fêtes, automatiques, découvertes, Mes demandes) :
-  constellation en forme de symbole (sapin, cœur, soleil, horloge…).
-- Playlists faites par les comptes : constellation unique tirée du nom (le
-  même nom donne toujours la même pochette), couleur tirée du nom aussi.
-
-Polices : fonts/ (licence OFL).
+Un titre que nos polices ne savent pas écrire (japonais, cyrillique, arabe…) n'est pas
+dessiné : l'appli l'affiche déjà sous la pochette. Polices : fonts/ (licence OFL).
 """
 import hashlib
 import io
 import math
 import random
+import struct
+import unicodedata
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 from ..i18n import mark, tr
 
@@ -34,82 +31,6 @@ def _font(name, size):
     return ImageFont.truetype(str(FONTS / name), size)
 
 
-def _closed(pts):
-    return [(i, (i + 1) % len(pts)) for i in range(len(pts))]
-
-
-def _ring(cx, cy, rx, ry, n, start=-90):
-    return [(cx + rx * math.cos(math.radians(start + 360 * i / n)),
-             cy + ry * math.sin(math.radians(start + 360 * i / n))) for i in range(n)]
-
-
-# Constellations (coordonnées sur 10 x 10). « main » = l'étoile dorée.
-def _shapes():
-    S = {}
-    # Lyre (le logo du site)
-    S["lyre"] = dict(pts=[(6.5, 1.0), (5.3, 3.6), (8.3, 4.1), (5.7, 7.6), (7.9, 8.0)],
-                     edges=[(0, 1), (1, 2), (1, 3), (2, 4), (3, 4)], main=0)
-    # Sapin (contour en 3 étages + tronc)
-    t = [(5, .6), (3.4, 3.2), (4.3, 3.2), (2.3, 5.8), (3.4, 5.8), (1.2, 8.3), (8.8, 8.3),
-         (6.6, 5.8), (7.7, 5.8), (5.7, 3.2), (6.6, 3.2), (5, 8.3), (5, 9.5)]
-    S["noel"] = dict(pts=t, edges=_closed(range(11)) + [(11, 12)], main=0)
-    # Flûte de champagne + bulles
-    S["nouvel-an"] = dict(pts=[(3.6, .8), (6.4, .8), (6.0, 3.6), (5, 5.4), (4.0, 3.6), (5, 8.6),
-                               (3.6, 9.2), (6.4, 9.2), (7.4, 1.6), (8.2, .6), (7.8, 3.0)],
-                          edges=[(0, 1), (1, 2), (2, 3), (3, 4), (4, 0), (3, 5), (5, 6), (5, 7)],
-                          main=9)
-    # Cœur
-    S["saint-valentin"] = dict(pts=[(5, 2.6), (6.6, 1.2), (8.6, 1.6), (9.3, 3.6), (8.0, 6.2), (5, 9.0),
-                                    (2.0, 6.2), (.7, 3.6), (1.4, 1.6), (3.4, 1.2)],
-                               edges=_closed(range(10)), main=5)
-    # Œuf
-    egg = _ring(5, 5.4, 3.0, 4.0, 9)
-    egg = [(x, y - (0.6 if y < 5 else 0)) for x, y in egg]
-    S["paques"] = dict(pts=egg + [(5, 5.2)], edges=_closed(egg), main=0)
-    # Deux croches
-    S["fete-musique"] = dict(pts=[(2.4, 8.2), (3.4, 7.6), (3.4, 2.2), (7.6, 1.2), (7.6, 6.6), (6.6, 7.2)],
-                             edges=[(0, 1), (1, 2), (2, 3), (3, 4), (4, 5)], main=3)
-    # Soleil
-    sun = _ring(5, 5, 1.8, 1.8, 6)
-    rays = _ring(5, 5, 4.4, 4.4, 6)
-    S["ete"] = dict(pts=sun + rays + [(5, 5)],
-                    edges=_closed(range(6)) + [(i, i + 6) for i in range(6)], main=12)
-    # Croissant de lune + étoile
-    outer = _ring(5, 5, 4, 4, 9, start=40)[:7]
-    inner = [(x + 1.6, y - .6) for x, y in _ring(5, 5, 3.0, 3.2, 9, start=40)[:7]]
-    S["halloween"] = dict(pts=outer + inner[::-1] + [(8.6, 1.2)],
-                          edges=[(i, i + 1) for i in range(13)] + [(13, 0)], main=14)
-    # Couronne (incontournables)
-    S["top"] = dict(pts=[(1.2, 8.0), (8.8, 8.0), (9.2, 2.6), (7.0, 5.4), (5, 1.4), (3.0, 5.4), (.8, 2.6)],
-                    edges=_closed(range(7)), main=4)
-    # Horloge (à redécouvrir)
-    clock = _ring(5, 5, 4.0, 4.0, 10)
-    S["again"] = dict(pts=clock + [(5, 5), (5, 2.0), (7.2, 5.8)],
-                      edges=_closed(range(10)) + [(10, 11), (10, 12)], main=11)
-    # Étincelle (nouveautés)
-    S["new"] = dict(pts=[(5, .4), (5.9, 4.1), (9.6, 5), (5.9, 5.9), (5, 9.6), (4.1, 5.9), (.4, 5),
-                         (4.1, 4.1), (8.4, 1.4), (8.9, 2.6)],
-                    edges=_closed(range(8)) + [(8, 9)], main=0)
-    # Dé (mix)
-    S["mix"] = dict(pts=[(1.6, 1.6), (8.4, 1.6), (8.4, 8.4), (1.6, 8.4), (3.4, 3.4), (5, 5), (6.6, 6.6),
-                         (6.6, 3.4), (3.4, 6.6)],
-                    edges=_closed(range(4)), main=5)
-    # Globe (découvertes)
-    g = _ring(5, 5, 4.2, 4.2, 12)
-    S["discover"] = dict(pts=g + [(5, .8), (3.2, 5), (5, 9.2), (6.8, 5)],
-                         edges=_closed(range(12)) + [(12, 13), (13, 14), (14, 15), (15, 12),
-                                                     (9, 3)], main=12)
-    S["demandes"] = S["lyre"]
-    return S
-
-
-SHAPES = _shapes()
-
-# Couleur propre (nébuleuse) de chaque playlist de Lyrathek
-ACCENTS = {"noel": (214, 58, 70), "nouvel-an": (220, 180, 70), "saint-valentin": (255, 79, 123),
-           "paques": (122, 211, 137), "fete-musique": (255, 138, 61), "ete": (255, 170, 50),
-           "halloween": (255, 122, 26), "top": STAR, "again": (176, 124, 255),
-           "new": CYAN, "mix": MAGENTA, "discover": (61, 220, 151), "demandes": STAR}
 PALETTE = [(255, 119, 194), (94, 230, 224), (255, 216, 135), (61, 220, 151), (255, 138, 61),
            (176, 124, 255), (58, 134, 255), (255, 79, 123), (122, 211, 137)]
 
@@ -118,11 +39,11 @@ def _seed(text):
     return int(hashlib.sha1(text.encode("utf-8")).hexdigest()[:12], 16)
 
 
-def random_shape(seed, n=None):
+def random_shape(seed):
     """Constellation tirée au sort (même graine = même dessin) : 6 à 8 étoiles
     bien espacées, reliées comme un arbre (au plus proche), + 1 boucle."""
     rnd = random.Random(seed)
-    n = n or rnd.randint(6, 8)
+    n = rnd.randint(6, 8)
     pts = []
     while len(pts) < n:
         p = (rnd.uniform(.8, 9.2), rnd.uniform(.8, 9.2))
@@ -190,26 +111,30 @@ def _gradient_text(img, lines, font, x, y, lh):
 
 
 def clean_title(t):
-    """Retire ce que la police ne sait pas dessiner (émojis…)."""
-    ok = "".join(c if ord(c) < 0x2000 or c in "’‘“”–—…€✦" else " " for c in str(t or ""))
-    return " ".join(ok.split())
+    """Le titre sans ce qui ne se dessine pas (émojis…). « Playlist » s'il n'en reste rien ;
+    vide si ce sont des lettres absentes de nos polices : mieux vaut aucun titre que des carrés."""
+    text = unicodedata.normalize("NFC", str(t or ""))
+    missing = {c for c in set(text) if not c.isspace() and not _can_draw(c)}
+    if any(c.isalpha() for c in missing):
+        return ""
+    return " ".join("".join(" " if c in missing else c for c in text).split()) or "Playlist"
 
 
-def render(title, subtitle="", shape=None, accent=None, seed=None, size=600, quality=90):
-    """JPEG (bytes) de la pochette. shape : clé de SHAPES, dict, ou None
-    (constellation tirée du titre)."""
-    seed = seed or title
-    title = clean_title(title) or "Playlist"
+def _can_draw(c):
+    """Cette lettre est-elle dans les deux polices des titres ?"""
+    fonts = [_font(name, 40) for name in ("Inter-ExtraBold.ttf", "Fraunces-SemiBold.ttf")]
+    return all(bytes(f.getmask(c)) != bytes(f.getmask("\U0010ffff")) for f in fonts)
+
+
+def render(title, subtitle="", size=600, quality=90):
+    """JPEG (bytes) de la pochette."""
+    seed = _seed(title)
+    title = clean_title(title)
     S = 1200                                     # dessin en grand puis réduit (net)
     k = S / 600
-    seed = _seed(seed)
     rnd = random.Random(seed)
-    if isinstance(shape, str):
-        shp = SHAPES.get(shape) or random_shape(seed)
-        accent = accent or ACCENTS.get(shape)
-    else:
-        shp = shape or random_shape(seed)
-    accent = accent or PALETTE[seed % len(PALETTE)]
+    shp = random_shape(seed)
+    accent = PALETTE[seed % len(PALETTE)]
 
     img = Image.new("RGBA", (S, S), SPACE + (255,))
     # nébuleuses : couleurs de Lyrathek + couleur de la playlist
@@ -269,7 +194,7 @@ def render(title, subtitle="", shape=None, accent=None, seed=None, size=600, qua
     width = S - 92 * k
     for fs in (82, 74, 66, 58, 52, 46, 40):
         font = _font("Fraunces-SemiBold.ttf", round(fs * k))
-        tl = _wrap(d, title.strip() or "Playlist", font, width)
+        tl = _wrap(d, title, font, width)
         if len(tl) <= 3 and all(d.textlength(t, font=font) <= width for t in tl):
             break
     tl = tl[:3]
@@ -287,18 +212,6 @@ def render(title, subtitle="", shape=None, accent=None, seed=None, size=600, qua
     out.save(buf, "JPEG", quality=quality, optimize=True)
     return buf.getvalue()
 
-
-# Pochettes des playlists de Lyrathek : clé -> (titre, sous-titre)
-
-
-
-
-
-# =============================================================================
-# Pochettes « façon YouTube Music / Spotify » : collage des pochettes des
-# morceaux de la playlist + bandeau aux couleurs de Lyrathek + gros titre.
-# =============================================================================
-from PIL import ImageOps  # noqa: E402
 
 GREEN, BLUE, ORANGE, PINK, RED = (61, 220, 151), (58, 134, 255), (255, 138, 61), (255, 79, 123), (214, 58, 70)
 
@@ -355,7 +268,7 @@ def _hue_colors(images):
     pal = [VIOLET, CYAN, MAGENTA, STAR, GREEN, BLUE, ORANGE, PINK, RED]
     tot, n = [0, 0, 0], 0
     for im in images:
-        for c in im.convert("RGB").resize((24, 24)).getdata():
+        for c in struct.iter_unpack("3B", im.convert("RGB").resize((24, 24)).tobytes()):
             h, l_, sat = colorsys.rgb_to_hls(*(v / 255 for v in c))
             if sat > .25 and .2 < l_ < .85:         # couleurs vives seulement
                 tot = [a + b for a, b in zip(tot, c)]
@@ -420,11 +333,11 @@ def _fit_title(d, title, max_w, sizes, max_lines=2):
 def render_mix(images, title, colors=None, badge=None, sub=None, size=600, quality=90):
     """Pochette façon YouTube Music aux couleurs de Lyrathek. images : PIL.Image
     (pochettes des morceaux, les plus représentatives d'abord)."""
-    title = clean_title(title) or "Playlist"
     if not images:
-        return render(title, sub or "Playlist", seed=title)
+        return render(title, sub or "Playlist")
+    name, title = title, clean_title(title)
     S = 1200
-    c1, c2 = colors or mood_colors(title, images=images)
+    c1, c2 = colors or mood_colors(name, images=images)
     base = _grid(images, S).convert("RGBA")
     # teinte légère pour unifier les pochettes
     tint = Image.new("RGBA", (S, S), c1 + (34,))
@@ -455,7 +368,7 @@ def render_mix(images, title, colors=None, badge=None, sub=None, size=600, quali
     grad.putalpha(alpha.resize((S, S)))
     base.alpha_composite(grad)
     # quelques étoiles dans le bandeau (touche Lyrathek)
-    rnd = random.Random(_seed(title))
+    rnd = random.Random(_seed(name))
     st = ImageDraw.Draw(base)
     for _ in range(26):
         x, y = rnd.uniform(0, S), rnd.uniform(full + 10, S - 6)
