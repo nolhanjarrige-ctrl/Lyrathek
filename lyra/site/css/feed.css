@@ -72,7 +72,7 @@
 @media (min-width:1000px){
   #feedPane{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(300px,1fr);gap:34px;align-items:start}
   :is(.fmain,.fside){display:grid;gap:34px;min-width:0}
-  .choices{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .choices{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
   .choices:has(>:only-child){grid-template-columns:minmax(0,1fr)}
   .ask{padding:18px}
   #arrivals .line:hover .pb{display:grid}

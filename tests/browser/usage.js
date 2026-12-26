@@ -57,7 +57,9 @@ module.exports = ({ page, context, BASE, check, see, visible, text, tab, from, p
       // Un son inconnu : on attend un indice, avec ou sans versions proches
       await show([{ ...question("h1"), hint: true, text: "Le plus proche :\nÉcris ce que tu sais" }, { ...question("h2"), hint: true, text: "Pas reconnu.\nÉcris ce que tu sais", buttons: [{ text: "Aucun", data: "no:h2", cand: null }] }]);
       check("deux indices", /bonne version/.test(await text("#feed")) && await page.locator("#feed .ask .hint").count() === 2);
-      check("le champ dit quoi écrire", (await page.getAttribute("[data-fix=h1]", "placeholder")).includes("remix"));
+      check("le champ dit quoi écrire", (await page.getAttribute("[data-fix=h1]", "placeholder")).includes("indice"));
+      await show([{ ...question("h3"), buttons: [0, 1, 2].map(k => ({ text: "", data: `pk:h3:${k}`, cand: { title: "Titanium (feat. Sia)", artist: "David Guetta" } })) }]);
+      for (const width of [1100, 1360, 2560]) { await page.setViewportSize({ width, height: 900 }); check(`noms lisibles à ${width}`, await page.locator("#feed .cand .t").first().evaluate(x => x.getBoundingClientRect().width) > 80); }
       // Corriger avec Entrée, une seule fois
       let fixes = 0; await page.route("**/api/correct", r => { fixes++; return r.fulfill({ json: {} }); });
       await show([question("z")]);

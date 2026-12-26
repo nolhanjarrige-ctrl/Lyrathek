@@ -8,6 +8,7 @@ Finds remixes, funk, and slowed or sped-up versions that Shazam doesn't know:
   only if it doesn't find it.
 - Still nothing? It asks for a hint: the DJ, some lyrics, “funk”… and compares again with your clip, without
   sending it a second time.
+- On a medium-width screen, the names of the songs to choose from are no longer cut into pieces.
 
 The comparison is made on your server: no account, no key, no extra service. It works on the sound of a link or a file.
 Music recorded with the microphone in a room, or covered by a voice, is often too altered for it. To compare,
@@ -21,6 +22,7 @@ Retrouve les remix, le funk et les versions ralenties ou accélérées que Shaza
   l'original que s'il ne la trouve pas.
 - Toujours rien ? Il demande un indice : le DJ, des paroles, « funk »… et compare de nouveau avec ton extrait, sans
   que tu le renvoies.
+- Sur un écran de largeur moyenne, les noms des morceaux à choisir ne sont plus coupés en petits bouts.
 
 La comparaison se fait sur ton serveur : ni compte, ni clé, ni service en plus. Elle marche avec le son d'un lien ou
 d'un fichier. Une musique enregistrée au micro dans une pièce, ou couverte par une voix, est souvent trop abîmée.

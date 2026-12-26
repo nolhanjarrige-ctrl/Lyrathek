@@ -28,7 +28,7 @@ export function questionHtml(it) {
   if (it.artist) return artistHtml(it);
   const cards = it.buttons.filter(b => b.cand), plain = it.buttons.filter(b => !b.cand), sure = it.buttons.some(b => b.data.startsWith("ok:"));
   const name = cards.length ? cards[0].cand.title.replace(/ [([].*/, "") : "";
-  const fix = it.hint ? T`Un indice ? DJ, paroles, « funk », « remix »…` : T`Pas le bon ? Écris « Artiste - Titre »`;
+  const fix = it.hint ? T`Un indice ? DJ, paroles, style…` : T`Pas le bon ? Écris « Artiste - Titre »`;
   const title = it.hint && cards.length ? T`Quelle est la bonne version ?` : !cards.length ? it.text.split("\n")[0].replace(markRe, "") : sure ? T`${name} : c'est bien ça ?` : T`${name} : c'est lequel ?`;
   return `<div class="ask"><div class="askHead"><div><b>${esc(typeset(title))}</b>${cards.length ? `<div class="hint">${T`Écoute un extrait, puis touche le bon morceau.`}</div>` : it.hint ? `<div class="hint">${esc(typeset(it.text.split("\n").at(-1)))}</div>` : ""}</div>
       <div class="row">${plain.map(b => candHtml(b, it)).join("")}</div></div>
