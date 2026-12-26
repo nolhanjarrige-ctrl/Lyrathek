@@ -66,5 +66,7 @@ def main(argv):
     p_rev.set_defaults(func=cmd_revoke)
 
     args = ap.parse_args(argv)
+    if args.cmd == "new" and args.expires is not None and not 1 <= args.expires <= 3650:
+        ap.error("--expires : un nombre de jours de 1 à 3650 (sans cette option, le code n'expire pas)")
     conn = db.connect()
     args.func(conn, args)

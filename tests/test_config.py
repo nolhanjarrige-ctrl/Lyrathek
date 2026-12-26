@@ -73,3 +73,62 @@ def test_save_garde_le_reste(tmp_path, monkeypatch):
     assert f.read_text().startswith("# note\n") and f.stat().st_mode & 0o777 == 0o600
     with pytest.raises(ValueError):
         config.save({"LYRA_MODE": "simple\nLYRA_ADMINS=x"})
+
+
+def test_fichier_du_bloc_notes_de_windows(tmp_path, monkeypatch):
+    """Marque invisible au début, et retours à la ligne de Windows."""
+    f = tmp_path / "lyra.env"
+    f.write_bytes("\ufeffLYRA_PORT=9000\r\nLYRA_MODE=simple\r\n".encode())
+    assert load("config.PORT, config.MODE", LYRA_CONFIG=str(f)).stdout.strip() == "9000 simple"
+    monkeypatch.setattr(config, "CONFIG_FILE", f)
+    monkeypatch.setattr(config, "_FILE", {})
+    config.save({"LYRA_PORT": "9100"})
+    assert f.read_text() == 'LYRA_PORT="9100"\nLYRA_MODE=simple\n'
+
+
+def test_fichier_illisible_explique(tmp_path):
+    f = tmp_path / "lyra.env"
+    f.write_bytes("LYRA_PLAYLIST_NAME=été\n".encode("latin-1"))
+    r = load("1", LYRA_CONFIG=str(f))
+    assert r.returncode and "illisible" in r.stderr and "Traceback" not in r.stderr
+
+
+def test_mot_de_passe_garde_tel_quel(tmp_path, monkeypatch):
+    f = tmp_path / "lyra.env"
+    monkeypatch.setattr(config, "CONFIG_FILE", f)
+    monkeypatch.setattr(config, "_FILE", {})
+    password = " pa\x85ss\u2028 "
+    config.save({"LYRA_NAVIDROME_PASSWORD": password})
+    assert load("ascii(config.NAVIDROME_PASSWORD)", LYRA_CONFIG=str(f)).stdout.strip() == ascii(password)
+
+
+@pytest.mark.parametrize("mot, actif", [("1", True), ("Oui", True), ("on", True), ("n", False), ("disabled", False),
+                                        ("NON", False), ("peut-être", False)])
+def test_un_mot_inconnu_n_active_rien(mot, actif):
+    r = load("config.DOWNLOADS", LYRA_CONFIG="/absent", LYRA_DOWNLOADS=mot)
+    assert r.stdout.strip() == str(actif)
+    assert ("n'est pas compris" in r.stderr) == (mot == "peut-être")
+
+
+def test_nombre_trop_grand_explique():
+    assert "de 1 à 65535" in load("1", LYRA_CONFIG="/absent", LYRA_PORT="70000").stderr
+
+
+def test_le_dossier_temporaire_ne_vide_que_le_sien(tmp_path):
+    """Le démarrage efface les restes de téléchargements, jamais ce que la personne a mis là."""
+    music = tmp_path / "music"
+    (music / "Zaz").mkdir(parents=True)
+    (music / "Zaz" / "son.mp3").write_text("x")
+    old = music / ".lyrathek-tmp" / "web_reste.mp3"
+    old.parent.mkdir()
+    old.write_text("x")
+    clean = {k: v for k, v in os.environ.items() if not k.startswith("LYRA_")}
+    r = subprocess.run([sys.executable, "-c", "from lyra.server import app\n"
+                        "app.ThreadingHTTPServer = lambda *a: exit(0)\napp.main()"],
+                       cwd=ROOT, capture_output=True, text=True, env={
+        **clean, "LYRA_CONFIG": "/absent", "LYRA_DATA_DIR": str(tmp_path / "data"), "LYRA_YTDLP": sys.executable,
+        "LYRA_MUSIC_DIR": str(music), "LYRA_TMP_DIR": str(music), "LYRA_NAVIDROME_URL": "http://127.0.0.1:9",
+        "LYRA_NAVIDROME_USER": "a", "LYRA_NAVIDROME_PASSWORD": "b"})
+    assert r.returncode == 0, r.stderr
+    assert (music / "Zaz" / "son.mp3").exists() and not old.exists()
+    assert load("config.TMP_DIR", LYRA_CONFIG="/absent", LYRA_DATA_DIR="/d").stdout.strip() == "/d/tmp"
