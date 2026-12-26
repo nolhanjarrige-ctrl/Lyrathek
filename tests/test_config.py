@@ -26,6 +26,15 @@ def test_fichier_puis_environnement(tmp_path):
     assert r.stdout.strip() == "9100"
 
 
+def test_mot_de_passe_avec_des_espaces(tmp_path):
+    """L'assistant l'écrit entre guillemets : il est relu tel quel."""
+    f = tmp_path / "lyra.env"
+    f.write_text('LYRA_NAVIDROME_PASSWORD=" secret "\nLYRA_NAVIDROME_USER=" jo "\n')
+    show = "repr(config.NAVIDROME_PASSWORD), repr(config.NAVIDROME_USER)"
+    assert load(show, LYRA_CONFIG=str(f)).stdout.strip() == "' secret ' 'jo'"
+    assert load(show, LYRA_CONFIG=str(f), LYRA_NAVIDROME_PASSWORD="x ").stdout.strip() == "'x' 'jo'"
+
+
 def test_valeur_fausse_expliquee():
     r = load("1", LYRA_CONFIG="/absent", LYRA_PORT="abc")
     assert r.returncode != 0 and "LYRA_PORT=abc" in r.stderr and "Traceback" not in r.stderr

@@ -44,8 +44,10 @@ def _read_file():
 _FILE = _read_file()
 
 
-def _str(key, default=""):
-    return (os.environ.get(key) or _FILE.get(key) or default).strip()
+def _str(key, default="", exact=False):
+    """`exact` : les espaces au bord de la valeur du fichier en font partie (mot de passe entre guillemets)."""
+    value = os.environ.get(key) or _FILE.get(key) or default
+    return value if exact and not os.environ.get(key) else value.strip()
 
 
 def _int(key, default, low=0, high=10**9):
@@ -104,7 +106,7 @@ MODE = _choice("LYRA_MODE", "full", ("simple", "full"))
 # --- Navidrome ---------------------------------------------------------------
 NAVIDROME_URL = _str("LYRA_NAVIDROME_URL").rstrip("/")
 NAVIDROME_USER = _str("LYRA_NAVIDROME_USER")
-NAVIDROME_PASSWORD = _str("LYRA_NAVIDROME_PASSWORD")
+NAVIDROME_PASSWORD = _str("LYRA_NAVIDROME_PASSWORD", exact=True)
 # Adresse du Navidrome livré avec Lyrathek (Docker) : il est à Lyrathek seul, qui y crée le
 # premier compte dès qu'il répond, pour qu'un inconnu ne puisse pas le faire avant
 INCLUDED_NAVIDROME = _str("LYRA_INCLUDED_NAVIDROME").rstrip("/")
@@ -113,6 +115,7 @@ INCLUDED_NAVIDROME = _str("LYRA_INCLUDED_NAVIDROME").rstrip("/")
 BIND = _str("LYRA_BIND", "0.0.0.0")
 PORT = _int("LYRA_PORT", 8095, 1, 65535)
 TRUSTED_PROXIES = _networks("LYRA_TRUSTED_PROXIES")
+CLOUDFLARE = _bool("LYRA_CLOUDFLARE", False)         # croire l'en-tête CF-Connecting-IP
 USERS = _names("LYRA_USERS")
 ADMINS = _names("LYRA_ADMINS", NAVIDROME_USER)
 SIGNUP = _bool("LYRA_SIGNUP", True)
