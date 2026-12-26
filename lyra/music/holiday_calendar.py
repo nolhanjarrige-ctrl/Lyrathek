@@ -12,8 +12,9 @@ import json
 import re
 import unicodedata
 import urllib.parse
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
+from .. import config
 from ..i18n import mark, tr
 
 DAYS_BEFORE = 7
@@ -96,7 +97,7 @@ def window(f, y):
 
 def active(today=None):
     """[(fête, étiquette d'année)] dont la playlist doit exister aujourd'hui."""
-    today = today or date.today()
+    today = today or datetime.now(config.timezone()).date()
     out = []
     for f in FETES:
         for y in (today.year - 1, today.year, today.year + 1):
@@ -109,7 +110,7 @@ def active(today=None):
 
 def upcoming(today=None):
     """Pour l'Admin : [{key, name, start, end, active}] dans l'ordre du calendrier."""
-    today = today or date.today()
+    today = today or datetime.now(config.timezone()).date()
     out = []
     for f in FETES:
         for y in (today.year - 1, today.year, today.year + 1):
