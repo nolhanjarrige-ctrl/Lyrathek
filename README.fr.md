@@ -254,7 +254,7 @@ peut appeler `music/`, jamais l'inverse : un test le vérifie.
 | `server/` | le site : `routes.py` (la liste des adresses et qui y a droit), `app.py` (réception, contrôle des droits, démarrage), un module par sujet |
 | `jobs/` | la file d'attente (`work.py`), les données gardées (`store.py`), et ce qui tourne en arrière-plan : demandes, artistes suivis, playlists, fêtes, tâches de nuit |
 | `music/` | d'une demande à un morceau rangé (`pipeline.py`) : identifier, télécharger, vérifier, taguer, ranger, retrouver |
-| `web.html`, `setup.html` | la page du site et celle de l'assistant de démarrage |
+| `site/`, `files.py` | les pages du site et de l'assistant, leurs styles et leur JavaScript, sans étape de construction (voir [CONTRIBUTING.md](CONTRIBUTING.md)) |
 | `config.py` | tous les réglages, lus à un seul endroit |
 | `navidrome.py`, `db.py`, `invites.py`, `stats.py` | Navidrome, inscriptions, codes d'invitation, statistiques |
 | `setup.py`, `backup.py`, `updates.py` | assistant de démarrage, sauvegarde et restauration, mises à jour |

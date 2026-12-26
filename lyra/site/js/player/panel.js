@@ -1,0 +1,109 @@
+/* Ce qu'on voit du lecteur : la barre du bas et le panneau complet, qui montrent la même chose */
+import { coverHtml, coverUrl } from "../common/covers.js";
+import { $, each } from "../common/dom.js";
+import { mmss } from "../common/format.js";
+import { T } from "../common/i18n.js";
+import { icon, PAUSE, PLAY } from "../common/icons.js";
+import { onReset } from "../common/session.js";
+import { markSongs, setStar, songClick, songHtml } from "../library/songs.js";
+import { audio, current, duration, next, prev, queue, saveQueue, seek, shuffle, toggle } from "./player.js";
+
+let dragging = false;                           // la barre est tenue du doigt : ne pas la bouger
+const fill = x => x.style.setProperty("--v", (x.value - x.min) / (x.max - x.min) * 100 + "%");   // la partie déjà lue de la barre
+function showTime(t, d) {
+  each(".seek", x => { x.value = d ? t / d * 1000 : 0; fill(x); });
+  each("[data-t=now]", x => x.textContent = mmss(t));
+}
+function drawTimes() {
+  each("[data-t=end]", x => x.textContent = mmss(duration()));
+  const off = !!audio.getAttribute("src") && audio.readyState > 0 && !Number.isFinite(audio.duration);
+  each(".seek", x => x.disabled = off);
+}
+function drawPlay() {
+  const on = !audio.paused, wait = on && audio.readyState < 3;
+  each("[data-pp]", b => { b.innerHTML = on ? PAUSE : PLAY; b.classList.toggle("load", wait);
+    b.setAttribute("aria-label", on ? T`Pause` : T`Lecture`); });
+  if (on) $("#nowErr").textContent = "";
+  if (navigator.mediaSession) navigator.mediaSession.playbackState = !current() ? "none" : on ? "playing" : "paused";
+  markSongs();
+}
+function drawNow() {
+  const s = current();
+  document.body.classList.toggle("music", !!s);
+  $("#now").classList.toggle("hidden", !s);
+  if (!s) { drawPlay(); return; }
+  $("#nowArt").innerHTML = coverHtml(s.cover, 96); $("#sheetArt").innerHTML = coverHtml(s.cover, 600);
+  each("[data-now=title]", x => x.textContent = s.title);
+  each("[data-now=artist]", x => x.textContent = s.artist);
+  drawStar(s); drawTimes(); drawPlay();
+  showTime(queue.at, s.duration);
+  $("#nowProg").style.width = (s.duration ? queue.at / s.duration * 100 : 0) + "%";
+  $("#shuf").setAttribute("aria-pressed", queue.base ? "true" : "false");
+  $("#rep").setAttribute("aria-pressed", queue.repeat ? "true" : "false");
+  $("#rep").innerHTML = icon(queue.repeat === "one" ? "one" : "repeat");
+  $("#rep").setAttribute("aria-label", queue.repeat === "one" ? T`Répéter ce morceau` : queue.repeat ? T`Répéter la liste` : T`Ne pas répéter`);
+  if ($("#sheet").open) drawQueue();
+  if (navigator.mediaSession && window.MediaMetadata) {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: s.title, artist: s.artist, album: s.album,
+      artwork: s.cover ? [{ src: location.origin + coverUrl(s.cover, 300), sizes: "300x300" }] : [] });
+  }
+}
+function drawStar(s) {
+  each("[data-nowstar]", b => { b.innerHTML = icon("heart"); b.classList.toggle("lit", s.star);
+    b.setAttribute("aria-label", s.star ? T`Retirer des favoris` : T`Ajouter aux favoris`); });
+}
+function drawQueue() {
+  const from = Math.max(0, queue.i - 3);
+  $("#queue").innerHTML = queue.list.slice(from, from + 100).map((s, k) => songHtml(s, "q", from + k)).join("");
+  markSongs();
+}
+function togglePanel(open) {
+  const d = $("#sheet");
+  if (open && !d.open) { d.showModal(); drawQueue(); }
+  if (!open && d.open) d.close();
+}
+
+audio.addEventListener("track", drawNow);
+audio.addEventListener("star", () => drawStar(current()));
+audio.addEventListener("problem", e => { $("#nowErr").textContent = e.detail; });
+for (const e of ["playing", "play", "pause", "waiting", "emptied"]) audio.addEventListener(e, drawPlay);
+audio.addEventListener("durationchange", drawTimes);
+audio.addEventListener("timeupdate", () => {
+  const t = audio.currentTime, d = duration();
+  if (!dragging) showTime(t, d);
+  $("#nowProg").style.width = (d ? Math.min(100, t / d * 100) : 0) + "%";
+});
+onReset(() => {
+  togglePanel(false); dragging = false;
+  $("#nowArt").innerHTML = $("#sheetArt").innerHTML = $("#queue").innerHTML = $("#nowErr").textContent = "";
+  each("[data-now]", x => x.textContent = "");
+  if (navigator.mediaSession) navigator.mediaSession.metadata = null;
+});
+
+/* Les boutons */
+$("#now").addEventListener("click", e => {
+  if (!e.target.isConnected) return;                            // une icône remplacée par ce même clic
+  if (e.target.closest("[data-queue],.spick") || !e.target.closest("button,input,.nmid,.nvol")) togglePanel(true);
+});
+$("#sheet").addEventListener("click", e => { if (e.target === $("#sheet")) togglePanel(false); });
+$("#sheetClose").addEventListener("click", () => togglePanel(false));
+each("[data-pp]", b => b.addEventListener("click", toggle));
+each("[data-next]", b => b.addEventListener("click", () => next(false)));
+each("[data-prev]", b => b.addEventListener("click", prev));
+$("#shuf").addEventListener("click", () => { shuffle(!queue.base); drawNow(); saveQueue(); });
+$("#rep").addEventListener("click", () => { queue.repeat = { "": "all", all: "one", one: "" }[queue.repeat]; drawNow(); saveQueue(); });
+each("[data-nowstar]", b => b.addEventListener("click", () => setStar(current(), !current().star)));
+$("#queue").addEventListener("click", songClick);
+each(".seek", x => {
+  x.addEventListener("input", () => { dragging = true; fill(x); each("[data-t=now]", y => y.textContent = mmss(x.value / 1000 * duration())); });
+  x.addEventListener("change", () => { dragging = false; seek(x.value / 1000 * duration()); });
+});
+function volume(v) { audio.volume = v / 100; each(".vol-in", x => { x.value = v; fill(x); }); }
+each(".vol-in", x => x.addEventListener("input", () => { volume(x.value); try { localStorage.setItem("lyraVol", x.value); } catch (e) {} }));
+let vol0 = 100; try { vol0 = localStorage.getItem("lyraVol") ?? 100; } catch (e) {}
+volume(vol0);
+drawPlay();
+document.addEventListener("keydown", e => {
+  if (e.key !== " " || !current() || e.target.closest("input,textarea,select,button,a,summary")) return;
+  e.preventDefault(); toggle();
+});

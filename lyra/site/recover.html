@@ -1,0 +1,14 @@
+<script id="recover">
+/* Lyrathek mis à jour pendant le chargement : un fichier de cette page n'existe plus. On attend
+   le serveur et on recharge, une fois au plus toutes les 30 secondes. */
+addEventListener("error", async e => {
+  if (!e.target.matches || !e.target.matches("script[type=module],link[rel=stylesheet]")) return;
+  if (Date.now() - (sessionStorage.getItem("lyraReload") || 0) < 30000) return;
+  sessionStorage.setItem("lyraReload", Date.now());
+  for (let up = false; !up;) {
+    await new Promise(ok => setTimeout(ok, 1500));
+    up = await fetch("/api/status").then(() => true, () => false);
+  }
+  location.reload();
+}, true);
+</script>

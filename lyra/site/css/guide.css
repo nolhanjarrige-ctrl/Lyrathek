@@ -1,0 +1,26 @@
+/* Mode d'emploi : écouter dans une application */
+.guide{display:grid;gap:12px}
+.gtitle{font-size:20px;font-weight:600;margin:0}
+.gsub{margin:0 0 4px}
+.step{display:contents}
+.step h3{display:flex!important;align-items:center;gap:10px;margin:0 0 10px!important}
+.node{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:600;background:var(--raised);color:var(--txt)}
+.ostabs{margin-bottom:10px}
+.step a.btn{display:flex;margin:8px 0}
+.field{display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:6px 6px 6px 12px;margin:8px 0}
+.field code{flex:1;min-width:0;background:none;border:0;padding:0;font-size:14px;word-break:normal;overflow-wrap:anywhere}
+.qr{display:grid;place-items:center;margin:14px 0 4px}
+.qr:empty{display:none}
+.qr canvas,.qr img{border-radius:var(--r);background:#fff;padding:10px}
+.note{border-top:1px solid var(--line);padding-top:10px;margin-top:12px;font-size:14px;color:var(--muted)}
+.note b{color:var(--txt)}
+#appGuide{margin-top:24px}
+#appGuide>summary{font-weight:600}
+#appGuide .guide{margin-top:14px}
+#appGuide .gtitle{display:none}
+#appGuide .step>.card{background:none}
+
+@media (min-width:1000px){
+  .guide{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+  .guide>:is(.gtitle,.gsub){grid-column:1/-1}
+}

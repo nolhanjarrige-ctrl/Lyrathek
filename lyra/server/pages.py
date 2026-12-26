@@ -2,14 +2,11 @@
 import html
 import re
 import urllib.parse
-from pathlib import Path
 
-from .. import __version__, config, i18n, navidrome
+from .. import __version__, config, files, i18n, navidrome
 from ..i18n import tr
 from ..music import library
 from . import icon
-
-PAGE = Path(__file__).resolve().parent.parent / "web.html"
 
 MANIFEST = {
     "id": "/", "name": "Lyrathek", "short_name": "Lyrathek",
@@ -27,13 +24,10 @@ MANIFEST = {
 
 
 def home(site, user):
-    try:
-        return site.send(200, i18n.page(PAGE.read_text(encoding="utf-8"))
-                         .replace("{{LISTEN_URL}}", html.escape(config.LISTEN_URL))
-                         .replace("{{PLAYER_URL}}", html.escape(config.PLAYER_URL)),
-                         "text/html; charset=utf-8")
-    except FileNotFoundError:
-        return site.send(500, "web.html manquant", "text/plain; charset=utf-8")
+    return site.send(200, files.page("index.html")
+                     .replace("{{LISTEN_URL}}", html.escape(config.LISTEN_URL))
+                     .replace("{{PLAYER_URL}}", html.escape(config.PLAYER_URL)),
+                     "text/html; charset=utf-8")
 
 
 def manifest(site, user):

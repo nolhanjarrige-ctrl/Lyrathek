@@ -1,0 +1,64 @@
+/* Éléments communs : cartes, boutons, champs, pastilles… */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.card>b:first-child,.card h3{display:block;font-size:16px;font-weight:600;margin:0 0 4px}
+.hint{color:var(--muted);font-size:14px}
+.err{color:var(--bad);font-size:14px;margin-top:10px}
+.err:empty{display:none}
+label{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
+input,textarea,select{width:100%;font:inherit;font-size:16px;color:var(--txt);background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;outline:none}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
+:is(input,textarea):focus{border-color:var(--muted)}
+select{width:auto;cursor:pointer}
+input:is([type=checkbox],[type=radio]){accent-color:var(--star)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;font-size:15px;font-weight:600;white-space:nowrap;text-decoration:none;color:#16171a;background:var(--txt);border:1px solid transparent;border-radius:var(--r);cursor:pointer}
+.btn:hover{background:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.ghost{background:none;color:var(--txt);border-color:var(--line);font-weight:500}
+.btn.ghost:hover{background:var(--raised)}
+.btn.small{min-height:38px;padding:0 12px;font-size:14px}
+.btn.wide{width:100%}
+.btn .i{width:18px;height:18px}
+.link{background:none;border:0;color:var(--muted);font-size:14px;padding:8px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.link:hover{color:var(--txt)}
+.langs,.seg{display:inline-flex;gap:2px;padding:3px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r);max-width:100%}
+:is(.langs,.seg) button{border:0;background:none;color:var(--muted);font-size:14px;font-weight:500;min-height:34px;padding:0 12px;border-radius:6px;cursor:pointer;white-space:nowrap}
+:is(.langs,.seg) button.on{background:var(--raised);color:var(--txt)}
+.seg{margin:4px 0 12px}
+.st{font-size:13px;color:var(--muted);white-space:nowrap}
+.st::first-letter{text-transform:uppercase}
+.st.ok{color:var(--ok)}
+.st.lost{color:var(--bad)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--star);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.25}}
+@keyframes spin{to{transform:rotate(360deg)}}
+code{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 6px;font-size:13px;word-break:break-all}
+.acts,.abar,.acts2,.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.acts .btn{white-space:normal;max-width:100%}
+.pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.pill{font-size:13px;padding:2px 8px;border-radius:4px;border:0;background:var(--raised);color:var(--muted)}
+.pill.bad{color:var(--bad)}
+.pill.warn{color:var(--star)}
+button.pill{padding:6px 10px;cursor:pointer;color:var(--txt)}
+button.pill.sel{background:var(--txt);color:#16171a}
+summary{cursor:pointer}
+
+/* Bouton rond de lecture */
+.play{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--txt);cursor:pointer;place-items:center;padding:0;position:relative}
+.play:hover{background:var(--raised)}
+.play .i{width:18px;height:18px}
+.play.on{border-color:var(--star);color:var(--star)}
+.play.load::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:2px solid transparent;border-top-color:var(--star);animation:spin .8s linear infinite}
+
+/* Bouton d'une seule icône */
+.sbtn{flex:none;width:40px;height:40px;place-items:center;border:0;border-radius:var(--r);background:none;color:var(--muted);cursor:pointer;padding:0}
+.sbtn:not(.wide-only),.play:not(.wide-only){display:grid}
+.sbtn:hover{color:var(--txt);background:var(--raised)}
+.sbtn.lit,.sbtn[aria-pressed=true]{color:var(--star)}
+.sbtn.lit .i{fill:currentColor}
+
+/* Pochette, et texte sur deux lignes à côté */
+.art{display:grid;place-items:center;object-fit:cover;background:var(--raised);color:var(--muted);border-radius:4px;overflow:hidden}
+.tile b,.tile>span:not(.art),.tx b,.tx>span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile b,.tx b{font-size:15px;font-weight:500;line-height:1.35}
+.tx{min-width:0;flex:1}
+.tile>span:not(.art),.tx>span{font-size:14px;color:var(--muted)}

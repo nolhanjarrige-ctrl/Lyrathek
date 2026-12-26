@@ -28,7 +28,6 @@ from .music import download
 from .server import icon
 from .server.handler import BaseHandler
 
-PAGE = Path(__file__).resolve().parent / "setup.html"
 CODE_FILE = config.DATA_DIR / "setup-code"
 DEFAULT_URL = config.INCLUDED_NAVIDROME or "http://localhost:4533"
 CLAIM_FILE = config.DATA_DIR / "navidrome-service.json"      # voir claim()
@@ -296,8 +295,7 @@ class Handler(BaseHandler):
         self.set_lang()
         url = urllib.parse.urlparse(self.path)
         if url.path == "/":
-            return self.send(200, i18n.page(PAGE.read_text(encoding="utf-8")),
-                             "text/html; charset=utf-8")
+            return self.send(200, files.page("setup.html"), "text/html; charset=utf-8")
         if served := files.find(url.path):
             return self.send(200, *served)
         if url.path == "/icon.svg":

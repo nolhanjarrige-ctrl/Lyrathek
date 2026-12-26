@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="{{LANG}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>[[Lyrathek — Demandes]]</title>
+<meta name="theme-color" content="#121315">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lyrathek">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon-192.png">
+{{include recover.html}}
+<link rel="stylesheet" href="{{FILES}}/css/fonts.css">
+<link rel="stylesheet" href="{{FILES}}/css/tokens.css">
+<link rel="stylesheet" href="{{FILES}}/css/base.css">
+<link rel="stylesheet" href="{{FILES}}/css/layout.css">
+<link rel="stylesheet" href="{{FILES}}/css/components.css">
+<link rel="stylesheet" href="{{FILES}}/css/login.css">
+<link rel="stylesheet" href="{{FILES}}/css/guide.css">
+<link rel="stylesheet" href="{{FILES}}/css/feed.css">
+<link rel="stylesheet" href="{{FILES}}/css/adds.css">
+<link rel="stylesheet" href="{{FILES}}/css/library.css">
+<link rel="stylesheet" href="{{FILES}}/css/player.css">
+<link rel="stylesheet" href="{{FILES}}/css/stats.css">
+<link rel="stylesheet" href="{{FILES}}/css/admin.css">
+<link rel="stylesheet" href="{{FILES}}/css/utilities.css">
+{{PRELOAD}}
+</head>
+<body>
+{{include icons.svg}}
+<div class="wrap">
+  <header id="topbar" class="hidden">
+    <div class="mark"><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="20" fill="#25272c"/><path d="M50 14l7 25 25 7-25 7-7 25-7-25-25-7 25-7z" fill="#ffd887"/></svg><span>Lyrathek</span></div>
+    <h1 id="pageTitle"></h1>
+    <div class="sp"></div>
+    <button id="menuBtn" aria-expanded="false" aria-controls="menu" aria-label="[[Réglages]]"><svg class="i" aria-hidden="true"><use href="#i-user"/></svg><span id="menuUser"></span></button>
+    <div id="menu" class="card hidden">
+      <div class="hint">[[Langue]]</div>
+      <div class="langs" role="group" aria-label="Langue / Language"><button type="button" data-lang="fr" lang="fr">Français</button><button type="button" data-lang="en" lang="en">English</button></div>
+      <div class="hint">[[Présentation]]</div>
+      <div class="langs" role="group" aria-label="[[Présentation]]"><button type="button" data-mode="simple">[[Mode simple]]</button><button type="button" data-mode="full">[[Mode complet]]</button></div>
+      <button class="btn ghost small wide" id="logout">[[Se déconnecter]]</button>
+    </div>
+  </header>
+
+  <!-- Accueil (non connecté) : présentation + inscription + connexion -->
+  <section id="login" class="hidden">
+    <div class="hero">
+      <div class="mark"><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="20" fill="#25272c"/><path d="M50 14l7 25 25 7-25 7-7 25-7-25-25-7 25-7z" fill="#ffd887"/></svg><span>Lyrathek</span></div>
+      <p class="tagline">[[Ta musique, en streaming. Sans pub, sans abonnement.]]</p>
+    </div>
+
+    <div class="card">
+      <div class="langs" id="authTabs">
+        <button data-auth="signup">[[Créer mon compte]]</button>
+        <button class="on" data-auth="login">[[J'ai déjà un compte]]</button>
+      </div>
+
+      <form id="signupForm" class="hidden" autocomplete="off">
+        <p class="hint mt2 mb4">[[Il te faut un <b>code d'invitation</b>, donné par la personne qui gère Lyrathek.]]</p>
+        <label for="sc">[[Code d'invitation]]</label>
+        <input id="sc" placeholder="LYRA-XXXX-XXXX" autocapitalize="characters" autocorrect="off" spellcheck="false" required>
+        <label for="su">[[Choisis un identifiant]]</label>
+        <input id="su" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="[[ex. marie]]" required>
+        <label for="sp">[[Choisis un mot de passe (8 caractères min.)]]</label>
+        <input id="sp" type="password" autocomplete="new-password" minlength="8" required>
+        <label for="sb">[[Ton anniversaire <span class="hint">(facultatif, pour une petite surprise )</span>]]</label>
+        <input id="sb" type="date">
+        <div class="err" id="signupErr"></div>
+        <button class="btn wide" id="signupBtn" type="submit">[[Créer mon compte]]</button>
+        <p class="hint mt10">[[Ce compte te servira aussi dans l'application de musique.]]</p>
+      </form>
+      <div id="signupOff" class="hidden hint">[[Les inscriptions ne sont pas ouvertes pour l'instant : demande un compte à la personne qui gère Lyrathek.]]</div>
+
+      <form id="loginForm" autocomplete="on">
+        <p class="hint mt2 mb4">[[Le même compte que dans l'application de musique.]]</p>
+        <label for="u">[[Identifiant]]</label>
+        <input id="u" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+        <label for="p">[[Mot de passe]]</label>
+        <input id="p" name="password" type="password" autocomplete="current-password" required>
+        <div class="err" id="loginErr"></div>
+        <button class="btn wide" id="loginBtn" type="submit">[[Se connecter]]</button>
+      </form>
+    </div>
+    <section class="features" aria-label="[[Ce que fait Lyrathek]]">
+      <div class="feat"><svg class="i" aria-hidden="true"><use href="#i-music"/></svg><div><b>[[Demande ce que tu veux]]</b><p>[[Un titre, un artiste, un lien YouTube, TikTok, Insta, Spotify… il arrive tagué dans ta bibliothèque.]]</p></div></div>
+      <div class="feat"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg><div><b>[[Fais écouter un son]]</b><p>[[Lyrathek le reconnaît, même avec du bruit ou quelqu'un qui parle par-dessus.]]</p></div></div>
+      <div class="feat"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg><div><b>[[Tes playlists suivent]]</b><p>[[Colle une playlist Spotify, Deezer ou YouTube : elle est recréée et se met à jour chaque nuit.]]</p></div></div>
+      <div class="feat"><svg class="i" aria-hidden="true"><use href="#i-disc"/></svg><div><b>[[Des découvertes chaque lundi]]</b><p>[[15 morceaux choisis d'après ce que tu écoutes, plus des playlists faites pour toi et pour les fêtes.]]</p></div></div>
+      <div class="feat"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg><div><b>[[Suis tes artistes]]</b><p>[[Leurs nouveaux albums et singles arrivent tout seuls.]]</p></div></div>
+    </section>
+
+    <div id="guideHome">
+    <section class="guide" aria-label="[[Écouter Lyrathek]]">
+      <h2 class="gtitle" id="guideTitle">[[Écouter Lyrathek en 3 étapes]]</h2>
+      <p class="hint gsub" id="guideSub">[[Une fois ton compte créé, la musique s'écoute sur ce site ou dans une application.]]</p>
+
+      <div class="step"><div class="card">
+        <h3><span class="node">1</span>[[Installe l'application]]</h3>
+        <div class="langs ostabs">
+          <button type="button" class="ostab" data-os="ios">[[iPhone/iPad]]</button>
+          <button type="button" class="ostab" data-os="and">[[Android]]</button>
+          <button type="button" class="ostab" data-os="pc">[[Ordinateur]]</button>
+        </div>
+        <div data-pane="ios">
+          <a class="btn" href="https://apps.apple.com/app/amperfy-music/id1530145038" target="_blank" rel="noopener">[[Télécharger Amperfy]]</a>
+          <a class="btn ghost" href="https://apps.apple.com/app/substreamer/id1012991665" target="_blank" rel="noopener">[[Autre choix : Substreamer]]</a>
+          <p class="hint">[[Les deux sont gratuites et sans pub. Amperfy est la plus simple ; Substreamer propose en plus des mix automatiques.]]</p>
+        </div>
+        <div data-pane="and" class="hidden">
+          <a class="btn" href="https://play.google.com/store/search?q=substreamer&amp;c=apps" target="_blank" rel="noopener">[[Télécharger Substreamer]]</a>
+          <a class="btn ghost" href="https://play.google.com/store/search?q=symfonium&amp;c=apps" target="_blank" rel="noopener">[[Autre choix : Symfonium]]</a>
+          <p class="hint">[[Deux bonnes apps ; Symfonium est souvent citée comme la meilleure.]]</p>
+        </div>
+        <div data-pane="pc" class="hidden">
+          <a class="btn" id="playerBtn" href="{{PLAYER_URL}}" target="_blank" rel="noopener">[[Écouter dans le navigateur]]</a>
+          <p class="hint" id="playerHint">[[Rien à installer (Windows, Mac, Linux) : l'adresse du serveur est déjà réglée, connecte-toi directement avec ton compte Lyrathek.]]</p>
+          <a class="btn ghost" href="https://github.com/jeffvli/feishin/releases/latest" target="_blank" rel="noopener">[[Application : Feishin]]</a>
+          <a class="btn ghost" href="https://github.com/dweymouth/supersonic/releases/latest" target="_blank" rel="noopener">[[Plus légère : Supersonic]]</a>
+          <p class="hint">[[Gratuites, pour Windows, Mac et Linux (sous Linux, aussi sur Flathub). Sur Mac, elles ne sont pas signées par Apple : au premier lancement, autorise-les dans Réglages → Confidentialité et sécurité.]]</p>
+        </div>
+      </div></div>
+
+      <div class="step"><div class="card">
+        <h3><span class="node">2</span>[[Connecte-toi au serveur]]</h3>
+        <p class="hint mt0">[[Dans l'app, choisis d'ajouter un serveur, puis renseigne :]]</p>
+        <p class="hint hidden" id="srvNone">[[L'adresse du serveur : demande-la à la personne qui gère Lyrathek.]]</p>
+        <div class="field" id="srvField"><code id="srvUrl">{{LISTEN_URL}}</code><button type="button" class="btn small" id="copySrv">[[Copier]]</button></div>
+        <p class="hint" id="srvOther">[[Ce n'est pas l'adresse de cette page : l'application se connecte à Navidrome.]]</p>
+        <div class="qr" id="srvQr" aria-label="[[QR code du serveur]]"></div>
+        <p class="hint center" id="srvQrHint">[[Scanne ce QR code pour éviter de taper l'adresse.]]</p>
+        <div class="note">[[<b>Identifiant &amp; mot de passe :</b> ceux de ton compte Lyrathek.]]</div>
+      </div></div>
+
+      <div class="step"><div class="card">
+        <h3><span class="node">3</span>[[C'est prêt]]</h3>
+        <p class="hint mt0">[[Toute la bibliothèque est à toi : écoute en ligne, télécharge pour l'hors-ligne, crée tes playlists. Tes favoris et tes playlists restent privés à ton compte.]]</p>
+        <p class="hint">[[Une musique manque ? Reviens ici, connecte-toi et demande-la : elle arrive dans ta playlist « <span class="plname">Mes demandes</span> ».]]</p>
+      </div></div>
+    </section>
+    </div>
+
+    <footer class="foot"><div class="langs" role="group" aria-label="Langue / Language"><button type="button" data-lang="fr" lang="fr">Français</button><button type="button" data-lang="en" lang="en">English</button></div>[[Hébergé maison · sans pub · sans abonnement]]<div>[[Conçu par Jin &amp; Claude]]</div></footer>
+  </section>
+
+  <!-- Application -->
+  <section id="app" class="hidden">
+    <nav class="nav" aria-label="[[Menu]]">
+      <button class="tab on" data-tab="feed"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>[[Demander]]</span></button>
+      <button class="tab" data-tab="play"><svg class="i" aria-hidden="true"><use href="#i-music"/></svg><span>[[Écouter]]</span></button>
+      <button class="tab" data-tab="recent"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg><span>[[Mes ajouts]]</span></button>
+      <button class="tab" data-tab="stats" data-full><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg><span>[[Stats]]</span></button>
+      <button class="tab hidden" data-tab="admin" id="adminTab"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg><span>[[Admin]]</span></button>
+    </nav>
+
+    <div id="feedPane">
+     <div class="feedMain">
+      <div id="feed"></div>
+      <div class="composer">
+        <div id="sugg" class="sugg hidden" role="listbox" aria-label="[[Propositions]]"></div>
+        <div class="status" id="status"></div>
+        <div class="bar">
+          <textarea id="text" rows="1" placeholder="[[Titre, artiste, lien ou playlist]]" enterkeyhint="send"></textarea>
+          <button class="btn" id="sendBtn" aria-label="[[Envoyer]]"><svg class="i" aria-hidden="true"><use href="#i-up"/></svg></button>
+        </div>
+        <div class="tools" id="tools">
+          <button class="btn ghost" id="listenBtn" title="[[Reconnaître la musique qui passe (Shazam)]]"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg>[[Reconnaître]]</button>
+          <button class="btn ghost" id="fileBtn" data-full title="[[Reconnaître la musique d'une vidéo ou d'un audio]]"><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg>[[Extrait]]</button>
+          <button class="btn ghost hidden" id="pasteBtn" title="[[Coller le lien copié et l'envoyer]]"><svg class="i" aria-hidden="true"><use href="#i-paste"/></svg>[[Coller]]</button>
+          <button class="btn ghost" id="ownBtn" title="[[Ranger dans Lyrathek des morceaux que tu as déjà]]"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg>[[Mes fichiers]]</button>
+          <input type="file" id="own" accept=".mp3,.m4a,.flac,.ogg,.opus" multiple class="hidden">
+          <input type="file" id="file" accept="audio/*,video/*" class="hidden">
+        </div>
+      </div>
+     </div>
+      <aside class="feedSide" id="feedSide" data-full>
+        <div class="card"><b>[[Derniers ajouts]]</b><div id="sideRecent" class="hint mt8">…</div>
+          <button class="link pl0" data-goto="recent">[[Tout voir dans Mes ajouts]]</button></div>
+        <div class="card"><b>[[Ce que tu peux envoyer]]</b>
+          <ul class="tips">
+            <li>[[Un <b>titre</b> ou un <b>artiste</b> (« Skillet », « Monster »)]]</li>
+            <li>[[Un <b>lien</b> YouTube, TikTok, Instagram, Spotify, Deezer, Shazam…]]</li>
+            <li>[[Un lien de <b>playlist</b> : elle arrive dans l'appli et se met à jour]]</li>
+            <li>[[Une <b>chaîne YouTube</b> à suivre]]</li>
+            <li>[[<b>Reconnaître</b> : fais écouter un son, Lyrathek trouve le titre]]</li>
+            <li>[[<b>Mes fichiers</b> : ajoute des morceaux que tu as déjà]]</li>
+          </ul></div>
+      </aside>
+    </div>
+
+    <div id="playPane" class="hidden">
+      <div id="lib">
+        <div class="libbar"><button class="sbtn hidden" id="libBack" aria-label="[[Retour]]"><svg class="i" aria-hidden="true"><use href="#i-left"/></svg></button><div class="find"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+          <input id="libQ" type="search" placeholder="[[Chercher dans ta bibliothèque]]" aria-label="[[Chercher dans ta bibliothèque]]" autocomplete="off"></div></div>
+        <div class="libnav"><button data-lib="home">[[Accueil]]</button><button data-lib="albums">[[Albums]]</button><button data-lib="artists">[[Artistes]]</button><button data-lib="starred">[[Favoris]]</button><button id="libMix"><svg class="i" aria-hidden="true"><use href="#i-shuffle"/></svg>[[Au hasard]]</button></div>
+        <div id="libBody"></div>
+      </div>
+      <details id="appGuide"><summary>[[Écouter dans une application]]</summary></details>
+    </div>
+
+    <div id="statsPane" class="hidden" data-full>
+      <div id="stFilters"><div class="langs" id="stPeriod" role="group" aria-label="[[Période]]"></div><div class="libnav" id="stWho"></div></div>
+      <div id="stats"></div>
+    </div>
+
+    <div id="adminPane" class="hidden">
+      <div id="admin"></div>
+    </div>
+
+    <div id="recentPane" class="hidden">
+      <div class="card banner hidden" id="relogin">[[<b>Reconnecte-toi une fois</b> pour que tes morceaux s'ajoutent tout seuls à ta playlist « <span class="plname"></span> » dans l'application.]]
+        <button class="btn small mt10" id="reloginBtn">[[Me reconnecter]]</button></div>
+      <p class="hint mt0 mb14" id="plhint">[[Tes morceaux arrivés s'ajoutent tout seuls à ta playlist « <span class="plname"></span> » dans l'application.]]</p>
+      <div class="rcols"><div>
+      <div class="card" id="recent"></div>
+      <p class="hint mt12 mb12" id="recentLegend">[[« Retirer » met le morceau de côté dans la corbeille (récupérable).]]</p>
+
+      </div><div class="rcol-side" data-full>
+      <div class="card" id="mypl"></div>
+      <div class="card" id="shortcut">
+        <b>[[Raccourci iPhone « Envoyer à Lyrathek »]]</b>
+        <p class="hint mt6 mb10">[[Depuis YouTube, TikTok, Shazam… : <b>Partager → Envoyer à Lyrathek</b>, sans copier-coller. À créer une seule fois.]]</p>
+        <button class="btn ghost small" id="keyBtn">[[Afficher la marche à suivre]]</button>
+        <div id="keyBox" class="hidden">
+          <label>[[Ta clé personnelle (ne la partage pas)]]</label>
+          <div class="fix"><input id="keyVal" readonly><button class="btn small" id="keyCopy">[[Copier]]</button></div>
+          <ol class="steps">
+            <li>[[Ouvre l'app <b>Raccourcis</b> → <b>+</b>, nomme-le <b>Envoyer à Lyrathek</b>.]]</li>
+            <li>[[Touche <b>ⓘ</b> → active <b>Afficher dans la feuille de partage</b> (types : URL et Texte).]]</li>
+            <li>[[Ajoute l'action <b>Obtenir le contenu de l'URL</b> :]]<br>
+              URL : <code id="shareUrl"></code><br>
+              [[Méthode : <b>POST</b>]]<br>
+              [[En-têtes : <code>X-Lyra-Key</code> = ta clé (bouton Copier)]]<br>
+              [[Corps de la requête : <b>JSON</b>, champ <code>text</code> (Texte) = <b>Entrée du raccourci</b>]]</li>
+            <li>[[Ajoute l'action <b>Afficher la notification</b> avec <b>Contenu de l'URL</b>.]]</li>
+            <li>[[Essaie : dans YouTube, <b>Partager → Plus → Envoyer à Lyrathek</b>.]]</li>
+          </ol>
+          <button class="link pl0" id="keyNew">[[Changer de clé (l'ancienne ne marchera plus)]]</button>
+        </div>
+      </div>
+      </div></div>
+    </div>
+  </section>
+</div>
+
+<!-- Lecteur : la barre, puis le panneau complet -->
+<div id="now" class="hidden" role="region" aria-label="[[Lecteur]]">
+  <div class="who"><button class="spick" aria-label="[[Ouvrir le lecteur]]"><span id="nowArt"></span><span class="tx"><b data-now="title"></b><span data-now="artist"></span></span></button>
+    <button class="sbtn wide-only" data-nowstar></button></div>
+  <div class="nmid">
+    <div class="nctl"><button class="play wide-only" data-prev aria-label="[[Morceau précédent]]"><svg class="i f" aria-hidden="true"><use href="#i-prev"/></svg></button><button class="play" data-pp><svg class="i f" aria-hidden="true"><use href="#i-play"/></svg></button><button class="play" data-next aria-label="[[Morceau suivant]]"><svg class="i f" aria-hidden="true"><use href="#i-next"/></svg></button></div>
+    <div class="nseek"><span data-t="now">0:00</span><input type="range" class="seek" min="0" max="1000" value="0" aria-label="[[Position dans le morceau]]"><span data-t="end">0:00</span></div>
+  </div>
+  <div class="nvol"><svg class="i" aria-hidden="true"><use href="#i-vol"/></svg><input type="range" class="vol-in" min="0" max="100" value="100" aria-label="[[Volume]]"><button class="sbtn" data-queue aria-label="[[File de lecture]]"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg></button></div>
+  <span id="nowProg"></span>
+</div>
+<dialog id="sheet" aria-label="[[Lecteur]]">
+  <button class="sbtn" id="sheetClose" aria-label="[[Fermer]]"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+  <div id="sheetArt"></div>
+  <div class="sheetTitle"><div class="tx"><b data-now="title"></b><span data-now="artist"></span></div><button class="sbtn" data-nowstar></button></div>
+  <input type="range" class="seek" min="0" max="1000" value="0" aria-label="[[Position dans le morceau]]">
+  <div class="times hint"><span data-t="now">0:00</span><span data-t="end">0:00</span></div>
+  <div class="ctl"><button class="sbtn" id="shuf" aria-label="[[Lecture aléatoire]]"><svg class="i" aria-hidden="true"><use href="#i-shuffle"/></svg></button><button class="play" data-prev aria-label="[[Morceau précédent]]"><svg class="i f" aria-hidden="true"><use href="#i-prev"/></svg></button>
+    <button class="play big" data-pp><svg class="i f" aria-hidden="true"><use href="#i-play"/></svg></button><button class="play" data-next aria-label="[[Morceau suivant]]"><svg class="i f" aria-hidden="true"><use href="#i-next"/></svg></button><button class="sbtn" id="rep"><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg></button></div>
+  <label class="vol"><svg class="i" aria-hidden="true"><use href="#i-vol"/></svg><input type="range" class="vol-in" min="0" max="100" value="100" aria-label="[[Volume]]"></label>
+  <div class="err" id="nowErr" role="status"></div>
+  <b>[[File de lecture]]</b>
+  <div id="queue"></div>
+</dialog>
+
+<!-- Écoute (Shazam) -->
+<div id="rec">
+  <div class="ring" id="ring"><span id="recLeft">12</span></div>
+  <div>[[<b>J'écoute…</b><br><span class="hint">Approche le téléphone de la musique.</span>]]</div>
+  <div class="row">
+    <button class="btn" id="recStop">[[C'est bon, envoie]]</button>
+    <button class="btn ghost" id="recCancel">[[Annuler]]</button>
+  </div>
+</div>
+<script type="application/json" id="texts">{{TEXTS}}</script>
+<script type="module" src="{{FILES}}/js/main.js"></script>
+</body>
+</html>
