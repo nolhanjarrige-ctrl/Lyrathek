@@ -28,7 +28,7 @@ A folder may call the ones on its right, never the ones on its left. `tests/test
 |---|---|
 | `lyra/server/` | the web server: `routes.py` lists every address, `app.py` checks the rights and starts everything, `auth.py` sessions, then one file per subject |
 | `lyra/jobs/` | work done in the background: `work.py` the queue, `store.py` the shared data, `nightly.py` the night, then one file per subject |
-| `lyra/music/` | one song: `sources.py` reads links, `identify.py` finds title and artist, `download.py` yt-dlp, `tags.py`, `filing.py`, `library.py`, `pending.py` songs waiting for an answer, `history.py` additions and undo |
+| `lyra/music/` | one song: `sources.py` reads links, `identify.py` finds title and artist, `versions.py` and `same_sound.py` find a remix by comparing sounds, `download.py` yt-dlp, `tags.py`, `filing.py`, `library.py`, `pending.py` songs waiting for an answer, `history.py` additions and undo |
 | `lyra/site/` | the pages: `index.html`, `setup.html`, `css/`, `js/` with one folder per screen |
 | `lyra/*.py` | shared by all: `config.py` settings, `navidrome.py`, `db.py`, `i18n.py`, `files.py` serves `site/`; and `setup.py`, `backup.py`, `updates.py`, `stats.py`, `invites.py` |
 | `install/`, `docker/` | installation and updates, with automatic return to the previous version |

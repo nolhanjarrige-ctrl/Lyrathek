@@ -159,6 +159,7 @@ TITLE_FLOOR = _int("LYRA_TITLE_FLOOR", 70, 0, 100)
 PENDING_DAYS = _int("LYRA_PENDING_DAYS", 7, 1)
 SHAZAM_FIRST = _bool("LYRA_SHAZAM_FIRST", True)
 DEMUCS = _bool("LYRA_DEMUCS", True)
+COMPARE = _bool("LYRA_COMPARE", True)            # versions.py : remix, slowed…
 LYRICS = _bool("LYRA_LYRICS", True)
 ARTIST_COUNTRIES = _bool("LYRA_ARTIST_COUNTRIES", True)   # carte des statistiques
 LISTENBRAINZ_USER = _str("LYRA_LISTENBRAINZ_USER")

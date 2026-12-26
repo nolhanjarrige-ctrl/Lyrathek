@@ -29,6 +29,8 @@ page. Without them, Lyrathek still files uploaded music and keeps accounts, play
 Lyrathek is meant for personal use. You are responsible for what you download. It is slow on purpose:
 20 single tracks per hour and per account, 100 per hour overall, and 5 to 15 minute breaks in large
 batches. A single track goes ahead of a large batch.
+To find a remix Shazam doesn't know, it also listens to up to 11 results in low quality, then deletes them
+(`LYRA_COMPARE=0` turns this off).
 
 ## Install on Proxmox
 

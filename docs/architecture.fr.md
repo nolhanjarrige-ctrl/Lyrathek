@@ -29,7 +29,7 @@ Un dossier peut appeler ceux à sa droite, jamais ceux à sa gauche. `tests/test
 |---|---|
 | `lyra/server/` | le serveur web : `routes.py` liste toutes les adresses, `app.py` vérifie les droits et démarre tout, `auth.py` les connexions, puis un fichier par sujet |
 | `lyra/jobs/` | ce qui se fait en arrière-plan : `work.py` la file, `store.py` les données partagées, `nightly.py` la nuit, puis un fichier par sujet |
-| `lyra/music/` | un morceau : `sources.py` lit les liens, `identify.py` trouve titre et artiste, `download.py` yt-dlp, `tags.py`, `filing.py`, `library.py`, `pending.py` les morceaux qui attendent une réponse, `history.py` les ajouts et le retrait |
+| `lyra/music/` | un morceau : `sources.py` lit les liens, `identify.py` trouve titre et artiste, `versions.py` et `same_sound.py` retrouvent un remix en comparant les sons, `download.py` yt-dlp, `tags.py`, `filing.py`, `library.py`, `pending.py` les morceaux qui attendent une réponse, `history.py` les ajouts et le retrait |
 | `lyra/site/` | les pages : `index.html`, `setup.html`, `css/`, `js/` avec un dossier par écran |
 | `lyra/*.py` | commun à tous : `config.py` les réglages, `navidrome.py`, `db.py`, `i18n.py`, `files.py` sert `site/` ; et `setup.py`, `backup.py`, `updates.py`, `stats.py`, `invites.py` |
 | `install/`, `docker/` | installation et mises à jour, avec retour automatique à la version précédente |

@@ -1,6 +1,7 @@
 """Les morceaux en attente (pending.json) : pas sûr, la personne choisit, valide ou jette."""
 import secrets
 import shutil
+import subprocess
 import time
 from pathlib import Path
 
@@ -125,12 +126,44 @@ def ask_choice(user, meta):
                        "candidates": [filing.flat(c) for c in cands[:3]]}))
 
 
+def keep_sound(path):
+    """Garde le début d'un extrait pour le comparer plus tard. Renvoie son chemin, ou None."""
+    PENDING_DIR.mkdir(parents=True, exist_ok=True)
+    dest = PENDING_DIR / f"{secrets.token_hex(4)}.mp3"
+    p = subprocess.run(["ffmpeg", "-v", "error", "-y", "-t", "60", "-i", str(path), "-vn", "-ac", "1",
+                        "-b:a", "128k", str(dest)], capture_output=True, timeout=60)
+    if p.returncode or not dest.exists():
+        dest.unlink(missing_ok=True)
+        return None
+    return str(dest)
+
+
+def ask_hint(user, sound, close=()):
+    """Son inconnu : la personne choisit une version proche, ou écrit un indice. `sound`
+    (keep_sound) sera alors comparé aux résultats (pipeline.correct_pending)."""
+    cands = [filing.flat(c) for c in close][:3]
+    if cands:
+        lines = [tr("🤔 Je n'ai pas trouvé exactement ce son. Le plus proche :"), ""]
+        for i, c in enumerate(cands):
+            lines += [f"{_DIGITS[i]} {c.get('artist') or '?'} — {c.get('title') or '?'}",
+                      f"      🔗 {identify.yt_link(c)}"]
+        lines.append("")
+    else:
+        lines = [tr("🤷 Je n'ai pas reconnu ce son.")]
+    lines.append(tr("Écris ce que tu sais : le DJ, des paroles, « funk », « remix »… Je comparerai les "
+                    "résultats avec ton extrait."))
+    notify.send(user, "\n".join(lines),
+                _wait({"path": None, "predl": True, "user": user, "meta": {}, "sound": sound,
+                       "candidates": cands}))
+
+
 def drop_pending(pid):
-    """Oublie une demande en attente et efface son fichier. Renvoie sa fiche."""
+    """Oublie une demande en attente et efface ses fichiers. Renvoie sa fiche."""
     with _FILE.edit() as d:
         info = d.pop(pid, None)
-    if info and info.get("path"):
-        Path(info["path"]).unlink(missing_ok=True)
+    for name in ("path", "sound"):
+        if info and info.get(name):
+            Path(info[name]).unlink(missing_ok=True)
     return info
 
 

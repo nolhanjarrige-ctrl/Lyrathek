@@ -30,6 +30,8 @@ comptes, les playlists et l'écoute.
 Lyrathek est prévu pour un usage personnel. Vous êtes responsable de ce que vous téléchargez. Lyrathek va
 lentement exprès : 20 morceaux seuls par heure et par compte, 100 par heure en tout, et des pauses
 de 5 à 15 minutes dans les gros lots. Un morceau seul passe avant un gros lot.
+Pour retrouver un remix que Shazam ne connaît pas, il écoute en plus jusqu'à 11 résultats en basse qualité, puis
+les efface (`LYRA_COMPARE=0` l'arrête).
 
 ## Installer sur Proxmox
 

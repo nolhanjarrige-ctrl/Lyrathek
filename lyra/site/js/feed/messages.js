@@ -28,11 +28,12 @@ export function questionHtml(it) {
   if (it.artist) return artistHtml(it);
   const cards = it.buttons.filter(b => b.cand), plain = it.buttons.filter(b => !b.cand), sure = it.buttons.some(b => b.data.startsWith("ok:"));
   const name = cards.length ? cards[0].cand.title.replace(/ [([].*/, "") : "";
-  const title = !cards.length ? it.text.split("\n")[0].replace(markRe, "") : sure ? T`${name} : c'est bien ça ?` : T`${name} : c'est lequel ?`;
-  return `<div class="ask"><div class="askHead"><div><b>${esc(typeset(title))}</b>${cards.length ? `<div class="hint">${T`Écoute un extrait, puis touche le bon morceau.`}</div>` : ""}</div>
+  const fix = it.hint ? T`Un indice ? DJ, paroles, « funk », « remix »…` : T`Pas le bon ? Écris « Artiste - Titre »`;
+  const title = it.hint && cards.length ? T`Quelle est la bonne version ?` : !cards.length ? it.text.split("\n")[0].replace(markRe, "") : sure ? T`${name} : c'est bien ça ?` : T`${name} : c'est lequel ?`;
+  return `<div class="ask"><div class="askHead"><div><b>${esc(typeset(title))}</b>${cards.length ? `<div class="hint">${T`Écoute un extrait, puis touche le bon morceau.`}</div>` : it.hint ? `<div class="hint">${esc(typeset(it.text.split("\n").at(-1)))}</div>` : ""}</div>
       <div class="row">${plain.map(b => candHtml(b, it)).join("")}</div></div>
     <div class="choices">${cards.map(b => candHtml(b, it)).join("")}</div>
-    ${it.pid ? `<div class="fix"><input placeholder="${T`Pas le bon ? Écris « Artiste - Titre »`}" aria-label="${T`Pas le bon ? Écris « Artiste - Titre »`}" data-fix="${it.id}">
+    ${it.pid ? `<div class="fix"><input placeholder="${esc(fix)}" aria-label="${esc(fix)}" data-fix="${it.id}">
       <button class="btn small ghost" data-fixgo="${it.id}">OK</button></div>` : ""}</div>`;
 }
 

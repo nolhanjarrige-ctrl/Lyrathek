@@ -71,6 +71,8 @@ def feed_view(user):
                     "step": it.get("kind") == "bot" and is_step(it["text"]),
                     "arrival": it.get("kind") == "bot" and it["text"].startswith("🎵"),
                     "buttons": btns if active else [],
+                    # son inconnu : on attend un indice plutôt qu'un titre exact
+                    "hint": bool(active and (waiting.get(pid) or {}).get("sound")),
                     "pid": pid if active else None})
     return out
 

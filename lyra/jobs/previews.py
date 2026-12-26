@@ -25,7 +25,7 @@ def _prev_key(cand):
     vid = cand.get("videoId")
     if vid:
         return "yt_" + "".join(ch for ch in vid if ch.isalnum() or ch in "-_")
-    raw = f"{cand.get('artist') or ''}|{cand.get('title') or ''}".lower()
+    raw = cand.get("url") or f"{cand.get('artist') or ''}|{cand.get('title') or ''}".lower()
     return "q_" + hashlib.sha1(raw.encode()).hexdigest()[:16]
 
 
@@ -61,6 +61,8 @@ def _fetch_audio(cand, outdir):
     urls = []
     if cand.get("videoId"):
         urls.append(f"https://music.youtube.com/watch?v={cand['videoId']}")
+    elif cand.get("url"):
+        urls.append(cand["url"])
     else:
         lab = f"{cand.get('artist') or ''} {cand.get('title') or ''}".strip()
         urls += download.yt_search_urls(lab, 2) if lab else []

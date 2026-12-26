@@ -228,6 +228,8 @@ def yt_link(c):
     """Lien d'écoute pour vérifier un candidat (YouTube Music si on a l'ID,
     sinon une recherche YouTube)."""
     vid = c.get("videoId")
+    if c.get("url") and not vid:                     # SoundCloud
+        return c["url"]
     if vid:
         return f"https://music.youtube.com/watch?v={vid}"
     q = urllib.parse.quote_plus(f"{c.get('artist') or ''} {c.get('title') or ''}".strip())

@@ -1,7 +1,6 @@
 """Trouver la musique d'un extrait : TikTok, Instagram, Short…"""
 import json
 import re
-import tempfile
 import urllib.request
 from pathlib import Path
 
@@ -18,6 +17,9 @@ _GENERIC_SOUND = [
     "sunet original", "sonido oficial", "오리지널 사운드", "オリジナル楽曲",
     "オリジナル音源", "原声", "原聲",
 ]
+
+
+_STYLE_TAG = re.compile(r"#(funk|phonk|montagem|mtg|remix|mashup|slowed|spedup|nightcore|hardtekk?|jersey)", re.I)
 
 
 def _clean_song(s):
@@ -65,18 +67,17 @@ def _strip_uploader(s, uploader):
     return " - ".join(kept).strip()
 
 
-def clip_to_query(url):
-    """Extrait (TikTok/Insta/Short) -> chaîne « artiste titre » ou titre, ou None."""
+def clip_info(url):
+    """Ce que le site dit de l'extrait (titre, légende, son, auteur) ; {} s'il ne répond pas."""
     try:
         p = download.run([config.YTDLP, "--skip-download", "-J", *download.ytdlp_common(), url], timeout=90)
+        return (json.loads(p.stdout) or {}) if p.returncode == 0 else {}
     except Exception:
-        return None
-    if p.returncode != 0 or not p.stdout.strip():
-        return None
-    try:
-        d = json.loads(p.stdout)
-    except Exception:
-        return None
+        return {}
+
+
+def clip_to_query(d):
+    """clip_info() -> chaîne « artiste titre » ou titre, ou None."""
     track = (d.get("track") or "").strip()
     artist = (d.get("artist") or "").strip()
     uploader = (d.get("uploader") or d.get("channel") or d.get("uploader_id") or "")
@@ -90,6 +91,26 @@ def clip_to_query(url):
         return cand
     return (_song_from_text(d.get("description") or "")
             or _song_from_text(d.get("title") or ""))
+
+
+def clip_searches(d, page=None):
+    """Les recherches à tenter quand rien n'est sûr : le titre lu, puis l'auteur du son (souvent
+    le DJ) et les mots de la légende, avec le style annoncé par les hashtags."""
+    text = f"{d.get('description') or ''} {d.get('title') or ''}"
+    style = " ".join(dict.fromkeys(w.lower() for w in _STYLE_TAG.findall(text)))
+    words = _clean_song(re.sub(r"https?://\S+|@[\w.]+|[^\w\s'’&-]", " ", re.sub(r"#\w+", " ", d.get("description")
+                                                                             or d.get("title") or "")))
+    page = page or {}
+    sound = page.get("title") or d.get("track") or ""
+    author = page.get("artist") or d.get("artist") or ""
+    out = [clip_to_query(d)]
+    if sound and not _is_generic_sound(sound):
+        out.append(f"{author} {sound}")
+    elif author:
+        out.append(f"{author} {style or 'remix'}")
+    if words and len(words.split()) <= 10:
+        out.append(f"{words} {style}")
+    return list(dict.fromkeys(q.strip() for q in out if q and q.strip()))
 
 
 def resolve_url(url):
@@ -149,34 +170,27 @@ def tiktok_page_music(url):
             if isinstance(author, dict) else ""}
 
 
-def tiktok_fallback(url, reply):
-    """Shazam n'a rien donné (ou rien à écouter) : on lit la page TikTok.
+def tiktok_fallback(mu, reply, folder):
+    """Shazam n'a rien donné (ou rien à écouter) : on se sert de la page TikTok, `mu`
+    (tiktok_page_music).
     1) étiquette musique officielle si ce n'est pas un « son original » ;
-    2) sinon on télécharge le son du post et on le passe à Shazam.
-    Renvoie (artiste, titre) ou None."""
-    mu = tiktok_page_music(url)
+    2) sinon on télécharge le son du post dans `folder` (son.mp3) et on le passe à Shazam.
+    Renvoie (infos {"artist", "title"…} ou None, reconnu à l'oreille ?)."""
     if not mu:
-        return None
+        return None, False
     if (not mu["original"] and not _is_generic_sound(mu["title"], mu["uploader"])
             and mu["artist"] and not _is_generic_sound(mu["artist"], mu["uploader"])):
         reply(tr("🎯 Reconnu (TikTok) : {artist} — {title}",
                  artist=mu['artist'], title=mu['title']))
-        return mu["artist"], mu["title"]
-    if mu["play_url"] and shazam_id.available():
+        return {"artist": mu["artist"], "title": mu["title"]}, False
+    if mu["play_url"]:
         try:
-            with tempfile.TemporaryDirectory(dir=config.TMP_DIR) as tmp:
-                f = Path(tmp) / "son.mp3"
-                req = urllib.request.Request(mu["play_url"], headers={
-                    "User-Agent": _UA_DESKTOP, "Referer": "https://www.tiktok.com/"})
-                with urllib.request.urlopen(req, timeout=60) as r:
-                    f.write_bytes(r.read())
-                hit = shazam_id.recognize_file(f)
-            if hit and hit.get("sure") is False:
-                hit = None                       # pas sûr : on ne devine pas
-            if hit:
-                reply(tr("🎯 Reconnu : {artist} — {title}{note}",
-                         artist=hit['artist'], title=hit['title'], note=shazam_id.speed_note(hit)))
-                return hit["artist"] or None, hit["title"]
+            f = Path(folder) / "son.mp3"
+            req = urllib.request.Request(mu["play_url"], headers={
+                "User-Agent": _UA_DESKTOP, "Referer": "https://www.tiktok.com/"})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                f.write_bytes(r.read())
+            return shazam_id.recognize_file(f), True
         except Exception as e:
             print(f"[tiktok] son du post : {e}", flush=True)
-    return None
+    return None, False

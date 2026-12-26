@@ -54,6 +54,10 @@ module.exports = ({ page, context, BASE, check, see, visible, text, tab, from, p
       check("la question", (await text("#feed .ask b")).startsWith("Titanium") && !(await text("#feed .ask b")).includes("Sia"));
       // Une arrivée se voit tout de suite dans la bibliothèque de gauche
       const read = page.waitForRequest("**/api/music/home*"); await show([bot("s3", { arrival: true, text: "Disponible" })]); await read;
+      // Un son inconnu : on attend un indice, avec ou sans versions proches
+      await show([{ ...question("h1"), hint: true, text: "Le plus proche :\nÉcris ce que tu sais" }, { ...question("h2"), hint: true, text: "Pas reconnu.\nÉcris ce que tu sais", buttons: [{ text: "Aucun", data: "no:h2", cand: null }] }]);
+      check("deux indices", /bonne version/.test(await text("#feed")) && await page.locator("#feed .ask .hint").count() === 2);
+      check("le champ dit quoi écrire", (await page.getAttribute("[data-fix=h1]", "placeholder")).includes("remix"));
       // Corriger avec Entrée, une seule fois
       let fixes = 0; await page.route("**/api/correct", r => { fixes++; return r.fulfill({ json: {} }); });
       await show([question("z")]);

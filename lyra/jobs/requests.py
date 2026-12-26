@@ -4,9 +4,10 @@ from pathlib import Path
 
 from mutagen import File as MutagenFile, MutagenError
 
+from .. import config
 from ..i18n import tr
 from ..music import (clips, download, filing, history, owned, pace, pending, pipeline, playlist_sources, shazam_id,
-                     sources, spotify, tags)
+                     sources, spotify, tags, versions)
 from . import artists, batches, channels, playlists_follow
 from .store import FEED
 from .work import enqueue, enqueue_lot, file_job, job
@@ -35,7 +36,10 @@ def job_text(user, text, no_artist=False):
             text, lambda t: FEED.add(user, t))
         pipeline.process_track(user, seed_artist, seed_title,
                                download_specs=specs, trusted=trusted)
-    except sources.ShortMusicUnknown:
+    except sources.ShortMusicUnknown as e:
+        if e.sound:
+            pending.ask_hint(user, e.sound, e.close)
+            return
         FEED.add(user, tr("⚠️ Je n'ai pas réussi à identifier la musique de ce clip. Si tu "
                           "connais son titre (souvent dans la légende), écris-le et je le "
                           "récupère."))
@@ -53,16 +57,26 @@ def job_listen(user, path):
             hit = shazam_id.recognize_file(path)
         except Exception as e:
             print(f"[web] shazam : {e}", flush=True)
-        if not hit:
+        sure = bool(hit and hit.get("sure") is not False)
+        if hit and config.COMPARE and config.DOWNLOADS and (not sure or hit.get("speed")):
+            FEED.add(user, tr("🔎 Je compare le son avec les versions de YouTube et SoundCloud…"))
+            found = versions.find(path, versions.around(hit["artist"], hit["title"], hit.get("speed")))
+            if found.same:
+                FEED.add(user, sources.same_msg(found.same))
+                enqueue(user, job_heard, {**found.same, "exact": True})
+                return
+        if sure:
+            FEED.add(user, sources.heard_msg(hit))
+            enqueue(user, job_heard, hit)
+            return
+        if hit:
+            FEED.add(user, shazam_id.unsure_msg(hit))
+        sound = pending.keep_sound(path)
+        if sound:
+            pending.ask_hint(user, sound)
+        elif not hit:
             FEED.add(user, tr("🤷 Pas reconnu. Essaie un passage plus long ou moins bruité "
                               "(le refrain, sans parler par-dessus), ou tape le titre."))
-            return
-        if hit.get("sure") is False:
-            FEED.add(user, shazam_id.unsure_msg(hit))
-            return
-        FEED.add(user, tr("🎯 Reconnu : {artist} — {title}{note}",
-                          artist=hit['artist'], title=hit['title'], note=shazam_id.speed_note(hit)))
-        enqueue(user, job_heard, hit)
     finally:
         Path(path).unlink(missing_ok=True)
 

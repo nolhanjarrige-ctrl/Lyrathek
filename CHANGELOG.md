@@ -1,3 +1,31 @@
+# 0.7.0
+
+Finds remixes, funk, and slowed or sped-up versions that Shazam doesn't know:
+
+- When a TikTok, Reel or Short isn't recognised, Lyrathek searches YouTube and SoundCloud with the words it has
+  (name of the sound, caption, hashtags), listens to the results and keeps the one that really has the same sound.
+- When Shazam says the clip is sped up or slowed down, Lyrathek looks for that version first. It takes the original
+  only if it doesn't find it.
+- Still nothing? It asks for a hint: the DJ, some lyrics, “funk”… and compares again with your clip, without
+  sending it a second time.
+
+The comparison is made on your server: no account, no key, no extra service. It works on the sound of a link or a file.
+Music recorded with the microphone in a room, or covered by a voice, is often too altered for it. To compare,
+Lyrathek downloads up to 11 results in low quality, then deletes them; `LYRA_COMPARE=0` turns this off.
+
+Retrouve les remix, le funk et les versions ralenties ou accélérées que Shazam ne connaît pas :
+
+- Quand un TikTok, un Reel ou un Short n'est pas reconnu, Lyrathek cherche sur YouTube et SoundCloud avec les mots
+  qu'il a (nom du son, légende, hashtags), écoute les résultats et garde celui qui a vraiment le même son.
+- Quand Shazam dit que l'extrait est accéléré ou ralenti, Lyrathek cherche d'abord cette version. Il ne prend
+  l'original que s'il ne la trouve pas.
+- Toujours rien ? Il demande un indice : le DJ, des paroles, « funk »… et compare de nouveau avec ton extrait, sans
+  que tu le renvoies.
+
+La comparaison se fait sur ton serveur : ni compte, ni clé, ni service en plus. Elle marche avec le son d'un lien ou
+d'un fichier. Une musique enregistrée au micro dans une pièce, ou couverte par une voix, est souvent trop abîmée.
+Pour comparer, Lyrathek télécharge jusqu'à 11 résultats en basse qualité, puis les efface ; `LYRA_COMPARE=0` l'arrête.
+
 # 0.6.0
 
 A new interface, laid out like a music app:

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .. import config
 from ..i18n import tr
-from . import download, filing, identify, notify, owned, pace, pending, sources, tags
+from . import download, filing, identify, notify, owned, pace, pending, same_sound, sources, tags, versions
 
 
 def correct_pending(user, pid, new_text):
@@ -20,6 +20,9 @@ def correct_pending(user, pid, new_text):
     if not info:
         return False
     s_art, s_tit = sources.split_artist_title(new_text)
+    if info.get("sound") and Path(info["sound"]).exists():
+        _search_with_hint(user, pid, info["sound"], new_text)
+        return True
     if info.get("predl"):
         pace.check(user)
         pending.drop_pending(pid)
@@ -45,6 +48,23 @@ def correct_pending(user, pid, new_text):
     return True
 
 
+def _search_with_hint(user, pid, sound, words):
+    """Un son inconnu et un indice : on compare le son avec ce que l'indice fait trouver."""
+    pace.check(user)
+    found = versions.Found()
+    if config.COMPARE and same_sound.available():
+        notify.send(user, tr("🔎 Je compare le son avec les versions de YouTube et SoundCloud…"))
+        found = versions.find(sound, versions.from_words(words))
+    if found.same:
+        notify.send(user, sources.same_msg(found.same))
+        process_track(user, found.same["artist"], found.same["title"], trusted={**found.same, "exact": True})
+    elif found.close:
+        pending.ask_hint(user, pending.keep_sound(sound), found.close)
+    else:                                          # rien à comparer : une demande ordinaire
+        process_track(user, *sources.split_artist_title(words))
+    pending.drop_pending(pid)
+
+
 def process_track(user, seed_artist, seed_title, download_specs=None,
                   announce=True, trusted=None):
     """Traite UN morceau de bout en bout. Renvoie 'ok' | 'quarantine' | 'owned'.
@@ -53,11 +73,14 @@ def process_track(user, seed_artist, seed_title, download_specs=None,
     # (texte / extrait). Pour un lien direct, on télécharge CE que l'user a
     # envoyé — la résolution ne sert qu'aux tags.
     is_direct = bool(download_specs)
+    exact = bool(trusted and trusted.get("exact"))   # ce son-là (versions.py), et pas un autre
 
     # 1) identifier + vérifier (pour les tags, et pour un éventuel videoId en
     #    mode recherche)
-    meta = identify.resolve_metadata(seed_artist, seed_title, direct=is_direct,
-                                     trusted=bool(trusted))
+    if exact:
+        meta = {**trusted, "conf": 100, "sure": True}
+    else:
+        meta = identify.resolve_metadata(seed_artist, seed_title, direct=is_direct, trusted=bool(trusted))
 
     # Shazam a identifié le morceau mais YouTube Music ne le trouve pas (ou
     # pas sûrement) : on garde les infos Shazam (fiables) et on cherche
@@ -67,7 +90,7 @@ def process_track(user, seed_artist, seed_title, download_specs=None,
     if (not trusted and not is_direct and seed_artist and seed_title
             and (meta is None or meta.get("conf", 0) < 40)):
         trusted = {"artist": seed_artist, "title": seed_title}
-    if trusted and not is_direct:
+    if trusted and not is_direct and not exact:
         # … ET le titre trouvé doit être celui de Shazam : même artiste ne
         # suffit pas (« Bad Boy (Hardtekk) » de KR4XX -> « ARBEITSLOS -
         # Hardtekk » du même KR4XX, puis « déjà dans Lyrathek » à tort)
@@ -104,11 +127,11 @@ def process_track(user, seed_artist, seed_title, download_specs=None,
     specs = []
     if is_direct:
         specs += list(download_specs)                 # la vidéo envoyée, d'abord
-    elif meta and meta.get("videoId"):
-        specs.append(f"https://music.youtube.com/watch?v={meta['videoId']}")
+    elif meta and (meta.get("videoId") or meta.get("url")):
+        specs.append(meta.get("url") or f"https://music.youtube.com/watch?v={meta['videoId']}")
     label = (f"{meta['artist']} {meta['title']}" if meta
              else f"{seed_artist or ''} {seed_title or ''}").strip()
-    if label:
+    if label and not exact:
         specs.append(f"ytsearch1:{label}")
         specs.append(f"scsearch{config.SOUNDCLOUD_TRIES}:{label}")
     if not specs:

@@ -4,10 +4,11 @@ import re
 import tempfile
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 from .. import config
 from ..i18n import tr
-from . import clips, deezer, download, pace, shazam_id, title_tidy, webpage
+from . import clips, deezer, download, pace, pending, shazam_id, title_tidy, versions, webpage
 
 CLIP = ("tiktok.com", "instagram.com", "x.com", "twitter.com",
         "facebook.com", "fb.watch")
@@ -120,7 +121,71 @@ def _on(host, *sites):
 
 
 class ShortMusicUnknown(Exception):
-    pass
+    """Musique de l'extrait non trouvée. `sound` : son fichier, gardé pour le comparer quand la
+    personne donnera un indice (ou None) ; `close` : les versions les plus proches."""
+    def __init__(self, sound=None, close=()):
+        super().__init__("musique inconnue")
+        self.sound, self.close = sound, list(close)
+
+
+def _clip_seed(url, host, tmp, reply):
+    """La musique d'un extrait. On ÉCOUTE d'abord (Shazam) : plus fiable que la légende. Puis on
+    cherche la version exacte, et en dernier on se fie à ce que dit la page."""
+    sound = hit = page = None
+    if config.SHAZAM_FIRST:
+        pace.allowed()
+        reply(tr("🎧 J'écoute le son…"))
+        try:
+            sound = download.ytdlp_once(url, tmp)
+            hit = shazam_id.recognize_file(sound)
+        except Exception as e:
+            print(f"[shazam] clip : {e}", flush=True)
+    # Post Photo / diaporama, ou Shazam sans réponse : la page TikTok.
+    if _on(host, "tiktok.com") and not (hit and hit.get("sure")):
+        page = clips.tiktok_page_music(url)
+        got, heard = clips.tiktok_fallback(page, reply, tmp)
+        if got and not heard:
+            return got["artist"], got["title"], None, True, got
+        hit = got or hit
+        clean = Path(tmp) / "son.mp3"            # le son du post, sans la voix de la vidéo
+        sound = clean if clean.exists() and clean.stat().st_size else sound
+    sure = bool(hit and hit.get("sure"))
+    if sure and not hit.get("speed"):
+        reply(heard_msg(hit))
+        return hit["artist"] or None, hit["title"], None, True, hit
+
+    info = {} if sure else clips.clip_info(url)
+    searches = versions.around(hit["artist"], hit["title"], hit.get("speed")) if hit else []
+    if not sure:
+        searches += clips.clip_searches(info, page)
+    found = versions.Found()
+    if sound and searches and config.COMPARE:
+        reply(tr("🔎 Je compare le son avec les versions de YouTube et SoundCloud…"))
+        found = versions.find(sound, searches)
+    if found.same:
+        reply(same_msg(found.same))
+        return found.same["artist"], found.same["title"], None, True, {**found.same, "exact": True}
+    if sure:
+        reply(heard_msg(hit))
+        return hit["artist"] or None, hit["title"], None, True, hit
+    q = clips.clip_to_query(info)
+    if not q and "/shorts/" in url:
+        raw, _up = media_meta(url)
+        if raw and "#" not in raw:
+            q = _clean_seed(raw)
+    if not q:
+        raise ShortMusicUnknown(pending.keep_sound(sound) if sound else None, found.close)
+    art, tit = split_artist_title(q)
+    return art, tit, None, True, None
+
+
+def heard_msg(hit):
+    return tr("🎯 Reconnu : {artist} — {title}{note}",
+              artist=hit['artist'], title=hit['title'], note=shazam_id.speed_note(hit))
+
+
+def same_msg(c):
+    return tr("🎯 Même son trouvé : {artist} — {title}", artist=c["artist"], title=c["title"])
 
 
 def seed_from_spec(spec, reply):
@@ -163,38 +228,8 @@ def seed_from_spec(spec, reply):
             print(f"[tiktok] post Photo -> {url}", flush=True)
 
     if is_clip or is_yt_short:
-        # 1) on ÉCOUTE le son (Shazam) : plus fiable que la légende / « son
-        #    original ». 2) sinon, métadonnées de la plateforme comme avant.
-        if config.SHAZAM_FIRST and shazam_id.available():
-            pace.allowed()
-            reply(tr("🎧 J'écoute le son…"))
-            hit = None
-            try:
-                with tempfile.TemporaryDirectory(dir=config.TMP_DIR) as tmp:
-                    hit = shazam_id.recognize_file(download.ytdlp_once(url, tmp))
-            except Exception as e:
-                print(f"[shazam] clip : {e}", flush=True)
-            if hit and hit.get("sure") is False:
-                hit = None                       # pas sûr : on lit la page
-            if hit:
-                reply(tr("🎯 Reconnu : {artist} — {title}{note}",
-                         artist=hit['artist'], title=hit['title'], note=shazam_id.speed_note(hit)))
-                return hit["artist"] or None, hit["title"], None, True, hit
-        # Post Photo / diaporama, ou Shazam sans réponse : la page TikTok.
-        if _on(host, "tiktok.com"):
-            got = clips.tiktok_fallback(url, reply)
-            if got:
-                return got[0], got[1], None, True, {"artist": got[0], "title": got[1]}
-        reply("🔎 Identification du son…")
-        q = clips.clip_to_query(url)
-        if not q and is_yt_short:
-            raw, _up = media_meta(url)
-            if raw and "#" not in raw:
-                q = _clean_seed(raw)
-        if not q:
-            raise ShortMusicUnknown()
-        art, tit = split_artist_title(q)
-        return art, tit, None, True, None
+        with tempfile.TemporaryDirectory(dir=config.TMP_DIR) as tmp:
+            return _clip_seed(url, host, tmp, reply)
 
     # Lien direct (YouTube / YT Music / SoundCloud / Bandcamp) : on lit son
     # titre/chaîne pour amorcer, et on garde l'URL comme source de secours.
