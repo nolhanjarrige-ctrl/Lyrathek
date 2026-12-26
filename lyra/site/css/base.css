@@ -9,7 +9,7 @@ a{color:var(--txt);text-underline-offset:3px}
 .hidden{display:none!important}
 .sprite{position:absolute}
 body.simple [data-full]{display:none!important}
-:is(button,a,summary,select,input[type=checkbox],input[type=range]):focus-visible{outline:2px solid var(--txt);outline-offset:2px}
+:is(button,a,summary,select,input[type=checkbox],input[type=range],[tabindex="0"]):focus-visible{outline:2px solid var(--txt);outline-offset:2px}
 
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:0s!important;transition:none!important}

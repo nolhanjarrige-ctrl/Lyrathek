@@ -1,12 +1,13 @@
 /* Mes ajouts et mes playlists */
 .rcols{display:grid;gap:16px}
-.rcol-side{display:grid;gap:16px;align-content:start}
+.rcol-side{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start}
 .rcols>*{min-width:0}
 #recent .item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 #recent .item:first-child{padding-top:0}
 #recent .item:last-child{border-bottom:0;padding-bottom:0}
 #recent .item>div{flex:1;min-width:0}
-:is(#recent,#mypl) .t{font-weight:500;overflow-wrap:anywhere}
+:is(#recent,#mypl) .t{font-weight:500}
+:is(#recent,#mypl) :is(.t,.a,.hint){overflow-wrap:anywhere}
 :is(#recent,#mypl) .a{color:var(--muted);font-size:14px}
 #mypl .pl{padding:12px 0;border-bottom:1px solid var(--line)}
 #mypl b.sub{display:block;font-weight:600;margin-top:18px}

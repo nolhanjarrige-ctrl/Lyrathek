@@ -45,6 +45,8 @@
     </div>
   </header>
 
+  <p id="offline" class="hint hidden" role="status">[[Lyrathek ne répond pas, réessaie dans un instant.]]</p>
+
   <!-- Accueil (non connecté) : présentation + inscription + connexion -->
   <section id="login" class="hidden">
     <div class="hero">
@@ -53,7 +55,7 @@
     </div>
 
     <div class="card">
-      <div class="langs" id="authTabs">
+      <div class="langs" id="authTabs" role="group">
         <button data-auth="signup">[[Créer mon compte]]</button>
         <button class="on" data-auth="login">[[J'ai déjà un compte]]</button>
       </div>
@@ -66,9 +68,9 @@
         <input id="su" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="[[ex. marie]]" required>
         <label for="sp">[[Choisis un mot de passe (8 caractères min.)]]</label>
         <input id="sp" type="password" autocomplete="new-password" minlength="8" required>
-        <label for="sb">[[Ton anniversaire <span class="hint">(facultatif, pour une petite surprise )</span>]]</label>
+        <label for="sb">[[Ton anniversaire <span class="hint">(facultatif, pour une petite surprise)</span>]]</label>
         <input id="sb" type="date">
-        <div class="err" id="signupErr"></div>
+        <div class="err" id="signupErr" role="alert"></div>
         <button class="btn wide" id="signupBtn" type="submit">[[Créer mon compte]]</button>
         <p class="hint mt10">[[Ce compte te servira aussi dans l'application de musique.]]</p>
       </form>
@@ -80,7 +82,7 @@
         <input id="u" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
         <label for="p">[[Mot de passe]]</label>
         <input id="p" name="password" type="password" autocomplete="current-password" required>
-        <div class="err" id="loginErr"></div>
+        <div class="err" id="loginErr" role="alert"></div>
         <button class="btn wide" id="loginBtn" type="submit">[[Se connecter]]</button>
       </form>
     </div>
@@ -99,7 +101,7 @@
 
       <div class="step"><div class="card">
         <h3><span class="node">1</span>[[Installe l'application]]</h3>
-        <div class="langs ostabs">
+        <div class="langs ostabs" role="group" aria-label="[[Installe l'application]]">
           <button type="button" class="ostab" data-os="ios">[[iPhone/iPad]]</button>
           <button type="button" class="ostab" data-os="and">[[Android]]</button>
           <button type="button" class="ostab" data-os="pc">[[Ordinateur]]</button>
@@ -148,7 +150,7 @@
   <!-- Application -->
   <section id="app" class="hidden">
     <nav class="nav" aria-label="[[Menu]]">
-      <button class="tab on" data-tab="feed"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>[[Demander]]</span></button>
+      <button class="tab on" data-tab="feed" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>[[Demander]]</span></button>
       <button class="tab" data-tab="play"><svg class="i" aria-hidden="true"><use href="#i-music"/></svg><span>[[Écouter]]</span></button>
       <button class="tab" data-tab="recent"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg><span>[[Mes ajouts]]</span></button>
       <button class="tab" data-tab="stats" data-full><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg><span>[[Stats]]</span></button>
@@ -160,9 +162,9 @@
       <div id="feed"></div>
       <div class="composer">
         <div id="sugg" class="sugg hidden" role="listbox" aria-label="[[Propositions]]"></div>
-        <div class="status" id="status"></div>
+        <div class="status" id="status" role="status"></div>
         <div class="bar">
-          <textarea id="text" rows="1" placeholder="[[Titre, artiste, lien ou playlist]]" enterkeyhint="send"></textarea>
+          <textarea id="text" rows="1" placeholder="[[Titre, artiste, lien ou playlist]]" enterkeyhint="send" aria-label="[[Titre, artiste, lien ou playlist]]" aria-autocomplete="list" aria-controls="sugg"></textarea>
           <button class="btn" id="sendBtn" aria-label="[[Envoyer]]"><svg class="i" aria-hidden="true"><use href="#i-up"/></svg></button>
         </div>
         <div class="tools" id="tools">
@@ -224,7 +226,7 @@
         <p class="hint mt6 mb10">[[Depuis YouTube, TikTok, Shazam… : <b>Partager → Envoyer à Lyrathek</b>, sans copier-coller. À créer une seule fois.]]</p>
         <button class="btn ghost small" id="keyBtn">[[Afficher la marche à suivre]]</button>
         <div id="keyBox" class="hidden">
-          <label>[[Ta clé personnelle (ne la partage pas)]]</label>
+          <label for="keyVal">[[Ta clé personnelle (ne la partage pas)]]</label>
           <div class="fix"><input id="keyVal" readonly><button class="btn small" id="keyCopy">[[Copier]]</button></div>
           <ol class="steps">
             <li>[[Ouvre l'app <b>Raccourcis</b> → <b>+</b>, nomme-le <b>Envoyer à Lyrathek</b>.]]</li>
@@ -247,8 +249,9 @@
 
 <!-- Lecteur : la barre, puis le panneau complet -->
 <div id="now" class="hidden" role="region" aria-label="[[Lecteur]]">
-  <div class="who"><button class="spick" aria-label="[[Ouvrir le lecteur]]"><span id="nowArt"></span><span class="tx"><b data-now="title"></b><span data-now="artist"></span></span></button>
-    <button class="sbtn wide-only" data-nowstar></button></div>
+  <div class="err" id="barErr" role="alert"></div>
+  <div class="who"><button class="spick" title="[[Ouvrir le lecteur]]"><span id="nowArt"></span><span class="tx"><b data-now="title"></b><span data-now="artist"></span></span></button>
+    <button class="sbtn wide-only" data-nowstar><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg></button></div>
   <div class="nmid">
     <div class="nctl"><button class="play wide-only" data-prev aria-label="[[Morceau précédent]]"><svg class="i f" aria-hidden="true"><use href="#i-prev"/></svg></button><button class="play" data-pp><svg class="i f" aria-hidden="true"><use href="#i-play"/></svg></button><button class="play" data-next aria-label="[[Morceau suivant]]"><svg class="i f" aria-hidden="true"><use href="#i-next"/></svg></button></div>
     <div class="nseek"><span data-t="now">0:00</span><input type="range" class="seek" min="0" max="1000" value="0" aria-label="[[Position dans le morceau]]"><span data-t="end">0:00</span></div>
@@ -259,26 +262,26 @@
 <dialog id="sheet" aria-label="[[Lecteur]]">
   <button class="sbtn" id="sheetClose" aria-label="[[Fermer]]"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
   <div id="sheetArt"></div>
-  <div class="sheetTitle"><div class="tx"><b data-now="title"></b><span data-now="artist"></span></div><button class="sbtn" data-nowstar></button></div>
+  <div class="sheetTitle"><div class="tx"><b data-now="title"></b><span data-now="artist"></span></div><button class="sbtn" data-nowstar><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg></button></div>
   <input type="range" class="seek" min="0" max="1000" value="0" aria-label="[[Position dans le morceau]]">
   <div class="times hint"><span data-t="now">0:00</span><span data-t="end">0:00</span></div>
   <div class="ctl"><button class="sbtn" id="shuf" aria-label="[[Lecture aléatoire]]"><svg class="i" aria-hidden="true"><use href="#i-shuffle"/></svg></button><button class="play" data-prev aria-label="[[Morceau précédent]]"><svg class="i f" aria-hidden="true"><use href="#i-prev"/></svg></button>
     <button class="play big" data-pp><svg class="i f" aria-hidden="true"><use href="#i-play"/></svg></button><button class="play" data-next aria-label="[[Morceau suivant]]"><svg class="i f" aria-hidden="true"><use href="#i-next"/></svg></button><button class="sbtn" id="rep"><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg></button></div>
   <label class="vol"><svg class="i" aria-hidden="true"><use href="#i-vol"/></svg><input type="range" class="vol-in" min="0" max="100" value="100" aria-label="[[Volume]]"></label>
-  <div class="err" id="nowErr" role="status"></div>
+  <div class="err" id="nowErr"></div>
   <b>[[File de lecture]]</b>
   <div id="queue"></div>
 </dialog>
 
 <!-- Écoute (Shazam) -->
-<div id="rec">
+<dialog id="rec" aria-labelledby="recSay">
   <div class="ring" id="ring"><span id="recLeft">12</span></div>
-  <div>[[<b>J'écoute…</b><br><span class="hint">Approche le téléphone de la musique.</span>]]</div>
+  <div id="recSay">[[<b>J'écoute…</b><br><span class="hint">Approche le téléphone de la musique.</span>]]</div>
   <div class="row">
     <button class="btn" id="recStop">[[C'est bon, envoie]]</button>
     <button class="btn ghost" id="recCancel">[[Annuler]]</button>
   </div>
-</div>
+</dialog>
 <script type="application/json" id="texts">{{TEXTS}}</script>
 <script type="module" src="{{FILES}}/js/main.js"></script>
 </body>

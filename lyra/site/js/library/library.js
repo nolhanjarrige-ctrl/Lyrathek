@@ -1,7 +1,7 @@
 /* « Écouter » : la bibliothèque de Navidrome. Une vue, c'est { k: nom, id, q } ; elle est
    gardée dans l'historique, le bouton Retour du téléphone y revient. */
 import { api } from "../common/api.js";
-import { $, each, esc } from "../common/dom.js";
+import { $, each, esc, press } from "../common/dom.js";
 import { T } from "../common/i18n.js";
 import { onReset, session } from "../common/session.js";
 import { onTab } from "../common/tabs.js";
@@ -14,9 +14,10 @@ let asked = 0, timer = null, more = null;       // more : où reprendre la liste
 const viewIn = state => state && state.user === session.user ? state.view : undefined;   // l'historique peut venir d'une autre personne
 
 async function showView(v, stay) {
+  clearTimeout(timer);                          // une recherche tapée juste avant ne passe pas devant
   v = v && VIEWS[v.k] ? v : { k: "home" };
   const n = ++asked, box = $("#libBody"), top = window.scrollY;
-  each("[data-lib]", b => b.classList.toggle("on", b.dataset.lib === v.k));
+  each("[data-lib]", b => press(b, b.dataset.lib === v.k));
   $("#libBack").classList.toggle("hidden", v.k === "home");
   if (v.k !== "search") $("#libQ").value = ""; else if (document.activeElement !== $("#libQ")) $("#libQ").value = v.q;
   if (!stay) box.innerHTML = `<div class="hint">${T`Chargement…`}</div>`;

@@ -22,9 +22,9 @@ export function mapHtml({ data: r, country, world }) {
   const max = known.length ? known[0][1].n : 1, unknown = (r.countries["?"] || { n: 0 }).n;
   const look = c => `data-cc="${c}" class="s${shade((r.countries[c] || { n: 0 }).n, max)}${country === c ? " sel" : ""}"`;
   const pick = r.countries[country];
-  const pill = ([c, x]) => `<button class="pill${country === c ? " sel" : ""}" data-cc="${c}">${esc(countryName(c))} ${num(x.n)}</button>`;
+  const pill = ([c, x]) => `<button class="pill${country === c ? " sel" : ""}" aria-pressed="${country === c}" data-cc="${c}">${esc(countryName(c))} ${num(x.n)}</button>`;
   return `<div class="card w4" id="stMap"><h3>${T`D'où viennent les artistes`}</h3>
-    <div class="read" data-rest>${!country ? T`Touche un pays pour voir ses artistes.` : pick
+    <div class="read" role="status" data-rest>${!country ? T`Touche un pays pour voir ses artistes.` : pick
       ? `<b>${esc(countryName(country))}</b> · ${plays(pick.n)} : ${pick.artists.map(([a, k]) => `${esc(a)} (${num(k)})`).join(", ")}` : T`${esc(countryName(country))} : aucun artiste sur cette période.`}</div>
     <svg class="world" viewBox="${esc(world.viewBox || "0 0 1000 440")}" role="img" aria-label="${T`Carte du monde des écoutes`}">
       <path d="${esc(world.other || "")}" class="s0"/>${Object.entries(world.paths).map(([c, d]) => `<path d="${d}" ${look(c)}/>`).join("")}
@@ -35,14 +35,14 @@ export function mapHtml({ data: r, country, world }) {
 }
 function timeHtml(r) {
   const max = Math.max(1, ...r.activity.map(a => a[1])), a = r.activity;
-  return `<div class="card"><h3>${T`Écoutes au fil du temps`}</h3><div class="read" data-rest>${T`${num(max)} au plus`}</div>
-    <div class="bars">${a.map(([d, n]) => `<span data-tip="${esc(slot(d, r.unit))} · ${plays(n)}">${n ? `<i style="height:${Math.max(2, n / max * 100)}%"></i>` : ""}</span>`).join("")}</div>
+  return `<div class="card"><h3>${T`Écoutes au fil du temps`}</h3><div class="read" role="status" data-rest>${T`${num(max)} au plus`}</div>
+    <div class="bars" tabindex="0" role="group" aria-label="${T`Écoutes au fil du temps`}">${a.map(([d, n]) => `<span data-tip="${esc(slot(d, r.unit))} · ${plays(n)}">${n ? `<i style="height:${Math.max(2, n / max * 100)}%"></i>` : ""}</span>`).join("")}</div>
     <div class="barlab"><span>${esc(slot(a[0][0], r.unit))}</span><span>${esc(slot(a[a.length - 1][0], r.unit))}</span></div></div>`;
 }
 function hoursHtml(r) {
   const max = Math.max(1, ...r.hours.flat()), day = i => dayName("2024-01-0" + (i + 1), { weekday: "short" }), long = i => dayName("2024-01-0" + (i + 1), { weekday: "long" });
-  return `<div class="card"><h3>${T`Heures d'écoute`}</h3><div class="read" data-rest>${T`${num(max)} au plus`}</div>
-    <div class="heat">${r.hours.map((l, i) => `<span class="d">${esc(day(i))}</span>${l.map((n, h) => `<i class="s${shade(n, max)}" data-tip="${esc(long(i))}, ${T`${h} h`} · ${plays(n)}"></i>`).join("")}`).join("")}
+  return `<div class="card"><h3>${T`Heures d'écoute`}</h3><div class="read" role="status" data-rest>${T`${num(max)} au plus`}</div>
+    <div class="heat" tabindex="0" role="group" aria-label="${T`Heures d'écoute`}">${r.hours.map((l, i) => `<span class="d">${esc(day(i))}</span>${l.map((n, h) => `<i class="s${shade(n, max)}" data-tip="${esc(long(i))}, ${T`${h} h`} · ${plays(n)}"></i>`).join("")}`).join("")}
       <span></span>${[0, 6, 12, 18].map(h => `<span class="h">${T`${h} h`}</span>`).join("")}</div>${scaleHtml(max)}</div>`;
 }
 function yearHtml(r, who) {

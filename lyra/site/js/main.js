@@ -18,7 +18,13 @@ import "./library/library.js";
 import "./player/panel.js";
 import "./stats/stats.js";
 
-const me = await loadMe();
+/* Sans réponse, la personne est peut-être connectée : attendre, plutôt que lui montrer la connexion */
+let me;
+while (!(me = await loadMe())) {
+  $("#offline").classList.remove("hidden");
+  await new Promise(ok => setTimeout(ok, 3000));
+}
+$("#offline").classList.add("hidden");
 if (me.user) startSession(me.user);
 else {
   const code = new URLSearchParams(location.search).get("code");        // lien d'invitation

@@ -1,10 +1,11 @@
 /* Accueil (non connecté) */
-#login{padding:calc(28px + env(safe-area-inset-top)) 0 24px;display:grid;gap:28px}
+#offline{margin:auto;text-align:center}
+#login{padding:calc(28px + env(safe-area-inset-top)) 0 24px;display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
 .hero .mark{font-size:20px}
 .hero .mark svg{width:36px;height:36px}
 .tagline{font-size:clamp(24px,6vw,34px);line-height:1.2;font-weight:600;letter-spacing:-.02em;margin:24px 0 0;max-width:22ch;text-wrap:balance}
 #login .langs{display:flex}
-#login .langs button{flex:1;min-height:40px}
+#login .langs button{flex:1;min-height:40px;padding:0 8px;white-space:normal}
 #login form{margin-top:14px}
 #login form .btn{margin-top:18px}
 .features{display:grid;gap:18px}

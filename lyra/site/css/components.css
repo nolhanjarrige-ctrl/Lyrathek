@@ -33,7 +33,7 @@ input:is([type=checkbox],[type=radio]){accent-color:var(--star)}
 @keyframes spin{to{transform:rotate(360deg)}}
 code{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 6px;font-size:13px;word-break:break-all}
 .acts,.abar,.acts2,.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.acts .btn{white-space:normal;max-width:100%}
+:is(.acts,.abar) .btn{white-space:normal;max-width:100%;padding-block:6px}
 .pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .pill{font-size:13px;padding:2px 8px;border-radius:4px;border:0;background:var(--raised);color:var(--muted)}
 .pill.bad{color:var(--bad)}

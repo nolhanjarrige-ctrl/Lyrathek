@@ -19,11 +19,13 @@ h1{font-size:18px;font-weight:600;margin:0;line-height:1.3}
 .nav .tab.on{color:var(--txt)}
 .nav .tab.on .i{color:var(--star)}
 body.music{--now:62px}
+body.music.problem{--now:94px}
 
 @media (min-width:1000px){
   :root{--nav:0px}
   body{font-size:15px}
   body.music{--now:76px}
+  body.music.problem{--now:108px}
   .wrap{max-width:none;padding:0}
   /* Le menu à gauche : marque en haut, compte en bas */
   .nav{right:auto;top:0;bottom:var(--now);width:var(--sw);height:auto;flex-direction:column;gap:2px;padding:76px 12px 12px;border-top:0;border-right:1px solid var(--line)}

@@ -1,6 +1,6 @@
 /* La page d'accueil : connexion et inscription */
 import { api } from "../common/api.js";
-import { $, each } from "../common/dom.js";
+import { $, each, press } from "../common/dom.js";
 import { onReset, onStart, resetSession, startSession } from "../common/session.js";
 
 let signupOpen = false;
@@ -11,7 +11,7 @@ export function showLogin(tab, signup = signupOpen) {
   showForm(tab);
 }
 function showForm(which) {
-  each("[data-auth]", b => b.classList.toggle("on", b.dataset.auth === which));
+  each("[data-auth]", b => press(b, b.dataset.auth === which));
   $("#loginForm").classList.toggle("hidden", which !== "login");
   $("#signupForm").classList.toggle("hidden", which !== "signup" || !signupOpen);
   $("#signupOff").classList.toggle("hidden", which !== "signup" || signupOpen);

@@ -1,6 +1,6 @@
 /* Le mode d'emploi « Écouter Lyrathek » : sur l'accueil, puis dans l'onglet Écouter */
 import { copyFrom } from "../common/clipboard.js";
-import { $, each } from "../common/dom.js";
+import { $, each, press } from "../common/dom.js";
 import { T } from "../common/i18n.js";
 import { onReset, onStart } from "../common/session.js";
 
@@ -14,7 +14,7 @@ onStart(() => place(true));
 onReset(() => place(false));
 
 function showSystem(os) {
-  each(".ostab", b => b.classList.toggle("on", b.dataset.os === os));
+  each(".ostab", b => press(b, b.dataset.os === os));
   each("[data-pane]", p => p.classList.toggle("hidden", p.dataset.pane !== os));
 }
 each(".ostab", b => b.addEventListener("click", () => showSystem(b.dataset.os)));
