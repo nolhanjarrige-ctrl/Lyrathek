@@ -4,8 +4,8 @@
 set -euo pipefail
 umask 022
 . "$(dirname "$(readlink -f "$0")")/common.sh"
-OUT=/var/backups/lyra
-ASK=/etc/lyra/update-request                # déposé par le site : « Installer maintenant »
+OUT=$R/var/backups/lyra
+ASK=$R/etc/lyra/update-request                # déposé par le site : « Installer maintenant »
 
 usage() {
   t "Commandes :
@@ -35,12 +35,17 @@ usage() {
 
 CLEAN=$(mktemp -d); trap 'rm -rf "$CLEAN"' EXIT
 tmpdir() { mktemp -d -p "$CLEAN"; }
-lock() {
-  exec 9>/run/lyra-update.lock
-  flock -n 9 || die "Une mise à jour est déjà en cours." "An update is already running."
+lock() {                                     # lock [secondes d'attente]
+  exec 9>"$R/run/lyra-update.lock"
+  flock -w "${1:-0}" 9 || die "Une mise à jour est déjà en cours." "An update is already running."
 }
 included() { [ -f "$ND_MARK" ]; }
-address() { local a; for a in $(hostname -I); do case "$a" in *:*) ;; *) echo "$a"; return ;; esac; done; hostname; }
+# L'adresse à ouvrir : celle du serveur, sauf si le site n'écoute que sur une autre
+address() {
+  local a; a=$(setting LYRA_BIND)
+  case "$a" in ''|0.0.0.0|::) ;; *:*) echo "[$a]"; return ;; *) echo "$a"; return ;; esac
+  for a in $(hostname -I); do case "$a" in *:*) ;; *) echo "$a"; return ;; esac; done; hostname
+}
 
 link() {
   local l; l=$(as_lyra link) || { say "Lyrathek est déjà installé : http://$(address):$(port)/" "Lyrathek is already set up: http://$(address):$(port)/"; return; }
@@ -48,7 +53,7 @@ link() {
 }
 
 status() {
-  local s; s=$(curl -s -m 8 "http://127.0.0.1:$(port)/api/status" || true)
+  local s; s=$(site_status "$(site_url)" || true)
   case "$s" in
     *'"ok"'*) say "✓ Lyrathek fonctionne : http://$(address):$(port)/" "✓ Lyrathek is running: http://$(address):$(port)/" ;;
     *'"setup"'*) say "… Lyrathek attend l'assistant de démarrage :" "… Lyrathek is waiting for the setup assistant:"; printf '    '; link ;;
@@ -61,8 +66,8 @@ status() {
     if systemctl is-active -q navidrome; then say "✓ Navidrome fonctionne" "✓ Navidrome is running"
     else say "✗ Navidrome est arrêté : systemctl start navidrome" "✗ Navidrome is stopped: systemctl start navidrome"; fi
   fi
-  say "Lyrathek $(basename "$(readlink -f "$BASE/current")"), yt-dlp $("$BASE/yt-dlp/bin/yt-dlp" --version)" "Lyrathek $(basename "$(readlink -f "$BASE/current")"), yt-dlp $("$BASE/yt-dlp/bin/yt-dlp" --version)"
-  say "Place libre pour la musique : $(df -h --output=avail /music | tail -n 1 | tr -d ' ')" "Free space for music: $(df -h --output=avail /music | tail -n 1 | tr -d ' ')"
+  say "Lyrathek $(basename "$(readlink -f "$BASE/current")"), yt-dlp $(ytdlp_version)" "Lyrathek $(basename "$(readlink -f "$BASE/current")"), yt-dlp $(ytdlp_version)"
+  say "Place libre pour la musique : $(df -h --output=avail "$MUSIC" | tail -n 1 | tr -d ' ')" "Free space for music: $(df -h --output=avail "$MUSIC" | tail -n 1 | tr -d ' ')"
   case "$s" in *'"ok"'*|*'"setup"'*) return 0 ;; *) return 1 ;; esac
 }
 
@@ -83,6 +88,8 @@ download() {
 
 update() {
   local from=${1:-${LYRA_SOURCE:-}} dir new
+  # Avant tout téléchargement : le site est peut-être arrêté depuis cette coupure
+  if [ -e "$RUNNING" ]; then resume_update || true; fi
   dir=$(tmpdir)
   if [ -z "$from" ]; then
     { new=$(latest) && download "$new" "$dir"; } ||
@@ -100,7 +107,10 @@ update() {
 # ni l'adresse ni la version : seulement oui ou non.
 auto_update() {
   local asked=0 now new dir rc=0
-  if [ -e "$ASK" ] || [ -L "$ASK" ]; then asked=1; rm -f "$ASK"; fi
+  if [ -e "$ASK" ] || [ -L "$ASK" ]; then asked=1; rm -rf "$ASK"; fi
+  if [ -e "$RUNNING" ]; then resume_update || true; fi
+  # Debian a changé de Python : reconstruire la version en place, sans en changer
+  if ! venv_ok "$BASE/current" || ! ytdlp_ok; then bash "$BASE/current/install/install.sh" || true; fi
   if [ $asked = 0 ]; then
     case "$(setting LYRA_AUTO_UPDATE | tr '[:upper:]' '[:lower:]')" in ''|0|no|non|false|off) return 0 ;; esac
   fi
@@ -114,19 +124,34 @@ auto_update() {
   (update "$dir/lyrathek.tar.gz") || rc=$?
   case $rc in
     0) note ok "$new" ;;
-    3) echo "$new" > "$REFUSED"; note refused "$new"; return 1 ;;   # revenue en arrière
+    3) note refused "$new"; return 1 ;;                             # revenue en arrière
     *) note failed "$new"; return 1 ;;                              # réseau coupé… : nouvel essai demain
   esac
 }
 
 rollback() {
   [ -e "$BASE/previous" ] || die "Aucune version précédente n'est gardée." "No previous version is kept."
-  local old now; old=$(readlink -f "$BASE/previous"); now=$(readlink -f "$BASE/current")
-  if [ "${1:-}" = --data ]; then as_lyra restore "$(cat "$BASE/avant-mise-a-jour")"; fi
+  if [ -e "$RUNNING" ]; then                   # coupée après le changement de version : elle est finie
+    read_update
+    if [ "$(target current)" = "$OLD" ]; then
+      resume_update || die "Lyrathek ne répond pas. Regarde « lyra logs »." "Lyrathek does not answer. See “lyra logs”."
+      say "Mise à jour annulée." "Update cancelled."; return
+    fi
+    rm -f "$RUNNING"
+  fi
+  local old now data; old=$(target previous); now=$(target current)
+  venv_ok "$old" || die "La version d'avant ne marche plus avec le Python de ce serveur." \
+    "The previous version no longer works with this server's Python."
+  if [ "${1:-}" = --data ]; then
+    data=$(cat "$SAVED" 2>/dev/null || true)
+    [ -f "$data" ] || die "Les données d'avant la mise à jour ne sont plus là. « lyra rollback » seul garde celles d'aujourd'hui." \
+      "The data from before the update is no longer there. “lyra rollback” alone keeps today's data."
+    as_lyra restore "$data"
+  fi
+  trap '' HUP INT PIPE                         # fenêtre fermée : aller au bout quand même
   systemctl stop lyra
   activate "$old"; ln -sfn "$now" "$BASE/previous"
-  install -m 644 "$BASE"/current/install/systemd/* /etc/systemd/system/
-  systemctl daemon-reload
+  units >/dev/null 2>&1 || true
   version_of "$now" > "$REFUSED"               # la mise à jour automatique ne la remet pas
   restart_lyra || die "Lyrathek ne répond pas. Regarde « lyra logs »." "Lyrathek does not answer. See “lyra logs”."
   say "Retour à Lyrathek $(basename "$old"). « lyra rollback » de nouveau pour revenir à $(basename "$now")." \
@@ -134,36 +159,67 @@ rollback() {
 }
 
 backup() {
-  local dir out=${1:-$OUT/lyra-complet-$(date +%Y%m%d-%H%M%S).tar.gz}
+  local dir into name out=${1:-$OUT}
+  name=lyra-complet-$(date +%Y%m%d-%H%M%S).tar.gz
+  if [ $# = 0 ] || [ -d "$out" ]; then out=$out/$name; fi
+  into=$(dirname "$out")
+  # Un dossier déjà là garde ses droits : ce peut être /tmp, ou celui de la musique
+  [ -d "$into" ] || install -d -m 700 "$into"
   dir=$(tmpdir)
-  cp "$(as_lyra backup)" "$dir/lyra.zip"
+  cp "$(as_lyra backup)" "$dir/lyra.zip" || die "Les données de Lyrathek n'ont pas pu être sauvegardées." "Lyrathek's data could not be backed up."
   cp "$ENV_FILE" "$dir/lyra.env"
   if included; then
     # Navidrome doit pouvoir écrire dans son dossier de sauvegarde, pas ailleurs
-    runuser -u navidrome -- navidrome backup create --configfile "$ND_TOML" --nobanner >/dev/null 2>&1
-    cp "$(find /var/lib/navidrome/backup -name '*.db' -printf '%T@ %p\n' | sort -n | tail -n 1 | cut -d' ' -f2-)" "$dir/navidrome.db"
+    { runuser -u navidrome -- navidrome backup create --configfile "$ND_TOML" --nobanner >"$dir.log" 2>&1 &&
+      cp "$(find "$ND_DATA/backup" -name '*.db' -printf '%T@ %p\n' | sort -n | tail -n 1 | cut -d' ' -f2-)" "$dir/navidrome.db"; } ||
+      { tail -n 5 "$dir.log" >&2; die "Navidrome n'a pas pu être sauvegardé : aucune sauvegarde n'est faite." "Navidrome could not be backed up: no backup was made."; }
   fi
-  install -d -m 700 "$(dirname "$out")"
-  (umask 077; tar -C "$dir" -czf "$out" .)
+  if ! { (umask 077; tar -C "$dir" -czf "$out.part" .) && mv "$out.part" "$out"; }; then
+    rm -f "$out.part"
+    die "La sauvegarde n'a pas pu être écrite dans $into." "The backup could not be written to $into."
+  fi
   say "Sauvegarde faite : $out" "Backup done: $out"
   say "Elle contient des mots de passe : garde-la en lieu sûr. La musique n'y est pas." "It contains passwords: keep it safe. The music is not in it."
 }
 
+# Navidrome est arrêté. Sa base est mise de côté : elle revient si la restauration échoue
+restore_navidrome() {
+  local dir=$1 aside f rc=0
+  aside=$(mktemp -d -p "$ND_DATA") || return 1
+  for f in "$ND_DATA"/navidrome.db*; do
+    if [ -f "$f" ]; then cp -p "$f" "$aside/" || { rm -rf "$aside"; return 1; }; fi
+  done
+  { install -m 600 -o navidrome -g navidrome "$dir/navidrome.db" "$ND_DATA/restore.db" &&
+    runuser -u navidrome -- navidrome backup restore --backup-file "$ND_DATA/restore.db" --force \
+      --configfile "$ND_TOML" --nobanner >"$dir.log" 2>&1; } || rc=1
+  if [ $rc != 0 ]; then
+    if [ -f "$dir.log" ]; then tail -n 5 "$dir.log" >&2; fi
+    rm -f "$ND_DATA"/navidrome.db*
+    find "$aside" -type f -exec mv -t "$ND_DATA" {} +
+  fi
+  rm -rf "$aside" "$ND_DATA/restore.db"
+  return $rc
+}
+
 restore() {
-  local from=${1:-} dir zip
+  local from=${1:-} dir zip data
   [ -f "$from" ] || die "Donne le fichier à restaurer." "Give the file to restore."
-  dir=$(tmpdir)
-  case "$from" in *.zip) cp "$from" "$dir/lyra.zip" ;; *) tar -C "$dir" --no-same-owner -xzf "$from" ;; esac
-  zip=$dir/lyra.zip
+  dir=$(tmpdir); zip=$dir/lyra.zip
+  case "$from" in *.zip) cp "$from" "$zip" ;; *) tar -C "$dir" --no-same-owner -xzf "$from" || rm -f "$zip" ;; esac
   [ -f "$zip" ] || die "Ce fichier n'est pas une sauvegarde de Lyrathek." "This file is not a Lyrathek backup."
   chmod 755 "$CLEAN" "$dir"; chown lyra "$zip"; as_lyra restore "$zip" || exit 1
+  trap '' HUP INT PIPE                         # fenêtre fermée : aller au bout quand même
   if [ -f "$dir/navidrome.db" ] && included; then
     systemctl stop lyra navidrome
-    install -m 600 -o navidrome -g navidrome "$dir/navidrome.db" /var/lib/navidrome/restore.db
-    runuser -u navidrome -- navidrome backup restore --backup-file /var/lib/navidrome/restore.db --force \
-      --configfile "$ND_TOML" --nobanner >/dev/null 2>&1
-    rm -f /var/lib/navidrome/restore.db
-    systemctl start navidrome
+    if ! restore_navidrome "$dir"; then
+      # Rien à moitié : les données de Lyrathek, qui attendaient le redémarrage, ne changent pas non plus
+      data=$(setting LYRA_DATA_DIR); rm -f "${data:-$DATA}/restore.zip"
+      systemctl start navidrome || true
+      restart_lyra || true
+      die "Navidrome n'a pas pu être restauré : rien n'a changé, tout est redémarré." \
+        "Navidrome could not be restored: nothing has changed, everything is running again."
+    fi
+    systemctl start navidrome || say "Navidrome ne redémarre pas : journalctl -u navidrome" "Navidrome does not restart: journalctl -u navidrome"
   fi
   if [ -f "$dir/lyra.env" ]; then install -m 600 -o lyra -g lyra "$dir/lyra.env" "$ENV_FILE"; fi
   restart_lyra || die "Lyrathek ne répond pas. Regarde « lyra logs »." "Lyrathek does not answer. See “lyra logs”."
@@ -196,13 +252,15 @@ case "$cmd" in
   logs) exec journalctl -u lyra -n 100 -f ;;
   restart) restart_lyra && say "Lyrathek a redémarré." "Lyrathek has restarted." ;;
   update) lock; update "$@" ;;
-  auto-update) lock; auto_update ;;
+  # Une mise à jour à la main est en cours : attendre sa fin. S'arrêter ici laisserait la demande
+  # du site en place, et systemd relancerait cette commande sans cesse
+  auto-update) lock 7200; auto_update ;;
   rollback) lock; rollback "$@" ;;
   ytdlp) say "Un instant…" "One moment…"
     systemctl start lyra-ytdlp.service || die "La mise à jour a échoué : journalctl -u lyra-ytdlp" "The update failed: journalctl -u lyra-ytdlp"
-    say "yt-dlp $("$BASE/yt-dlp/bin/yt-dlp" --version) est en place." "yt-dlp $("$BASE/yt-dlp/bin/yt-dlp" --version) is in place." ;;
+    say "yt-dlp $(ytdlp_version) est en place." "yt-dlp $(ytdlp_version) is in place." ;;
   backup) backup "$@" ;;
-  restore) restore "$@" ;;
+  restore) lock; restore "$@" ;;
   invites) as_lyra invites "$@" ;;
   open-navidrome) open_navidrome ;;
   *) usage; exit 1 ;;

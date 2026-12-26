@@ -14,6 +14,8 @@ jobs:
         python: ["3.11", "3.13"]
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0            # tests/test_install.py part aussi d'une ancienne version
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
@@ -26,5 +28,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # Celui de la machine est plus ancien
-      - run: pipx run --spec shellcheck_py==0.12.0.1 shellcheck install/*.sh install/lyra install/update-ytdlp docker/*.sh docker/lyra
-      - run: docker compose config -q && docker compose -f compose.yaml -f compose.maj-auto.yaml config -q && docker compose -f compose.navidrome-ailleurs.yaml config -q
+      - run: pipx run --spec shellcheck_py==0.12.0.1 shellcheck install/*.sh install/lyra install/update-ytdlp docker/*.sh docker/lyra tests/faux/*
+      # Les valeurs de COMPOSE_FILE données dans le README
+      - run: |
+          export LYRA_DOMAIN=lyra.example MUSIC_DOMAIN=music.example
+          for files in compose.yaml compose.yaml:compose.https.yaml compose.yaml:compose.maj-auto.yaml \
+            compose.yaml:compose.https.yaml:compose.maj-auto.yaml compose.navidrome-ailleurs.yaml \
+            compose.navidrome-ailleurs.yaml:compose.maj-auto.yaml; do
+            COMPOSE_FILE=$files docker compose config -q
+          done

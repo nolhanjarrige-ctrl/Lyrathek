@@ -1,0 +1,10 @@
+#!/bin/bash
+# GitHub est le dossier « publie » ; le reste (le site lui-même) passe par le vrai curl
+last=${*: -1}
+case "$last" in
+  */releases/latest) [ -f "$LYRA_ROOT/publie/version" ] && echo "https://exemple/tag/v$(cat "$LYRA_ROOT/publie/version")"; exit ;;
+  */releases/download/*)
+    while [ "$1" != -o ]; do shift; done
+    cp "$LYRA_ROOT/publie/$(basename "$last")" "$2"; exit ;;
+esac
+for real in /usr/bin/curl /usr/local/bin/curl /bin/curl; do [ -x "$real" ] && exec "$real" "$@"; done

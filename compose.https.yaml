@@ -1,6 +1,7 @@
-# HTTPS automatique, pour un serveur ouvert sur Internet avec un nom de domaine :
-#   docker compose -f compose.yaml -f compose.https.yaml up -d
-# Il faut deux noms qui mènent à ce serveur, donnés dans .env (LYRA_DOMAIN et
+# HTTPS automatique, pour un serveur ouvert sur Internet avec un nom de domaine. Dans .env :
+#   COMPOSE_FILE=compose.yaml:compose.https.yaml
+# puis « docker compose up -d ». Sans cette ligne, la prochaine commande sans « -f » couperait
+# HTTPS. Il faut deux noms qui mènent à ce serveur, donnés dans .env (LYRA_DOMAIN et
 # MUSIC_DOMAIN), et les ports 80 et 443 ouverts. Les ports 8095 et 4533 ne le sont plus.
 services:
   lyra:

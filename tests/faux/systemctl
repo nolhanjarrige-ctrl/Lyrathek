@@ -1,0 +1,26 @@
+#!/bin/bash
+# Un seul vrai service : le site. Le fichier « coupure » contient la commande pendant laquelle
+# le courant est coupé : tout le groupe de programmes meurt
+echo "$*" >> "$LYRA_ROOT/systemctl.log"
+pid=$LYRA_ROOT/site.pid
+alive() { local s; s=$(ps -o stat= -p "$(cat "$pid" 2>/dev/null || echo 0)"); case "$s" in ''|Z*) return 1 ;; esac; }
+if [ "$(cat "$LYRA_ROOT/coupure" 2>/dev/null)" = "$*" ]; then
+  rm "$LYRA_ROOT/coupure"; kill -9 0
+fi
+case "$*" in
+  "stop lyra"*)
+    if [ -f "$pid" ]; then
+      kill "$(cat "$pid")" 2>/dev/null
+      while alive; do sleep .05; done
+      rm -f "$pid"
+    fi ;;
+  "start lyra")
+    cd "$LYRA_ROOT/opt/lyra/current" || exit 1
+    LYRA_CONFIG=$LYRA_ROOT/etc/lyra/lyra.env LYRA_MUSIC_DIR=$LYRA_ROOT/music LYRA_YTDLP=$LYRA_ROOT/opt/lyra/yt-dlp/bin/yt-dlp \
+      setsid venv/bin/python -m lyra >> "$LYRA_ROOT/site.log" 2>&1 9>&- < /dev/null &
+    echo $! > "$pid" ;;
+  "show lyra -p NRestarts --value") if alive; then echo 0; else echo 3; fi ;;
+  "is-active -q navidrome") exec test ! -e "$LYRA_ROOT/nd-arrete" ;;
+esac
+case "$*" in "stop lyra navidrome") touch "$LYRA_ROOT/nd-arrete" ;; "start navidrome") rm -f "$LYRA_ROOT/nd-arrete" ;; esac
+exit 0

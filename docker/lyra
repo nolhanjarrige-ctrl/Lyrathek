@@ -15,10 +15,18 @@ case "${1:-}" in
     if link=$(as_lyra link); then printf '%s\n' "${link/\{ip\}/<adresse du serveur>}"
     else echo "Lyrathek est déjà installé."; fi ;;
   check)
-    exec venv/bin/python -c 'import os, urllib.request as r
-r.urlopen("http://127.0.0.1:%s/api/status" % (os.environ.get("LYRA_PORT") or 8095), timeout=8)' 2>/dev/null ;;
+    exec venv/bin/python -c '
+import urllib.request as r
+from lyra import config
+host = {"0.0.0.0": "127.0.0.1", "::": "::1"}.get(config.BIND, config.BIND)
+host = f"[{host}]" if ":" in host else host
+r.build_opener(r.ProxyHandler({})).open(f"http://{host}:{config.PORT}/api/status", timeout=8)' 2>/dev/null ;;
   restore)
     as_lyra "$@" && echo "Sauvegarde prête : elle sera restaurée avec « docker compose restart lyra »." ;;
   backup|invites) as_lyra "$@" ;;
-  *) echo "Commandes : link, backup [fichier], restore fichier, invites new|list|revoke, check"; [ $# = 0 ] ;;
+  ytdlp)
+    [ "$(id -u)" = 0 ] || { echo "Ce conteneur tourne sans root : yt-dlp change avec l'image." >&2; exit 1; }
+    exec setpriv --reuid lyra-ytdlp --clear-groups env PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 \
+      bash install/update-ytdlp ;;
+  *) echo "Commandes : link, ytdlp, backup [fichier], restore fichier, invites new|list|revoke, check"; [ $# = 0 ] ;;
 esac

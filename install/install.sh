@@ -22,7 +22,7 @@ NAVIDROME_URL_BASE=${LYRA_NAVIDROME_DOWNLOAD:-https://github.com/navidrome/navid
 SHA_amd64=9bf912b5a9ea11cde8346ac2fae3b95091c2734c94de6d8e2c64f5928d0a5777
 SHA_arm64=c3563b6eed45480cacf788a902f546ea40d9659f5ba617e8225cefd8e8c96c05
 
-LOG=/var/log/lyra-install.log
+LOG=$R/var/log/lyra-install.log
 : > "$LOG"; chmod 600 "$LOG"
 
 # step "texte" "text" fonction : une ligne à l'écran, le détail dans le journal. La
@@ -37,17 +37,26 @@ step() {
 }
 
 [ "$(id -u)" = 0 ] || die "Lance cette commande en root." "Run this command as root."
-command -v apt-get >/dev/null && [ -d /run/systemd/system ] ||
+command -v apt-get >/dev/null && [ -d "$R/run/systemd/system" ] ||
   die "Lyrathek s'installe sur Debian ou Ubuntu, avec systemd." "Lyrathek installs on Debian or Ubuntu, with systemd."
 ARCH=$(dpkg --print-architecture)
 case "$ARCH" in amd64|arm64) ;; *) die "Processeur non pris en charge : $ARCH." "Unsupported processor: $ARCH." ;; esac
 
+# Une mise à jour coupée : la finir ou l'annuler d'abord
+if [ -e "$RUNNING" ]; then resume_update || true; fi
 FIRST=1; [ -e "$BASE/current" ] && FIRST=0
 VERSION=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$SRC/lyra/__init__.py")
-ID=$VERSION-$(cd "$SRC" && find . -type f ! -path './.git/*' ! -name '*.pyc' -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-8)
+ID=$VERSION-$(cd "$SRC" && find . -type f ! -path './.git/*' ! -path './venv/*' ! -path './.venv/*' ! -name .complet \
+  ! -name '*.pyc' -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-8)
 NEW=$BASE/versions/$ID
-if [ $FIRST = 0 ] && [ "$(readlink -f "$BASE/current")" = "$NEW" ] && [ -z "${LYRA_FORCE:-}" ]; then
-  say "Lyrathek $VERSION est déjà à jour." "Lyrathek $VERSION is already up to date."; exit 0
+# La même version est déjà active, au besoin déjà reconstruite (un « b » de plus à chaque fois)
+CUR=$(target current)
+if [ $FIRST = 0 ] && [[ $CUR =~ ^"$NEW"b*$ ]]; then
+  if ! venv_ok "$CUR"; then
+    say "Python a changé sur ce serveur : Lyrathek est reconstruit." "Python has changed on this server: Lyrathek is being rebuilt."
+    NEW=${CUR}b                                # à côté : l'ancienne reste si ça échoue
+  elif [ -n "${LYRA_FORCE:-}" ] || ! ytdlp_ok; then NEW=$CUR
+  else say "Lyrathek $VERSION est déjà à jour." "Lyrathek $VERSION is already up to date."; exit 0; fi
 fi
 
 packages() {
@@ -65,15 +74,15 @@ accounts() {
     --shell /usr/sbin/nologin lyra
   id lyra-ytdlp || useradd --system --user-group --home-dir /nonexistent --shell /usr/sbin/nologin lyra-ytdlp
   install -d -m 755 "$BASE" "$BASE/versions"
-  install -d -m 700 -o lyra -g lyra "$DATA" /etc/lyra
+  install -d -m 700 -o lyra -g lyra "$DATA" "$R/etc/lyra"
   # La musique : seul le dossier lui-même, jamais ce qu'il contient
-  [ -d /music ] || install -d -m 755 -o lyra -g lyra /music
+  [ -d "$MUSIC" ] || install -d -m 755 -o lyra -g lyra "$MUSIC"
   if [ -n "${LYRA_UID:-}" ]; then              # un dossier du serveur : rien n'y change
-    runuser -u lyra -- test -w /music ||
+    runuser -u lyra -- test -w "$MUSIC" ||
       { echo "Lyrathek ne peut pas écrire dans le dossier de musique. / Lyrathek cannot write to the music folder."; return 1; }
   elif [ $FIRST = 1 ]; then
-    rmdir /music/lost+found 2>/dev/null || true  # disque neuf : Navidrome ne peut pas le lire
-    if [ "$(stat -c %u /music)" = 0 ]; then chown lyra:lyra /music; fi
+    rmdir "$MUSIC/lost+found" 2>/dev/null || true  # disque neuf : Navidrome ne peut pas le lire
+    if [ "$(stat -c %u "$MUSIC")" = 0 ]; then chown lyra:lyra "$MUSIC"; fi
   fi
   if ! [ -f "$ENV_FILE" ]; then
     install -m 600 -o lyra -g lyra "$SRC/lyra.env.example" "$ENV_FILE"
@@ -81,9 +90,10 @@ accounts() {
 }
 
 code() {
-  if ! [ -f "$NEW/.complet" ]; then
+  if ! [ -f "$NEW/.complet" ] || ! venv_ok "$NEW"; then
+    trap 'rm -rf "$NEW"' EXIT                  # échec : ne pas laisser un dossier à moitié rempli
     rm -rf "$NEW"; mkdir -p "$NEW"
-    tar -C "$SRC" --exclude=.git --exclude=__pycache__ --exclude=./venv --exclude=./.venv \
+    tar -C "$SRC" --exclude=.git --exclude=__pycache__ --exclude=./venv --exclude=./.venv --exclude=./.complet \
       --owner=0 --group=0 --no-same-permissions -cf - . | tar -C "$NEW" --no-same-owner -xf -
     chmod -R u=rwX,go=rX "$NEW"
     python3 -m venv "$NEW/venv"
@@ -91,17 +101,20 @@ code() {
       -r "$NEW/requirements.txt"
     "$NEW/venv/bin/python" -m compileall -q "$NEW/lyra"
     touch "$NEW/.complet"
+    trap - EXIT
   fi
 }
 
 ytdlp() {
-  [ -x "$BASE/yt-dlp/bin/yt-dlp" ] && return 0
+  ytdlp_ok && return 0
+  trap 'rm -rf "$BASE/yt-dlp"' EXIT
   rm -rf "$BASE/yt-dlp"
   install -d -o lyra-ytdlp -g lyra-ytdlp "$BASE/yt-dlp"
   runuser -u lyra-ytdlp -- python3 -m venv "$BASE/yt-dlp"
   runuser -u lyra-ytdlp -- "$BASE/yt-dlp/bin/python" -m pip install --no-cache-dir \
     --disable-pip-version-check --prefer-binary -r "$NEW/requirements-ytdlp.txt"
-  "$BASE/yt-dlp/bin/yt-dlp" --version
+  ytdlp_version
+  trap - EXIT
 }
 
 navidrome_install() {
@@ -140,7 +153,7 @@ Path = "/var/lib/navidrome/backup"
 Schedule = "0 3 * * *"
 Count = 7
 T
-    install -d -m 700 -o navidrome -g navidrome /var/lib/navidrome/backup
+    install -d -m 700 -o navidrome -g navidrome "$ND_DATA/backup"
     [ -z "${LYRA_UID:-}" ] || usermod -aG lyra navidrome   # lire un dossier réservé à son groupe
     systemctl enable navidrome
     systemctl restart navidrome
@@ -150,7 +163,7 @@ T
 answers() {
   # Les réglages donnés en variables rejoignent le fichier, une seule fois
   cd "$NEW"
-  env -u LYRA_CONFIG venv/bin/python - <<'P'
+  env LYRA_CONFIG="$ENV_FILE" venv/bin/python - <<'P'
 import os
 from pathlib import Path
 from lyra import config
@@ -165,31 +178,14 @@ P
   chown lyra:lyra "$ENV_FILE"; chmod 600 "$ENV_FILE"
 }
 
-units() {
-  install -m 644 "$BASE"/current/install/systemd/* /etc/systemd/system/
-  ln -sfn "$BASE/current/install/lyra" /usr/local/bin/lyra
-  # « pct enter » et « pct exec » ne cherchent pas dans /usr/local/bin
-  ln -sfn "$BASE/current/install/lyra" /usr/bin/lyra
-  systemctl daemon-reload
-  systemctl enable lyra.service lyra-ytdlp.timer lyra-update.timer lyra-update.path
-  systemctl start lyra-ytdlp.timer lyra-update.timer lyra-update.path
-  [ -f "$UPDATES" ] || { echo null > "$UPDATES"; chmod 644 "$UPDATES"; }
-  if [ -f "$ND_MARK" ] && grep -q '^Address = "127.0.0.1"' "$ND_TOML"; then
-    systemctl enable --now lyra-navidrome-open.path
-  fi
-}
-
 start() { restart_lyra; }
 
-save_before() {
-  local saved; saved=$(as_lyra backup)
-  printf '%s\n' "$saved" | tee "$BASE/avant-mise-a-jour"
-}
+saving() { save_before "$NEW"; }
 
 prune() {
   local v
   for v in "$BASE"/versions/*; do
-    case "$v" in "$NEW"|"$(readlink -f "$BASE/previous" 2>/dev/null)") ;; *) rm -rf "$v" ;; esac
+    case "$v" in "$NEW"|"$(target previous)") ;; *) rm -rf "$v" ;; esac
   done
 }
 
@@ -208,35 +204,37 @@ if [ $FIRST = 1 ]; then
     step "Navidrome $NAVIDROME_VERSION" "Navidrome $NAVIDROME_VERSION" navidrome_install || exit 1
   fi
   step "Réglages" "Settings" answers || exit 1
+  printf 'aucune\n\n\n\n' > "$RUNNING"        # coupée ici : rien à quoi revenir
   activate "$NEW"
   if ! { step "Démarrage automatique" "Automatic start" units && step "Démarrage de Lyrathek" "Starting Lyrathek" start; }; then
     journalctl -u lyra -n 15 --no-pager | sed 's/^/    /'
-    rm -f "$BASE/current"                      # relancer l'installation reprend au début
+    rm -f "$BASE/current" "$RUNNING"           # relancer l'installation reprend au début
     exit 1
   fi
+  rm -f "$RUNNING"
   if [ -f "$ND_MARK" ]; then systemctl start --no-block lyra-navidrome-open.service; fi
 else
-  step "Sauvegarde des données" "Backing up the data" save_before || exit 1
   if [ -f "$ND_MARK" ]; then
     step "Navidrome $NAVIDROME_VERSION" "Navidrome $NAVIDROME_VERSION" navidrome_install || exit 1
   fi
-  OLD=$(readlink -f "$BASE/current")
-  systemctl stop lyra
-  activate "$NEW"
+  trap '' HUP INT PIPE                         # fenêtre fermée : aller au bout quand même
+  begin_update "$NEW"
+  systemctl stop lyra                          # avant la sauvegarde : rien ne se perd entre les deux
+  if ! step "Sauvegarde des données" "Backing up the data" saving; then
+    abort_update || true                       # rien n'a changé : le site repart
+    exit 1
+  fi
+  switch_to "$NEW"
   if step "Démarrage automatique" "Automatic start" units && step "Redémarrage de Lyrathek" "Restarting Lyrathek" start; then
-    [ "$OLD" = "$NEW" ] || ln -sfn "$OLD" "$BASE/previous"
+    finish_update
     prune
   else
     say "La nouvelle version ne démarre pas : retour à la précédente." "The new version does not start: going back to the previous one."
-    journalctl -u lyra -n 15 --no-pager | sed 's/^/    /'
-    systemctl stop lyra || true
-    activate "$OLD"
-    as_lyra restore "$(cat "$BASE/avant-mise-a-jour")" || true
-    units >>"$LOG" 2>&1 || true
-    [ "$OLD" = "$NEW" ] || rm -rf "$NEW"
-    restart_lyra || die "Lyrathek ne démarre plus. Regarde « lyra logs »." "Lyrathek no longer starts. See “lyra logs”."
-    say "Mise à jour annulée, rien n'est perdu." "Update cancelled, nothing is lost." >&2
-    exit 3                                     # la version est en cause, pas le réseau
+    journalctl -u lyra -n 15 --no-pager | sed 's/^/    /' || true
+    # 3 : la version est en cause, pas le réseau. La mise à jour automatique ne la reprendra pas
+    if cancel_update; then say "Mise à jour annulée, rien n'est perdu." "Update cancelled, nothing is lost." >&2
+    else say "Lyrathek ne démarre plus. Regarde « lyra logs »." "Lyrathek no longer starts. See “lyra logs”." >&2; fi
+    exit 3
   fi
 fi
 say "Lyrathek $VERSION est prêt." "Lyrathek $VERSION is ready."

@@ -1,5 +1,6 @@
-# Mises à jour de Lyrathek depuis l'onglet Admin. À ajouter à la commande habituelle :
-#   docker compose -f compose.yaml -f compose.maj-auto.yaml up -d
+# Mises à jour de Lyrathek depuis l'onglet Admin. À ajouter une fois pour toutes dans .env :
+#   COMPOSE_FILE=compose.yaml:compose.maj-auto.yaml
+# puis « docker compose up -d ».
 #
 # Un conteneur ne peut pas se remplacer lui-même : « updater » le fait pour lui. Il reçoit
 # l'accès à Docker, donc à tout le serveur. Il n'a pas de réseau, et le site ne peut lui
@@ -17,6 +18,10 @@ services:
     network_mode: none
     entrypoint: ["sh", "/updater.sh"]
     init: true
+    labels:
+      # À augmenter quand docker/updater.sh change : sans cela, « docker compose up -d » garde
+      # le conteneur, et l'ancien programme avec lui
+      lyrathek.updater: "2"
     volumes:
       - ./docker/updater.sh:/updater.sh:ro
       - /var/run/docker.sock:/var/run/docker.sock

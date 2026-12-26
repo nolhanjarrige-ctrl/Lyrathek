@@ -1,0 +1,18 @@
+#!/bin/bash
+# Le vrai, sauf « -m venv » : un environnement sans réseau, qui ne marche plus quand le Python
+# du serveur change (fichier « python »). Fichier « panne-pip » : le téléchargement échoue
+: "${PYTHON:=$(PATH=${PATH#*:} command -v python3)}"     # « env -i » a pu tout effacer
+[ "$1 $2" = "-m venv" ] || exec "$PYTHON" "$@"
+dir=${*: -1}; mkdir -p "$dir/bin"
+cat > "$dir/bin/python" <<P
+#!/bin/bash
+[ "\$(cat "$LYRA_ROOT/python")" = "$(cat "$LYRA_ROOT/python")" ] || { echo "No module named pip" >&2; exit 1; }
+if [ "\$*" = "-I -m pip --version" ]; then exit 0; fi
+if [ "\$1 \$2" = "-m pip" ]; then
+  [ ! -e "$LYRA_ROOT/panne-pip" ] || { echo "No space left on device" >&2; exit 1; }
+  printf '#!/bin/bash\n"%s" -I -m pip --version && echo 2026.1\n' "\$0" > "$dir/bin/yt-dlp"
+  chmod +x "$dir/bin/yt-dlp"; exit 0
+fi
+exec "$PYTHON" "\$@"
+P
+chmod +x "$dir/bin/python"

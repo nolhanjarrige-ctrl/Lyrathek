@@ -6,7 +6,7 @@ Request, organise and listen to your own music at home, with [Navidrome](https:/
 
 ![The setup assistant, the request page and the library](docs/apercu.png)
 
-> Version 0.2. Lyrathek installs on Proxmox with a script, or anywhere else with Docker, and is
+> Lyrathek installs on Proxmox with a script, or anywhere else with Docker, and is
 > set up in the browser, in English or French.
 
 - [Install on Proxmox](#install-on-proxmox)
@@ -79,9 +79,13 @@ In the container's console (or `pct exec <number> -- lyra …` on the server):
 | `lyra logs` | shows the log |
 | `lyra update` | downloads the latest version (or takes the file you give) and updates, after a backup; goes back by itself if the new version does not start |
 | `lyra rollback` | goes back to the previous version; with `--data`, to its data too |
-| `lyra backup` | full backup: Lyrathek, settings, Navidrome accounts (not the music) |
+| `lyra backup [file]` | full backup: Lyrathek, settings, Navidrome accounts (not the music) |
 | `lyra restore <file>` | restores a backup, even in a new container |
 | `lyra ytdlp` | updates yt-dlp now (it is also updated every night) |
+
+An update stops the site for a few moments. If it is cut off (power, closed window), run `lyra update`
+again, or wait for the night: it is finished, or undone. After an upgrade of Debian itself, which changes
+Python, `lyra update` rebuilds Lyrathek.
 
 **Automatic updates:** off at first, turned on in the Admin tab. Every night, Lyrathek asks GitHub whether there
 is a new version, checks its fingerprint and installs it. The data is backed up first, and the previous version
@@ -110,27 +114,44 @@ Music goes to `./music`, Lyrathek's and Navidrome's data to `./data`. To change 
 account that owns the files, copy [docker/env.example](docker/env.example) to `.env` next to `compose.yaml`
 and fill it in.
 
-- **Navidrome already installed elsewhere:** `docker compose -f compose.navidrome-ailleurs.yaml up -d`. Set
-  `MUSIC_DIR` to the folder that Navidrome reads. If it is on the same server, its address in the assistant
-  is `http://host.docker.internal:4533`.
+- **Navidrome already installed elsewhere:** write `COMPOSE_FILE=compose.navidrome-ailleurs.yaml` in
+  `.env` before starting. Set `MUSIC_DIR` to the folder that Navidrome reads. If it is on the same server, its
+  address in the assistant is `http://host.docker.internal:4533`.
 - **Music already there:** set `MUSIC_DIR` to its folder, and `PUID` and `PGID` to the numbers of the account
   that owns it (`stat -c '%u %g' folder`). A folder owned by root must change owner first.
 - **Server open to the Internet:** never let passwords travel without HTTPS. With two domain names pointing
-  to the server, written in `.env`,
-  `docker compose -f compose.yaml -f compose.https.yaml up -d` takes care of the certificates.
+  to the server, write in `.env`, before starting:
+
+  ```sh
+  COMPOSE_FILE=compose.yaml:compose.https.yaml
+  LYRA_DOMAIN=lyra.example.org
+  MUSIC_DOMAIN=music.example.org
+  ```
+
+  Caddy then takes care of the certificates.
 - **Behind a proxy or tunnel you already have:** set `LYRA_HTTP=127.0.0.1:8095` and
   `NAVIDROME_HTTP=127.0.0.1:4533` in `.env`, then `LYRA_PUBLIC_URL`, `LYRA_LISTEN_URL` and
   `LYRA_TRUSTED_PROXIES`.
 - **Without questions:** set `LYRA_NAVIDROME_URL`, `LYRA_NAVIDROME_USER` and `LYRA_NAVIDROME_PASSWORD` in
   `.env`.
 
+`COMPOSE_FILE` lists the files to use, separated by `:` (`;` on Windows). Once it is in `.env`, every command
+is a plain `docker compose …`. If you used to type `-f compose.https.yaml`, write that line now: a single
+`docker compose up -d` without the `-f` would turn HTTPS off.
+
+`docker compose exec lyra lyra` lists the commands available in Docker: `link`, `ytdlp`, `backup`, `restore`,
+`invites`. The others in the table above are for Proxmox and Debian; here, use `docker compose ps`,
+`docker compose logs lyra` and `docker compose restart lyra`.
+
 YouTube often refuses rented servers. The assistant and the Admin tab test downloads; the rest of Lyrathek
 works without them.
 
-**Automatic updates:** add `compose.maj-auto.yaml` to the command, then turn updates on in the Admin tab:
+**Automatic updates:** add `compose.maj-auto.yaml` to `COMPOSE_FILE` in `.env`, run `docker compose up -d`, then turn
+updates on in the Admin tab:
 
 ```sh
-docker compose -f compose.yaml -f compose.maj-auto.yaml up -d
+COMPOSE_FILE=compose.yaml:compose.maj-auto.yaml                      # or, with HTTPS:
+COMPOSE_FILE=compose.yaml:compose.https.yaml:compose.maj-auto.yaml
 ```
 
 This file adds a small container that replaces Lyrathek's. It has access to Docker, and so to the whole server:
@@ -164,8 +185,8 @@ Other people sign up with an invitation code, created in the Admin tab.
 
 | What happens | What to do |
 |---|---|
-| The assistant's address is lost | `lyra link` shows it again |
-| “blocked by YouTube” | common on a rented server; otherwise wait a little, then run `lyra ytdlp` |
+| The assistant's address is lost | `lyra link` shows it again (Docker: `docker compose exec lyra lyra link`) |
+| “blocked by YouTube” | common on a rented server; otherwise wait a little, then run `lyra ytdlp` (Docker: `docker compose exec lyra lyra ytdlp`) |
 | An added track does not show up | Navidrome and Lyrathek must read the same folder; Navidrome takes a minute to scan it |
 | The app refuses to connect | give it Navidrome's address (port 4533) |
 | “disk or NAS unplugged” | plug it back in, then restart the container |
@@ -176,7 +197,9 @@ Other people sign up with an invitation code, created in the Admin tab.
 Lyrathek sends no data to the project: it only asks GitHub for the number of the latest version, if automatic
 updates are on or when the administrator checks. Its pages load no font or script from other sites. The small
 pictures of search results do come from YouTube and Deezer. To do its job, the server queries YouTube and YouTube Music, Shazam (the fingerprint of the sound to recognise), the sites of
-the links you paste, and cover and lyrics services. `LYRA_LYRICS=0` turns lyrics off.
+the links you paste, iTunes and Deezer (title, artist, album and cover) and LRCLIB (lyrics). `LYRA_LYRICS=0` turns
+lyrics off. If you set `LYRA_LISTENBRAINZ_USER`, it reads that account's top artists from ListenBrainz; it sends
+nothing but the account's name.
 
 Statistics stay on your server. Each account sees only its own, unless it chooses to show them to the others. For the
 world map, the server sends the names of the artists played, and nothing else, to MusicBrainz;
@@ -194,8 +217,26 @@ PATH=$PWD/venv/bin:$PATH venv/bin/python -m lyra
 ```
 
 At first start, Lyrathek prints an address with a code. Open it in your browser (port 8095). The assistant
-stops as soon as the account exists, and nobody can install without the code. Every setting is described, in
-French, in [lyra.env.example](lyra.env.example).
+asks for the language, the administrator account, the music folder, downloads and the layout. It stops as soon
+as the account exists, and nobody can install without the code.
+
+To install without questions, set `LYRA_NAVIDROME_URL`, `LYRA_NAVIDROME_USER` and `LYRA_NAVIDROME_PASSWORD` in
+the settings file or as environment variables. If that Navidrome is new, Lyrathek creates this administrator
+account in it.
+
+## Where things are
+
+| What | Proxmox or Debian | Docker | By hand |
+|---|---|---|---|
+| Settings | `/etc/lyra/lyra.env` | `.env`, then `data/lyra.env` | `LYRA_CONFIG` variable, or `/etc/lyra/lyra.env` |
+| Lyrathek's data | `/var/lib/lyra` | `data/lyra` | `LYRA_DATA_DIR`, or `/var/lib/lyra` |
+| Music | `/music` | `MUSIC_DIR`, or `music` | `LYRA_MUSIC_DIR`, or `/music` |
+| Nightly backups | `/var/lib/lyra/backups` | `data/lyra/backups` | `backups` in the data |
+| `lyra backup` | `/var/backups/lyra` | `data/lyra/backups` | |
+
+On Proxmox and Debian, `LYRA_MUSIC_DIR` and `LYRA_YTDLP` have no effect: the service always uses `/music` and
+its own yt-dlp. Mount your folder on `/music` instead. Every setting is described, in French, in
+[lyra.env.example](lyra.env.example); after a change, `lyra restart`.
 
 ## Contributing
 
