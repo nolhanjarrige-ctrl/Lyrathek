@@ -1,5 +1,5 @@
 /* Les gestes de tous les jours et leurs cas limites, joués par site.js qui donne ses outils. */
-module.exports = ({ page, context, BASE, check, see, visible, text, tab, from, player, until, signIn, openAlbum, errors }) => {
+module.exports = ({ page, context, BASE, check, see, visible, text, tab, from, player, until, fits, signIn, openAlbum, errors }) => {
   const bot = (id, more = {}) => ({ id, ts: 1.8e9, kind: "bot", text: "message " + id, buttons: [], ...more });
   /* Le fil vient d'ici, pas du serveur ; show(messages) le remplace */
   async function fakeFeed() {
@@ -8,7 +8,6 @@ module.exports = ({ page, context, BASE, check, see, visible, text, tab, from, p
     return async list => { items = list; await from("feed/feed.js", m => m.refresh(true)); };
   }
   const active = () => page.evaluate(() => document.activeElement.id || document.activeElement.className);
-  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
   return {
     async melange() {
@@ -30,10 +29,10 @@ module.exports = ({ page, context, BASE, check, see, visible, text, tab, from, p
       const sent = [];
       await page.route("**/api/suggest*", r => r.fulfill({ json: { q: "", words: [], items: [] } }));
       await page.route("**/api/send", async r => { sent.push(r.request().postDataJSON().text); await new Promise(ok => setTimeout(ok, 500)); await r.fulfill({ json: { ok: true } }); });
-      await page.fill("#text", "un titre"); await page.press("#text", "Enter"); await page.press("#text", "Enter");
+      await page.fill("#text", "https://a.test/1"); await page.press("#text", "Enter"); await page.press("#text", "Enter");
       await page.fill("#text", "la suite"); await page.waitForTimeout(900);
-      check("un seul envoi", sent.join() === "un titre"); check("la suite reste", await page.inputValue("#text") === "la suite");
-      await page.press("#text", "Enter"); await until("vidé après l'envoi", async () => await page.inputValue("#text") === "");
+      check("un seul envoi", sent.join() === "https://a.test/1"); check("la suite reste", await page.inputValue("#text") === "la suite");
+      await page.fill("#text", "https://a.test/2"); await page.press("#text", "Enter"); await until("vidé après l'envoi", async () => await page.inputValue("#text") === "");
       // La limite d'un extrait est celle du serveur (1 Mo ici)
       let said = ""; page.once("dialog", d => { said = d.message(); d.accept(); });
       await page.setInputFiles("#file", { name: "a.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(1100000) }); await until("limite dite", () => said);
@@ -41,19 +40,23 @@ module.exports = ({ page, context, BASE, check, see, visible, text, tab, from, p
       // Un lien partagé, ou l'adresse d'un autre site : la personne envoie elle-même
       sent.length = 0; await page.goto(BASE + "/partage?text=" + encodeURIComponent("https://youtu.be/abc")); await see("#app");
       await until("texte proposé", async () => await page.inputValue("#text") === "https://youtu.be/abc"); await page.waitForTimeout(400);
-      check("rien ne part seul", !sent.length); check("prêt à envoyer", await active() === "sendBtn" && !new URL(page.url()).search);
+      check("rien ne part seul", !sent.length); check("prêt à envoyer", await active() === "text" && !new URL(page.url()).search);
       await page.keyboard.press("Enter"); await until("envoyé à la main", () => sent.length === 1);
     },
     async fil() {
-      await signIn("ana"); const show = await fakeFeed(); let list = Array.from({ length: 60 }, (_, i) => bot("w" + i));
-      const fromBottom = () => page.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY);
-      await show(list); await until("en bas", async () => await fromBottom() < 5);
-      list = [...list.slice(2), bot("x1", { kind: "me", text: "Titre \u{1F3B6} de moi" }), bot("x2", { text: "ligne\n".repeat(20) })];
-      await show(list); await until("suit un fil plein", async () => await fromBottom() < 5);
-      check("les émojis de la personne restent", (await text("#feed .msg.me")).includes("\u{1F3B6}"));
+      await signIn("ana"); const show = await fakeFeed(); await tab("feed");
+      // Seulement les réponses utiles : ni les étapes, ni les arrivées, et dix au plus
+      const question = id => bot(id, { choice: true, pid: id, buttons: [{ text: "", data: `pk:${id}:0`, cand: { title: "Titanium (feat. Sia)", artist: "b" } }, { text: "Aucun", data: `no:${id}`, cand: null }] });
+      await show([...Array.from({ length: 20 }, (_, i) => bot("w" + i)), bot("s1", { step: true, text: "Je cherche…" }), bot("s2", { arrival: true, text: "Disponible" }), bot("x1", { kind: "me", text: "Titre \u{1F3B6} de moi" }), question("q1"), question("q2")]);
+      check("dix réponses", await page.locator("#log .msg").count() === 10); check("sans les étapes", !/cherche|Disponible/.test(await text("#log")));
+      check("les émojis de la personne restent", (await text("#log .msg.me")).includes("\u{1F3B6}"));
+      check("le nombre à choisir", await text(".req .count") === "2" && await page.locator("#feed .ask").count() === 2);
+      check("la question", (await text("#feed .ask b")).startsWith("Titanium") && !(await text("#feed .ask b")).includes("Sia"));
+      // Une arrivée se voit tout de suite dans la bibliothèque de gauche
+      const read = page.waitForRequest("**/api/music/home*"); await show([bot("s3", { arrival: true, text: "Disponible" })]); await read;
       // Corriger avec Entrée, une seule fois
       let fixes = 0; await page.route("**/api/correct", r => { fixes++; return r.fulfill({ json: {} }); });
-      await show([bot("w9", { choice: true, pid: "z", buttons: [{ text: "", data: "pick:z:0", cand: { title: "a", artist: "b" } }] })]);
+      await show([question("z")]);
       await page.fill("[data-fix]", "Artiste - Titre"); await page.press("[data-fix]", "Enter"); await until("corrigé", () => fixes === 1);
       // Liens : ni émoji ni ponctuation dedans, et rien de ce qui est écrit ne devient du HTML
       const html = await from("common/dom.js", m => m.linkify('(https://a.test/x), https://b.test/\u2705"onmouseover=1 <img src=x onerror=1>', h => h.replace("\u2705", "?")));
@@ -63,7 +66,7 @@ module.exports = ({ page, context, BASE, check, see, visible, text, tab, from, p
       await page.unroute("**/api/feed"); let reads = 0;
       await page.route("**/api/feed", async r => { reads++; await new Promise(ok => setTimeout(ok, 400)); await r.fulfill({ json: { items: [], queue: { running: true } } }); });
       for (let k = 0; k < 3; k++) { await from("feed/feed.js", m => m.startPoll()); await page.waitForTimeout(1600); }
-      await page.waitForTimeout(600); reads = 0; await page.waitForTimeout(4700); check("une seule boucle : " + reads, reads <= 2);
+      check("en cours", await visible("#nowBox")); await page.waitForTimeout(600); reads = 0; await page.waitForTimeout(4700); check("une seule boucle : " + reads, reads <= 2);
     },
     async erreurs() {
       await signIn("ana"); await openAlbum("Midi");
@@ -95,23 +98,25 @@ module.exports = ({ page, context, BASE, check, see, visible, text, tab, from, p
       await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 90, y, { steps: 3 }); await page.mouse.move(x, y, { steps: 3 }); await page.mouse.up();
       await page.click("#now [data-pp]"); const before = await page.inputValue("#now .seek");
       await until("le temps avance encore", async () => +await page.inputValue("#now .seek") > +before + 20);
-      // Une recherche tapée juste avant d'ouvrir un album ne prend pas sa place
-      await page.click("[data-lib=albums]"); await see(".tile"); await page.fill("#libQ", "mid"); await page.click('.tile:has-text("Soir")');
-      await page.waitForTimeout(700); check("album ouvert", await text("#libBody h2") === "Soir");
+      // Une page lente ne prend pas la place de celle ouverte après elle
+      await page.route("**/api/music/artists*", async r => { await new Promise(ok => setTimeout(ok, 500)); await r.continue(); });
+      await tab("home"); await page.click("#homePane [data-go=artists]"); await tab("home"); await page.click('#homePane .card2.album:has-text("Soir") .tile');
+      await page.waitForTimeout(900); check("album ouvert", await text("#libBody h1") === "Soir");
     },
     async clavier() {
       await page.focus("#u"); await page.keyboard.type("ana"); await page.keyboard.press("Tab"); await page.keyboard.type("motdepasse-ana"); await page.keyboard.press("Enter");
-      await see("#app"); check("onglet dit", await page.getAttribute(".tab.on", "aria-current") === "page");
+      await see("#app"); check("page dite", await page.getAttribute(".rnd", "aria-current") === "page");
       // Le menu s'ouvre, se parcourt et rend la place
       await page.focus("#menuBtn"); await page.keyboard.press("Enter"); await page.keyboard.press("Tab"); check("dans le menu", await page.evaluate(() => !!document.activeElement.closest("#menu")));
       await page.keyboard.press("Escape"); check("retour au bouton", await active() === "menuBtn" && !await visible("#menu"));
       // Propositions
       await page.route("**/api/suggest*", r => r.fulfill({ json: { q: "ma", words: ["matin"], items: [{ type: "artist", name: "Mado" }] } }));
-      await page.focus("#text"); await page.keyboard.type("ma"); await see("#sugg .row"); await page.keyboard.press("ArrowDown"); await page.keyboard.press("ArrowDown");
+      await page.route("**/api/music/search*", r => r.fulfill({ json: { songs: [], albums: [], artists: [] } }));
+      await page.focus("#text"); await page.keyboard.type("ma"); await see("#sugg [data-add-n]"); await page.keyboard.press("ArrowDown"); await page.keyboard.press("ArrowDown");
       const on = await page.getAttribute("#text", "aria-activedescendant");
       check("proposition dite", await page.getAttribute("#" + on, "aria-selected") === "true" && (await text("#" + on)).includes("Mado")); await page.keyboard.press("Escape");
       // Écouter : ouvrir un album, lancer, mettre en favori, avancer, ouvrir la file
-      await page.focus(".tab[data-tab=play]"); await page.keyboard.press("Enter"); await page.focus("[data-lib=albums]"); await page.keyboard.press("Enter");
+      await page.focus(".rnd"); await page.keyboard.press("Enter");
       await see('.tile:has-text("Matin")'); await page.focus('.tile:has-text("Matin")'); await page.keyboard.press("Enter"); await see(".song");
       await page.focus(".song .spick"); await page.keyboard.press("Enter"); await until("ça joue", () => player(m => m.audio.currentTime > 0));
       await page.focus(".song [data-star]"); await page.keyboard.press("Enter"); await see(".song .lit");
@@ -126,8 +131,8 @@ module.exports = ({ page, context, BASE, check, see, visible, text, tab, from, p
       await page.keyboard.press("Escape"); await page.waitForTimeout(400); check("écoute annulée", !await visible("#rec") && !clips);
       await listen(); await see("#rec"); await page.waitForTimeout(1200); await page.keyboard.press("Enter"); await until("extrait envoyé", async () => clips === 1 && !await visible("#rec"));
       // Chaque commande a un nom
-      for (const name of ["feed", "play", "recent", "stats", "admin"]) {
-        await tab(name); await page.waitForTimeout(400); if (name === "recent") { await page.click("#keyBtn"); await see("#keyBox"); }
+      for (const name of ["home", "feed", "recent", "stats", "admin", "help"]) {
+        await tab(name); await page.waitForTimeout(400); if (name === "help") { await page.click("#keyBtn"); await see("#keyBox"); }
         const mute = await page.evaluate(() => [...document.querySelectorAll("button,a[href],input,select,textarea")].filter(x => x.offsetWidth)
           .filter(x => !(x.ariaLabel || x.title || x.placeholder || x.labels?.length || x.matches("button,a") && x.textContent.trim())).map(x => x.outerHTML.slice(0, 90)));
         check(`sans nom dans ${name} : ${mute}`, !mute.length);

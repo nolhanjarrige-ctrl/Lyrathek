@@ -18,13 +18,13 @@ Type a title, paste a link or let it hear a song. Lyrathek identifies the track,
 tags and cover, files it under `Artist/Album/` and tells Navidrome. When it is not sure, it asks: nothing
 enters the library without your consent.
 
-Each account picks its language and layout: simple mode only shows Request, My additions and Listen. You
-can also upload your own files (MP3, M4A, FLAC, OGG, OPUS).
+Each account picks its language and layout: simple mode hides the statistics and the
+advanced settings. You can also upload your own files (MP3, M4A, FLAC, OGG, OPUS).
 
 ## Downloads
 
 They are off at first. The administrator reads a warning, then turns them on, during setup or in the Admin
-tab. Without them, Lyrathek still files uploaded music and keeps accounts, playlists and listening.
+page. Without them, Lyrathek still files uploaded music and keeps accounts, playlists and listening.
 
 Lyrathek is meant for personal use. You are responsible for what you download. It is slow on purpose:
 20 single tracks per hour and per account, 100 per hour overall, and 5 to 15 minute breaks in large
@@ -87,13 +87,13 @@ An update stops the site for a few moments. If it is cut off (power, closed wind
 again, or wait for the night: it is finished, or undone. After an upgrade of Debian itself, which changes
 Python, `lyra update` rebuilds Lyrathek.
 
-**Automatic updates:** off at first, turned on in the Admin tab. Every night, Lyrathek asks GitHub whether there
+**Automatic updates:** off at first, turned on in the Admin page. Every night, Lyrathek asks GitHub whether there
 is a new version, checks its fingerprint and installs it. The data is backed up first, and the previous version
 comes back if the new one does not start; that one is then no longer installed by itself. Turning this on means
 trusting the versions published here.
 
 From the Proxmox server, `bash lyrathek-proxmox.sh update <number>` updates to the version attached to the
-file. The Admin tab can also back up and restore Lyrathek's data. For monitoring, `/api/status` answers 200
+file. The Admin page can also back up and restore Lyrathek's data. For monitoring, `/api/status` answers 200
 when all is well and 503 when Navidrome or the music is missing.
 
 `lyra rollback` does not take Navidrome back: its database is backed up before each update, in
@@ -144,11 +144,11 @@ is a plain `docker compose …`. If you used to type `-f compose.https.yaml`, wr
 `invites`. The others in the table above are for Proxmox and Debian; here, use `docker compose ps`,
 `docker compose logs lyra` and `docker compose restart lyra`.
 
-YouTube often refuses rented servers. The assistant and the Admin tab test downloads; the rest of Lyrathek
+YouTube often refuses rented servers. The assistant and the Admin page test downloads; the rest of Lyrathek
 works without them.
 
 **Automatic updates:** add `compose.maj-auto.yaml` to `COMPOSE_FILE` in `.env`, run `docker compose up -d`, then turn
-updates on in the Admin tab:
+updates on in the Admin page:
 
 ```sh
 COMPOSE_FILE=compose.yaml:compose.maj-auto.yaml                      # or, with HTTPS:
@@ -163,7 +163,7 @@ replaced). Navidrome and the `compose` files do not change.
 new version starts for the first time. yt-dlp updates itself every day.
 
 **Go back:** set `LYRA_IMAGE=ghcr.io/nolhanjarrige-ctrl/lyrathek:<version>` in `.env`, run
-`docker compose up -d`, and restore the backup in the Admin tab if needed.
+`docker compose up -d`, and restore the backup in the Admin page if needed.
 
 **Build the image yourself:** `docker compose up -d --build`.
 
@@ -171,16 +171,17 @@ new version starts for the first time. yt-dlp updates itself every day.
 
 ## Listening
 
-The site's Listen tab is a player: library, search, playlists, favourites, queue, and controls on the phone's
-lock screen. Playlists and favourites are Navidrome's own.
+The site is also a player: home, library, playlists, favourites, queue, and controls on the phone's lock
+screen. The bar at the top searches the music you have and requests what is missing; questions and arrivals are
+under “Requests”. Playlists and favourites are Navidrome's own.
 
-The Stats tab (full mode) shows top artists, songs and albums, a world map of the artists, listening hours and a
+The Statistics page (full mode) shows top artists, songs and albums, a world map of the artists, listening hours and a
 review of each year, whether the music was played on the site or in an app.
 
 To listen offline you need a Subsonic app, with the same username and password. The address to give it is
 Navidrome's (port 4533), not Lyrathek's. To listen away from home you need HTTPS or a VPN.
 
-Other people sign up with an invitation code, created in the Admin tab.
+Other people sign up with an invitation code, created in the Admin page.
 
 ## Troubleshooting
 

@@ -40,6 +40,9 @@ def card(site, user):
         enqueue(user, artists.show_artist, {**alts[k], "typo": False, "alts": others[:3]},
                 ex.get("query") or alts[k]["name"])
         return site.send(200, {"ok": True})
+    if mode == "close":
+        FEED.mark_used(user, it["id"], tr("Fermé"))
+        return site.send(200, {"ok": True})
     if mode == "title":                       # faux positif : c'était un titre
         FEED.mark_used(user, it["id"], tr("Recherche par titre"))
         enqueue(user, requests.job_text, ex.get("query") or "", True)

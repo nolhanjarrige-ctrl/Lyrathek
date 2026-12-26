@@ -1,4 +1,4 @@
-/* Le mode d'emploi « Écouter Lyrathek » : sur l'accueil, puis dans l'onglet Écouter */
+/* Le mode d'emploi « Écouter Lyrathek » : sur l'accueil, puis dans « Aide et application » */
 import { copyFrom } from "../common/clipboard.js";
 import { $, each, press } from "../common/dom.js";
 import { T } from "../common/i18n.js";

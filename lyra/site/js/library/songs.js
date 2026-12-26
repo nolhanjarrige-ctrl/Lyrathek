@@ -10,9 +10,10 @@ import { current, enqueue, playAt, playList, queue, tell, toggle } from "../play
 
 /* Les listes affichées : une ligne porte le numéro de sa liste (data-l, « q » pour la file)
    et sa place dedans (data-n). */
-let lists = [];
-export const clearLists = () => { lists = []; };
+let lists = [], from = [];                       // from : d'où vient chaque liste, voir cards.js
+export const clearLists = () => { lists = []; from = []; };
 export const listAt = l => lists[l] || [];
+export const sourceAt = l => from[l] || "";
 export const listCount = () => lists.length;
 onReset(clearLists);
 
@@ -22,9 +23,9 @@ export function drawStar(button, s) { button.classList.toggle("lit", !!s.star); 
 export const songHtml = (s, l, n) => `<div class="song" data-id="${esc(s.id)}" data-l="${l}" data-n="${n}">
   <button class="spick" data-song>${coverHtml(s.cover, 96)}<span class="tx"><b>${esc(s.title)}</b><span>${esc(s.artist)}</span></span></button>
   <span class="hint dur">${mmss(s.duration)}</span>${starHtml(s)}${l === "q" ? "" : `<button class="sbtn" data-add aria-label="${T`Ajouter à la file de lecture`}">${icon("plus")}</button>`}</div>`;
-export function songsHtml(songs) {
+export function songsHtml(songs, source = "") {
   if (!songs.length) return `<div class="hint">${T`Aucun morceau ici.`}</div>`;
-  const l = lists.push(songs) - 1;
+  const l = lists.push(songs) - 1; from[l] = source;
   return `<div class="list">${songs.map((s, n) => songHtml(s, l, n)).join("")}</div>`;
 }
 /* Met en valeur le morceau en cours */
@@ -57,7 +58,7 @@ export async function songClick(e) {
     add.innerHTML = icon("check"); setTimeout(() => add.innerHTML = icon("plus"), 1200);
   } else if (inQueue) playAt(n);
   else if (current() && current().id === s.id) toggle();
-  else playList(list, n);
+  else playList(list, n, false, sourceAt(+row.dataset.l));
   return true;
 }
 /* Un morceau montré ailleurs (Mes ajouts) */

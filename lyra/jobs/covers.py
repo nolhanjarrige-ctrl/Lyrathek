@@ -160,7 +160,7 @@ def cover_one(pid, kind, owner=None, name=None, badge=None):
             arts = _pick_art(tracks)
             if not arts:
                 return False                     # playlist vide : on attend
-            sig = hashlib.md5(json.dumps([kind, name, badge, arts]).encode()).hexdigest()
+            sig = hashlib.md5(json.dumps([playlist_cover.DESIGN, kind, name, badge, arts]).encode()).hexdigest()
             if rec and rec.get("sig") == sig:
                 return False                     # rien n'a changé
             if rec and time.time() - rec.get("ts", 0) < 86400 and rec.get("name") == name:

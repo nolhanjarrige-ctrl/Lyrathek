@@ -131,8 +131,13 @@ class Work:
 
 WORK = Work()
 # Le travail en cours : son compte, si c'est un gros lot, l'heure de fin de sa pause et le
-# message qui l'annonce
-STATE = {"current": None, "lot": False, "pause": None, "note": None}
+# message qui l'annonce, où il en est ({label, done, total}, ou None s'il ne le dit pas)
+STATE = {"current": None, "lot": False, "pause": None, "note": None, "progress": None}
+
+
+def progress(label, done, total):
+    """Un travail dit où il en est : la page « Demandes » le montre."""
+    STATE["progress"] = {"label": label, "done": done, "total": total}
 
 
 def enqueue(user, fn, *args):
@@ -150,7 +155,7 @@ def enqueue_lot(user, fn, *args):
 def run_job(job, lot):
     user, fn, args = job
     before = dict(STATE)                        # le lot qu'une demande courte interrompt
-    STATE.update(current=user, lot=lot, pause=None, note=None)
+    STATE.update(current=user, lot=lot, pause=None, note=None, progress=None)
     with i18n.speaking(lang_of(user)), pace.batch(lot):
         try:
             fn(user, *args)
@@ -199,5 +204,5 @@ def busy_info(user):
     waiting = WORK.waiting(user)
     pause = STATE["pause"] if mine else None
     return {"running": mine and not pause, "waiting": waiting,
-            "pause": pace.clock(pause) if pause else None,
+            "pause": pace.clock(pause) if pause else None, "progress": STATE["progress"] if mine else None,
             "busy": STATE["current"] is not None or WORK.waiting() > 0}

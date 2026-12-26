@@ -7,6 +7,9 @@ export function hhmm(ts) {
 }
 export const mmss = s => { s = Math.max(0, Math.floor(s || 0)); const m = Math.floor(s / 60);
   return (m >= 60 ? Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0") : m) + ":" + String(s % 60).padStart(2, "0"); };
+/* « 1 titre », « 12 titres » */
+export const titles = n => n === 1 ? T`1 titre` : T`${num(n)} titres`;
+export const albums = n => n === 1 ? T`1 album` : T`${num(n)} albums`;
 export const num = n => n.toLocaleString(LOCALE);
 export function ago(ts) {
   if (!ts) return T`jamais`;

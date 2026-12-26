@@ -12,4 +12,6 @@ export const markIcon = m => { const [n, c] = (MARKS[m] ?? MARKS[m + "\uFE0F"] ?
 export const marks = html => html.replace(markRe, (_, m) => { const i = markIcon(m); return i && i + " "; }).replace(/(\d)\uFE0F?\u20E3/g, "$1.");
 
 /* Les playlists faites par Lyrathek commencent par un émoji dans les applications, pas ici */
-export const plainName = name => String(name ?? "").replace(/^(🔁|🕰|🆕|🎲|🌍|🎄|🥂|💘|🐣|🎶|☀|🎃)\uFE0F? /u, "");
+const OURS = /^(🔁|🕰|🆕|🎲|🌍|🎄|🥂|💘|🐣|🎶|☀|🎃)\uFE0F? /u;
+export const isAuto = name => OURS.test(name ?? "");
+export const plainName = name => String(name ?? "").replace(OURS, "");

@@ -16,6 +16,12 @@ def _cand_view(c):
             "link": identify.yt_link(c)}
 
 
+def is_step(message):
+    """Une étape (« J'écoute… », pause, file d'attente) : elle ne sert que pendant le travail."""
+    first = message.split("\n")[0].strip()
+    return first.startswith(("… ", "☕", "🕒", "⏳", "⬇️")) or first.endswith("…")
+
+
 def feed_view(user):
     waiting = pending.load_pending()
     out = []
@@ -62,6 +68,8 @@ def feed_view(user):
                     "choice": choice,
                     "kind": it.get("kind", "bot"), "used": it.get("used"),
                     "artist": artist,
+                    "step": it.get("kind") == "bot" and is_step(it["text"]),
+                    "arrival": it.get("kind") == "bot" and it["text"].startswith("🎵"),
                     "buttons": btns if active else [],
                     "pid": pid if active else None})
     return out
@@ -73,7 +81,7 @@ def recent_view(user):
     out = []
     for e in lst[-30:][::-1]:
         out.append({"id": e["id"], "artist": e.get("artist"),
-                    "title": e.get("title"), "ago": history.ago(e["ts"]),
+                    "title": e.get("title"), "ts": e["ts"], "ago": history.ago(e["ts"]),
                     "name": e.get("user"), "mine": e.get("user") == user,
                     "status": arrivals.added_status(e), "sid": (TRACK.data.get(e["id"]) or {}).get("sid")})
     return out

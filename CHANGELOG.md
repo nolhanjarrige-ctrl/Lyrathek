@@ -1,3 +1,36 @@
+# 0.6.0
+
+A new interface, laid out like a music app:
+
+- A home page with large covers: shortcuts, playlists made for you, latest songs, your artists. A cover plays
+  without being opened.
+- One bar at the top of every page. It searches the music you have (“Listen”) and what you can add (“Add”). A link
+  pasted there is sent when you press Enter; a name shows the results first.
+- Your library is always on the left: favourites, playlists, artists, albums. The player stays at the bottom.
+- “Requests” gathers the questions to answer, the work in progress with its progress bar, and what arrived today.
+  The steps of the work no longer pile up there. The number of questions shows on every page.
+- My songs, Statistics, Admin, Display, Language and Help are in the menu of your icon, at the top right.
+- On a phone: Home, Search, Library and Requests at the bottom, with the player just above.
+- The Back button returns to the previous page, where you left it.
+
+Nothing to do when updating. The covers Lyrathek makes for playlists are redrawn once with its full name.
+
+Une nouvelle interface, disposée comme une application de musique :
+
+- Un accueil en grandes pochettes : raccourcis, playlists faites pour toi, derniers ajouts, tes artistes. Une
+  pochette se joue sans l'ouvrir.
+- Une seule barre en haut de chaque page. Elle cherche dans la musique déjà là (« Écouter ») et dans ce qu'on peut
+  ajouter (« Ajouter »). Un lien collé là part avec Entrée ; un nom montre d'abord les résultats.
+- Ta bibliothèque est toujours à gauche : favoris, playlists, artistes, albums. Le lecteur reste en bas.
+- « Demandes » réunit les questions à trancher, le travail en cours avec sa progression, et ce qui est arrivé
+  aujourd'hui. Les étapes du travail ne s'y empilent plus. Le nombre de questions se voit sur toutes les pages.
+- Mes ajouts, Statistiques, Admin, Affichage, Langue et Aide sont dans le menu de ton icône, en haut à droite.
+- Sur téléphone : Accueil, Rechercher, Bibliothèque et Demandes en bas, le lecteur juste au-dessus.
+- Le bouton Retour ramène à la page d'avant, là où tu l'avais laissée.
+
+Rien à faire pour la mise à jour. Les pochettes que Lyrathek dessine pour les playlists sont refaites une fois,
+avec son nom complet.
+
 # 0.5.0
 
 The whole code was reviewed and about 80 defects fixed. The main ones:

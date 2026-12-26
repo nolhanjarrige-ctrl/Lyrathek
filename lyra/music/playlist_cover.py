@@ -22,6 +22,7 @@ from ..i18n import mark, tr
 
 FONTS = Path(__file__).resolve().parent.parent / "fonts"
 SPACE = (5, 6, 15)
+DESIGN = 2                                        # à augmenter quand le dessin change : tout est redessiné
 STAR = (255, 216, 135)
 VIOLET, CYAN, MAGENTA = (139, 124, 255), (94, 230, 224), (255, 119, 194)
 BRAND = [(255, 237, 194), VIOLET, CYAN]          # dégradé du mot « Lyrathek »
@@ -182,13 +183,13 @@ def render(title, subtitle="", size=600, quality=90):
     rm = 9 * k
     d.ellipse([mx - rm, my - rm, mx + rm, my + rm], fill=STAR + (255,))
 
-    # « ✦ LYRA »
+    # « ✦ LYRATHEK »
     lab = _font("Inter-SemiBold.ttf", round(19 * k))
     sx, sy, s4 = 46 * k, 44 * k, 9 * k
     d.polygon([(sx, sy - s4), (sx + s4 * .28, sy - s4 * .28), (sx + s4, sy), (sx + s4 * .28, sy + s4 * .28),
                (sx, sy + s4), (sx - s4 * .28, sy + s4 * .28), (sx - s4, sy), (sx - s4 * .28, sy - s4 * .28)],
               fill=STAR)
-    d.text((sx + 18 * k, sy), "LYRA", font=lab, fill=STAR, anchor="lm", spacing=0)
+    d.text((sx + 18 * k, sy), "LYRATHEK", font=lab, fill=STAR, anchor="lm", spacing=0)
 
     # titre (jusqu'à 3 lignes, taille adaptée) + sous-titre
     width = S - 92 * k

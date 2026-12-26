@@ -5,7 +5,7 @@ from .. import config
 from ..i18n import tr
 from ..music import download, filing, owned, pace, pending, pipeline, spotify
 from .store import FEED
-from .work import job
+from .work import job, progress
 
 
 @job
@@ -30,7 +30,8 @@ def handle_spotify(user, kind, sid):
     ok = quarantined = owned = 0
     fails = []
     t0 = time.time()
-    for i, (artist, title) in enumerate(tracks, 1):
+    for i, (artist, title) in enumerate(tracks):
+        progress(label, i, len(tracks))
         pace.between()
         try:
             status = pipeline.process_track(user, artist, title, announce=False)
@@ -45,10 +46,6 @@ def handle_spotify(user, kind, sid):
         except Exception as e:
             fails.append((artist, title, download.fail_reason(str(e))))
             print(f"[spotify] échec « {artist} - {title} » : {e}", flush=True)
-        if len(tracks) > 1 and (i % 10 == 0 or i == len(tracks)):
-            FEED.add(user, tr("… {i}/{n}  ·  ✅ {ok}  ·  📚 {owned}  ·  ⚠️ {quarantined} à "
-                              "valider  ·  ❌ {n2}",
-                              i=i, n=len(tracks), ok=ok, owned=owned, quarantined=quarantined, n2=len(fails)))
 
     mins, secs = divmod(int(time.time() - t0), 60)
     lines = [tr("✅ {label} : {ok} rangé(s), {owned} déjà dans Lyrathek, {quarantined} en "
@@ -71,7 +68,8 @@ def take_many(user, tracks, label, again=None):
     ok, already, fails = 0, 0, []
     total = len(tracks)
     t0 = time.time()
-    for i, (c, local) in enumerate(tracks, 1):
+    for i, (c, local) in enumerate(tracks):
+        progress(label, i, total)
         pace.between()
         try:
             if owned.already_owned(c.get("artist"), c.get("title")):
@@ -86,9 +84,6 @@ def take_many(user, tracks, label, again=None):
             fails.append((c, download.fail_reason(str(e))))
             print(f"[web] échec « {c.get('artist')} - {c.get('title')} » : {e}",
                   flush=True)
-        if total > 3 and (i % 5 == 0) and i < total:
-            FEED.add(user, f"… {i}/{total}  ·  ✅ {ok}  ·  📚 {already}  ·  "
-                           f"❌ {len(fails)}")
     mins, secs = divmod(int(time.time() - t0), 60)
     lines = [tr("✅ {label} : {ok} ajouté(s), {owned} déjà dans Lyrathek, {n} échec(s) (en "
                 "{mins} min {secs} s).",

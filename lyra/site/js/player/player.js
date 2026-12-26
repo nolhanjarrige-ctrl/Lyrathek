@@ -6,7 +6,7 @@ import { onReset, onStart, session } from "../common/session.js";
 import { preview, stopPreview } from "../feed/preview.js";
 
 export const audio = new Audio(); audio.preload = "auto";
-export const queue = { list: [], i: -1, base: null, repeat: "", at: 0 };   // base : l'ordre d'origine, si mélangé
+export const queue = { list: [], i: -1, base: null, repeat: "", at: 0, source: "" };   // base : l'ordre d'origine, si mélangé ; source : voir library/cards.js
 let mp3 = false, fails = 0, counted = false;
 export const current = () => queue.list[queue.i];
 export const tell = (event, detail) => audio.dispatchEvent(new CustomEvent(event, { detail }));
@@ -18,23 +18,25 @@ export function saveQueue() {
   const place = new Map(list.map((s, k) => [s, k]));                 // base : les places de l'ordre d'origine
   try {
     localStorage.setItem("lyraQueue", JSON.stringify({ user: session.user, list, i: queue.i - from,
-      base: queue.base && queue.base.filter(s => place.has(s)).map(s => place.get(s)), repeat: queue.repeat, at: audio.currentTime || queue.at }));
+      base: queue.base && queue.base.filter(s => place.has(s)).map(s => place.get(s)), repeat: queue.repeat, source: queue.source, at: audio.currentTime || queue.at }));
   } catch (e) {}
 }
 onStart(() => {
   if (queue.list.length) return;
   try {
     const s = JSON.parse(localStorage.getItem("lyraQueue") || "null");
-    if (s && s.user === session.user && s.list[s.i]) { Object.assign(queue, { list: s.list, i: s.i, base: s.base ? s.base.map(k => s.list[k]) : null, repeat: s.repeat, at: s.at || 0 }); tell("track"); }
+    if (s && s.user === session.user && s.list[s.i]) { Object.assign(queue, { list: s.list, i: s.i, base: s.base ? s.base.map(k => s.list[k]) : null, repeat: s.repeat, at: s.at || 0, source: s.source || "" }); tell("track"); }
   } catch (e) {}
 });
 onReset(() => {
   audio.pause(); audio.removeAttribute("src"); audio.load();
-  Object.assign(queue, { list: [], i: -1, base: null, repeat: "", at: 0 });
+  Object.assign(queue, { list: [], i: -1, base: null, repeat: "", at: 0, source: "" });
   tell("track");
 });
 
-export function playList(list, i, mixed) {
+export function playList(list, i, mixed, source = "") {
+  if (!list.length) return;
+  queue.source = source;
   queue.base = null; queue.list = list.slice(); fails = 0;
   if (mixed) { queue.i = -1; shuffle(true); i = 0; }   // -1 : aucun morceau à garder en tête
   playAt(i);

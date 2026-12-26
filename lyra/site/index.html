@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>[[Lyrathek — Demandes]]</title>
+<title>Lyrathek</title>
 <meta name="theme-color" content="#121315">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="{{FILES}}/css/components.css">
 <link rel="stylesheet" href="{{FILES}}/css/login.css">
 <link rel="stylesheet" href="{{FILES}}/css/guide.css">
+<link rel="stylesheet" href="{{FILES}}/css/search.css">
 <link rel="stylesheet" href="{{FILES}}/css/feed.css">
 <link rel="stylesheet" href="{{FILES}}/css/adds.css">
 <link rel="stylesheet" href="{{FILES}}/css/library.css">
@@ -31,20 +32,6 @@
 <body>
 {{include icons.svg}}
 <div class="wrap">
-  <header id="topbar" class="hidden">
-    <div class="mark"><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="20" fill="#25272c"/><path d="M50 14l7 25 25 7-25 7-7 25-7-25-25-7 25-7z" fill="#ffd887"/></svg><span>Lyrathek</span></div>
-    <h1 id="pageTitle"></h1>
-    <div class="sp"></div>
-    <button id="menuBtn" aria-expanded="false" aria-controls="menu" aria-label="[[Réglages]]"><svg class="i" aria-hidden="true"><use href="#i-user"/></svg><span id="menuUser"></span></button>
-    <div id="menu" class="card hidden">
-      <div class="hint">[[Langue]]</div>
-      <div class="langs" role="group" aria-label="Langue / Language"><button type="button" data-lang="fr" lang="fr">Français</button><button type="button" data-lang="en" lang="en">English</button></div>
-      <div class="hint">[[Présentation]]</div>
-      <div class="langs" role="group" aria-label="[[Présentation]]"><button type="button" data-mode="simple">[[Mode simple]]</button><button type="button" data-mode="full">[[Mode complet]]</button></div>
-      <button class="btn ghost small wide" id="logout">[[Se déconnecter]]</button>
-    </div>
-  </header>
-
   <p id="offline" class="hint hidden" role="status">[[Lyrathek ne répond pas, réessaie dans un instant.]]</p>
 
   <!-- Accueil (non connecté) : présentation + inscription + connexion -->
@@ -148,80 +135,115 @@
   </section>
 
   <!-- Application -->
-  <section id="app" class="hidden">
-    <nav class="nav" aria-label="[[Menu]]">
-      <button class="tab on" data-tab="feed" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>[[Demander]]</span></button>
-      <button class="tab" data-tab="play"><svg class="i" aria-hidden="true"><use href="#i-music"/></svg><span>[[Écouter]]</span></button>
-      <button class="tab" data-tab="recent"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg><span>[[Mes ajouts]]</span></button>
-      <button class="tab" data-tab="stats" data-full><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg><span>[[Stats]]</span></button>
-      <button class="tab hidden" data-tab="admin" id="adminTab"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg><span>[[Admin]]</span></button>
-    </nav>
-
-    <div id="feedPane">
-     <div class="feedMain">
-      <div id="feed"></div>
-      <div class="composer">
-        <div id="sugg" class="sugg hidden" role="listbox" aria-label="[[Propositions]]"></div>
-        <div class="status" id="status" role="status"></div>
-        <div class="bar">
-          <textarea id="text" rows="1" placeholder="[[Titre, artiste, lien ou playlist]]" enterkeyhint="send" aria-label="[[Titre, artiste, lien ou playlist]]" aria-autocomplete="list" aria-controls="sugg"></textarea>
-          <button class="btn" id="sendBtn" aria-label="[[Envoyer]]"><svg class="i" aria-hidden="true"><use href="#i-up"/></svg></button>
-        </div>
-        <div class="tools" id="tools">
-          <button class="btn ghost" id="listenBtn" title="[[Reconnaître la musique qui passe (Shazam)]]"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg>[[Reconnaître]]</button>
-          <button class="btn ghost" id="fileBtn" data-full title="[[Reconnaître la musique d'une vidéo ou d'un audio]]"><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg>[[Extrait]]</button>
-          <button class="btn ghost hidden" id="pasteBtn" title="[[Coller le lien copié et l'envoyer]]"><svg class="i" aria-hidden="true"><use href="#i-paste"/></svg>[[Coller]]</button>
-          <button class="btn ghost" id="ownBtn" title="[[Ranger dans Lyrathek des morceaux que tu as déjà]]"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg>[[Mes fichiers]]</button>
+  <div id="app" class="hidden">
+    <header id="topbar">
+      <button class="mark" data-goto="home" aria-label="[[Lyrathek, retour à l'accueil]]"><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="20" fill="#25272c"/><path d="M50 14l7 25 25 7-25 7-7 25-7-25-25-7 25-7z" fill="#ffd887"/></svg><span>Lyrathek</span></button>
+      <div id="barTitle" aria-hidden="true"></div>
+      <div class="mid">
+        <button class="tab rnd" data-tab="home" aria-label="[[Accueil]]"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg></button>
+        <div id="searchBar">
+          <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+          <input id="text" type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="sugg" enterkeyhint="search" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="[[Cherche dans ta musique, ou demande un titre, un lien]]" aria-label="[[Cherche dans ta musique, ou demande un titre, un lien]]">
+          <button class="sbtn hidden" id="clearBtn" aria-label="[[Effacer]]"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+          <button class="sbtn" id="listenBtn" aria-label="[[Reconnaître la musique qui passe (Shazam)]]" title="[[Reconnaître la musique qui passe (Shazam)]]"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg></button>
+          <button class="sbtn" id="toolsBtn" aria-expanded="false" aria-controls="tools" aria-label="[[Envoyer un fichier ou un lien copié]]" title="[[Envoyer un fichier ou un lien copié]]"><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg></button>
+          <div id="tools" class="popup hidden">
+            <button class="mi" id="fileBtn" data-full><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg><span>[[Extrait]]<small>[[Reconnaître la musique d'une vidéo ou d'un audio]]</small></span></button>
+            <button class="mi" id="ownBtn"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg><span>[[Mes fichiers]]<small>[[Ranger dans Lyrathek des morceaux que tu as déjà]]</small></span></button>
+            <button class="mi hidden" id="pasteBtn"><svg class="i" aria-hidden="true"><use href="#i-paste"/></svg><span>[[Coller]]<small>[[Coller le lien copié et l'envoyer]]</small></span></button>
+          </div>
           <input type="file" id="own" accept=".mp3,.m4a,.flac,.ogg,.opus" multiple class="hidden">
           <input type="file" id="file" accept="audio/*,video/*" class="hidden">
+          <div id="sugg" class="popup hidden" role="listbox" aria-label="[[Propositions]]"></div>
         </div>
       </div>
-     </div>
-      <aside class="feedSide" id="feedSide" data-full>
-        <div class="card"><b>[[Derniers ajouts]]</b><div id="sideRecent" class="hint mt8">…</div>
-          <button class="link pl0" data-goto="recent">[[Tout voir dans Mes ajouts]]</button></div>
-        <div class="card"><b>[[Ce que tu peux envoyer]]</b>
-          <ul class="tips">
-            <li>[[Un <b>titre</b> ou un <b>artiste</b> (« Skillet », « Monster »)]]</li>
-            <li>[[Un <b>lien</b> YouTube, TikTok, Instagram, Spotify, Deezer, Shazam…]]</li>
-            <li>[[Un lien de <b>playlist</b> : elle arrive dans l'appli et se met à jour]]</li>
-            <li>[[Une <b>chaîne YouTube</b> à suivre]]</li>
-            <li>[[<b>Reconnaître</b> : fais écouter un son, Lyrathek trouve le titre]]</li>
-            <li>[[<b>Mes fichiers</b> : ajoute des morceaux que tu as déjà]]</li>
-          </ul></div>
-      </aside>
-    </div>
-
-    <div id="playPane" class="hidden">
-      <div id="lib">
-        <div class="libbar"><button class="sbtn hidden" id="libBack" aria-label="[[Retour]]"><svg class="i" aria-hidden="true"><use href="#i-left"/></svg></button><div class="find"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
-          <input id="libQ" type="search" placeholder="[[Chercher dans ta bibliothèque]]" aria-label="[[Chercher dans ta bibliothèque]]" autocomplete="off"></div></div>
-        <div class="libnav"><button data-lib="home">[[Accueil]]</button><button data-lib="albums">[[Albums]]</button><button data-lib="artists">[[Artistes]]</button><button data-lib="starred">[[Favoris]]</button><button id="libMix"><svg class="i" aria-hidden="true"><use href="#i-shuffle"/></svg>[[Au hasard]]</button></div>
-        <div id="libBody"></div>
+      <div class="right">
+        <button class="tab req" data-tab="feed" aria-label="[[Demandes]]"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg><span>[[Demandes]]</span><b class="count hidden"></b></button>
+        <button id="menuBtn" aria-expanded="false" aria-controls="menu" aria-label="[[Mon compte]]"></button>
+        <div id="menu" class="popup hidden">
+          <div class="who">[[Connecté : <span id="menuUser"></span>]]</div>
+          <button class="mi" data-tab="recent"><svg class="i" aria-hidden="true"><use href="#i-music"/></svg>[[Mes ajouts]]</button>
+          <button class="mi" data-tab="stats" data-full><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg>[[Statistiques]]</button>
+          <button class="mi hidden" data-tab="admin" id="adminTab"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg>[[Admin]]</button>
+          <hr>
+          <div class="set"><span>[[Affichage]]</span><div class="langs" role="group" aria-label="[[Affichage]]"><button type="button" data-mode="simple">[[Simple]]</button><button type="button" data-mode="full">[[Complet]]</button></div></div>
+          <div class="set"><span>[[Langue]]</span><div class="langs" role="group" aria-label="Langue / Language"><button type="button" data-lang="fr" lang="fr">Français</button><button type="button" data-lang="en" lang="en">English</button></div></div>
+          <button class="mi" data-tab="help"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg>[[Aide et application]]</button>
+          <hr>
+          <button class="mi" id="logout"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>[[Se déconnecter]]</button>
+        </div>
       </div>
-      <details id="appGuide"><summary>[[Écouter dans une application]]</summary></details>
-    </div>
+    </header>
 
-    <div id="statsPane" class="hidden" data-full>
-      <div id="stFilters"><div class="langs" id="stPeriod" role="group" aria-label="[[Période]]"></div><div class="libnav" id="stWho"></div></div>
-      <div id="stats"></div>
-    </div>
+    <nav class="nav" aria-label="[[Menu]]">
+      <button class="tab" data-tab="home"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>[[Accueil]]</span></button>
+      <button class="tab" data-tab="search"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>[[Rechercher]]</span></button>
+      <button class="tab" data-tab="lib"><svg class="i" aria-hidden="true"><use href="#i-library"/></svg><span>[[Bibliothèque]]</span></button>
+      <button class="tab" data-tab="feed"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg><span>[[Demandes]]</span><b class="count hidden"></b></button>
+    </nav>
 
-    <div id="adminPane" class="hidden">
-      <div id="admin"></div>
-    </div>
+    <aside id="side" aria-label="[[Ma bibliothèque]]">
+      <div class="sideHead"><h2>[[Ma bibliothèque]]</h2>
+        <button class="sbtn" id="libMix" aria-label="[[Tout écouter au hasard]]" title="[[Tout écouter au hasard]]"><svg class="i" aria-hidden="true"><use href="#i-shuffle"/></svg></button>
+        <button class="sbtn" id="libAdd" aria-label="[[Ajouter de la musique]]" title="[[Ajouter de la musique]]"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button></div>
+      <div class="chips" role="group" aria-label="[[Montrer seulement]]"><button class="chip" data-chip="playlists">[[Playlists]]</button><button class="chip" data-chip="artists">[[Artistes]]</button><button class="chip" data-chip="albums">[[Albums]]</button></div>
+      <div id="sideList"></div>
+    </aside>
 
-    <div id="recentPane" class="hidden">
-      <div class="card banner hidden" id="relogin">[[<b>Reconnecte-toi une fois</b> pour que tes morceaux s'ajoutent tout seuls à ta playlist « <span class="plname"></span> » dans l'application.]]
-        <button class="btn small mt10" id="reloginBtn">[[Me reconnecter]]</button></div>
-      <p class="hint mt0 mb14" id="plhint">[[Tes morceaux arrivés s'ajoutent tout seuls à ta playlist « <span class="plname"></span> » dans l'application.]]</p>
-      <div class="rcols"><div>
-      <div class="card" id="recent"></div>
-      <p class="hint mt12 mb12" id="recentLegend">[[« Retirer » met le morceau de côté dans la corbeille (récupérable).]]</p>
+    <main id="main">
+      <div class="head"><button class="sbtn hidden" id="libBack" aria-label="[[Retour]]"><svg class="i" aria-hidden="true"><use href="#i-left"/></svg></button><h1 id="pageTitle"></h1></div>
 
-      </div><div class="rcol-side" data-full>
-      <div class="card" id="mypl"></div>
-      <div class="card" id="shortcut">
+      <div id="homePane" class="hidden"></div>
+
+      <div id="playPane" class="hidden"><div id="libBody"></div><div id="toAdd"></div></div>
+
+      <!-- Téléphone : « Rechercher », avant d'avoir écrit -->
+      <div id="searchPane" class="hidden">
+        <ul class="tips">
+          <li><svg class="i" aria-hidden="true"><use href="#i-music"/></svg><span>[[Un <b>titre</b> ou un <b>artiste</b> (« Skillet », « Monster »)]]</span></li>
+          <li><svg class="i" aria-hidden="true"><use href="#i-link"/></svg><span>[[Un <b>lien</b> YouTube, TikTok, Instagram, Spotify, Deezer, Shazam…]]</span></li>
+          <li><svg class="i" aria-hidden="true"><use href="#i-list"/></svg><span>[[Un lien de <b>playlist</b> : elle arrive dans l'appli et se met à jour]]</span></li>
+          <li><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg><span>[[Une <b>chaîne YouTube</b> à suivre]]</span></li>
+          <li><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg><span>[[Le micro : fais écouter un son, Lyrathek trouve le titre]]</span></li>
+          <li><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg><span>[[Le trombone : un extrait à reconnaître, ou des morceaux que tu as déjà]]</span></li>
+        </ul>
+      </div>
+
+      <div id="feedPane" class="hidden">
+        <div class="fmain">
+          <section id="askBox"><header><h2>[[À choisir]]</h2><span id="askN" class="hint"></span></header><div id="feed"></div></section>
+          <section id="logBox"><header><h2>[[Dernières réponses]]</h2></header><div id="log"></div></section>
+        </div>
+        <div class="fside">
+          <section id="nowBox"><header><h2>[[En cours]]</h2></header><div id="status" role="status"></div></section>
+          <section id="arrBox"><header><h2 id="arrTitle"></h2><button class="link" data-goto="recent">[[Tout voir]]</button></header><div id="arrivals"></div></section>
+        </div>
+      </div>
+
+      <div id="recentPane" class="hidden">
+        <div class="card banner hidden" id="relogin">[[<b>Reconnecte-toi une fois</b> pour que tes morceaux s'ajoutent tout seuls à ta playlist « <span class="plname"></span> » dans l'application.]]
+          <button class="btn small mt10" id="reloginBtn">[[Me reconnecter]]</button></div>
+        <p class="hint mt0 mb14" id="plhint">[[Tes morceaux arrivés s'ajoutent tout seuls à ta playlist « <span class="plname"></span> » dans l'application.]]</p>
+        <div class="rcols"><div>
+        <div class="card" id="recent"></div>
+        <p class="hint mt12 mb12" id="recentLegend">[[« Retirer » met le morceau de côté dans la corbeille (récupérable).]]</p>
+
+        </div><div class="rcol-side" data-full>
+        <div class="card" id="mypl"></div>
+        </div></div>
+      </div>
+      <div id="statsPane" class="hidden" data-full>
+        <div id="stFilters"><div class="langs" id="stPeriod" role="group" aria-label="[[Période]]"></div><div class="libnav" id="stWho"></div></div>
+        <div id="stats"></div>
+      </div>
+
+      <div id="adminPane" class="hidden">
+        <div id="admin"></div>
+      </div>
+
+      <div id="helpPane" class="hidden">
+        <div id="appGuide"><h2>[[Écouter dans une application]]</h2></div>
+        <div data-full><div class="card" id="shortcut">
         <b>[[Raccourci iPhone « Envoyer à Lyrathek »]]</b>
         <p class="hint mt6 mb10">[[Depuis YouTube, TikTok, Shazam… : <b>Partager → Envoyer à Lyrathek</b>, sans copier-coller. À créer une seule fois.]]</p>
         <button class="btn ghost small" id="keyBtn">[[Afficher la marche à suivre]]</button>
@@ -241,32 +263,33 @@
           </ol>
           <button class="link pl0" id="keyNew">[[Changer de clé (l'ancienne ne marchera plus)]]</button>
         </div>
-      </div>
       </div></div>
+      </div>
+    </main>
+
+    <!-- Lecteur : la barre ; le panneau complet est plus bas -->
+    <div id="now" role="region" aria-label="[[Lecteur]]">
+      <div class="err" id="barErr" role="alert"></div>
+      <div class="who"><button class="spick" title="[[Ouvrir le lecteur]]"><span id="nowArt"></span><span class="tx"><b data-now="title"></b><span data-now="artist"></span></span></button>
+        <button class="sbtn" data-nowstar><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg></button></div>
+      <div class="nmid">
+        <div class="nctl"><button class="sbtn wide-only" data-shuf aria-label="[[Lecture aléatoire]]"><svg class="i" aria-hidden="true"><use href="#i-shuffle"/></svg></button><button class="play wide-only" data-prev aria-label="[[Morceau précédent]]"><svg class="i f" aria-hidden="true"><use href="#i-prev"/></svg></button><button class="play" data-pp><svg class="i f" aria-hidden="true"><use href="#i-play"/></svg></button><button class="play" data-next aria-label="[[Morceau suivant]]"><svg class="i f" aria-hidden="true"><use href="#i-next"/></svg></button><button class="sbtn wide-only" data-rep></button></div>
+        <div class="nseek"><span data-t="now">0:00</span><input type="range" class="seek" min="0" max="1000" value="0" aria-label="[[Position dans le morceau]]"><span data-t="end">0:00</span></div>
+      </div>
+      <div class="nvol"><button class="sbtn" data-queue aria-label="[[File de lecture]]"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg></button><svg class="i" aria-hidden="true"><use href="#i-vol"/></svg><input type="range" class="vol-in" min="0" max="100" value="100" aria-label="[[Volume]]"></div>
+      <span id="nowProg"></span>
     </div>
-  </section>
+  </div>
 </div>
 
-<!-- Lecteur : la barre, puis le panneau complet -->
-<div id="now" class="hidden" role="region" aria-label="[[Lecteur]]">
-  <div class="err" id="barErr" role="alert"></div>
-  <div class="who"><button class="spick" title="[[Ouvrir le lecteur]]"><span id="nowArt"></span><span class="tx"><b data-now="title"></b><span data-now="artist"></span></span></button>
-    <button class="sbtn wide-only" data-nowstar><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg></button></div>
-  <div class="nmid">
-    <div class="nctl"><button class="play wide-only" data-prev aria-label="[[Morceau précédent]]"><svg class="i f" aria-hidden="true"><use href="#i-prev"/></svg></button><button class="play" data-pp><svg class="i f" aria-hidden="true"><use href="#i-play"/></svg></button><button class="play" data-next aria-label="[[Morceau suivant]]"><svg class="i f" aria-hidden="true"><use href="#i-next"/></svg></button></div>
-    <div class="nseek"><span data-t="now">0:00</span><input type="range" class="seek" min="0" max="1000" value="0" aria-label="[[Position dans le morceau]]"><span data-t="end">0:00</span></div>
-  </div>
-  <div class="nvol"><svg class="i" aria-hidden="true"><use href="#i-vol"/></svg><input type="range" class="vol-in" min="0" max="100" value="100" aria-label="[[Volume]]"><button class="sbtn" data-queue aria-label="[[File de lecture]]"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg></button></div>
-  <span id="nowProg"></span>
-</div>
 <dialog id="sheet" aria-label="[[Lecteur]]">
   <button class="sbtn" id="sheetClose" aria-label="[[Fermer]]"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
   <div id="sheetArt"></div>
   <div class="sheetTitle"><div class="tx"><b data-now="title"></b><span data-now="artist"></span></div><button class="sbtn" data-nowstar><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg></button></div>
   <input type="range" class="seek" min="0" max="1000" value="0" aria-label="[[Position dans le morceau]]">
   <div class="times hint"><span data-t="now">0:00</span><span data-t="end">0:00</span></div>
-  <div class="ctl"><button class="sbtn" id="shuf" aria-label="[[Lecture aléatoire]]"><svg class="i" aria-hidden="true"><use href="#i-shuffle"/></svg></button><button class="play" data-prev aria-label="[[Morceau précédent]]"><svg class="i f" aria-hidden="true"><use href="#i-prev"/></svg></button>
-    <button class="play big" data-pp><svg class="i f" aria-hidden="true"><use href="#i-play"/></svg></button><button class="play" data-next aria-label="[[Morceau suivant]]"><svg class="i f" aria-hidden="true"><use href="#i-next"/></svg></button><button class="sbtn" id="rep"><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg></button></div>
+  <div class="ctl"><button class="sbtn" id="shuf" data-shuf aria-label="[[Lecture aléatoire]]"><svg class="i" aria-hidden="true"><use href="#i-shuffle"/></svg></button><button class="play" data-prev aria-label="[[Morceau précédent]]"><svg class="i f" aria-hidden="true"><use href="#i-prev"/></svg></button>
+    <button class="play big" data-pp><svg class="i f" aria-hidden="true"><use href="#i-play"/></svg></button><button class="play" data-next aria-label="[[Morceau suivant]]"><svg class="i f" aria-hidden="true"><use href="#i-next"/></svg></button><button class="sbtn" id="rep" data-rep></button></div>
   <label class="vol"><svg class="i" aria-hidden="true"><use href="#i-vol"/></svg><input type="range" class="vol-in" min="0" max="100" value="100" aria-label="[[Volume]]"></label>
   <div class="err" id="nowErr"></div>
   <b>[[File de lecture]]</b>

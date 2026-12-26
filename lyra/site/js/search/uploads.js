@@ -2,8 +2,13 @@
 import { api } from "../common/api.js";
 import { $ } from "../common/dom.js";
 import { T } from "../common/i18n.js";
-import { refresh, setBusy, setSending, showWork, startPoll } from "./feed.js";
+import { popup } from "../common/popup.js";
+import { onReset } from "../common/session.js";
+import { openTab } from "../common/tabs.js";
+import { refresh, setBusy, setSending, showWork, startPoll } from "../feed/feed.js";
 
+const closeTools = popup($("#toolsBtn"), $("#tools"));
+onReset(closeTools);
 let maxMb = 200, clipMb = 25;                    // un morceau, un extrait : le serveur dit ses limites
 export function limitFiles(file, clip) { maxMb = file || maxMb; clipMb = clip || clipMb; }
 
@@ -16,7 +21,7 @@ $("#file").addEventListener("change", async () => {
   await upload(f, f.type || "application/octet-stream");
 });
 export async function upload(blob, type) {
-  showWork(T`Envoi de l'extrait…`);
+  openTab("feed"); showWork(T`Envoi de l'extrait…`);
   try { await api("/api/listen", { body: blob, raw: true, type }); setBusy(); }
   catch (err) { alert(err.message); }
   refresh(true); startPoll();
@@ -26,6 +31,7 @@ export async function upload(blob, type) {
 $("#ownBtn").addEventListener("click", () => $("#own").click());
 $("#own").addEventListener("change", async () => {
   const files = [...$("#own").files], errors = []; $("#own").value = "";
+  if (files.length) openTab("feed");
   for (const [i, f] of files.entries()) {
     setSending(T`Envoi de « ${f.name} » (${i + 1}/${files.length})…`);
     if (f.size > maxMb * 1048576) { errors.push(f.name + " : " + T`Fichier trop gros (${maxMb} Mo max).`); continue; }

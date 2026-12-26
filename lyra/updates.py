@@ -1,4 +1,4 @@
-"""Mises à jour de Lyrathek : ce que montre l'onglet Admin.
+"""Mises à jour de Lyrathek : ce que montre la page Admin.
 
 Le site n'installe rien lui-même, il n'en a pas le droit. Il écrit le réglage
 LYRA_AUTO_UPDATE, ou dépose une demande à côté du fichier de réglages. Le programme

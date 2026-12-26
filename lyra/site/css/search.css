@@ -1,0 +1,30 @@
+/* La barre de recherche et ce qu'elle propose */
+#searchBar{position:relative;flex:1;min-width:0;display:flex;align-items:center;gap:4px;height:48px;padding:0 8px 0 16px;border:2px solid transparent;border-radius:24px;background:var(--raised);color:var(--muted)}
+#searchBar:focus-within{border-color:var(--txt)}
+#text{flex:1;min-width:0;border:0;background:none;padding:10px;text-overflow:ellipsis}
+#searchBar .sbtn{width:36px;height:36px;border-radius:50%}
+#searchBar .sbtn:hover{background:#34373e}
+#tools{right:0;top:calc(100% + 6px);width:min(340px,100%);color:var(--txt)}
+#sugg{left:-2px;right:-2px;top:calc(100% + 6px);max-height:min(70dvh,640px);overflow-y:auto;color:var(--txt)}
+.cap{padding:8px 10px 6px;color:var(--muted);font-size:13px;font-weight:600}
+.row2{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:8px 10px;border:0;border-radius:8px;background:none;color:var(--txt);text-align:left;cursor:pointer}
+.row2:hover,.row2.on{background:#34373e}
+.row2 .art{width:48px;height:48px;flex:none;border-radius:6px}
+.row2 .art.round{border-radius:50%}
+.row2 .art.bare{height:32px;background:none}
+.row2 mark{background:none;color:inherit;font-weight:700}
+.go{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 14px;border:1px solid #4a4d55;border-radius:18px;font-size:14px;font-weight:600;white-space:nowrap}
+.go .i{width:16px;height:16px}
+.go.main{background:var(--txt);border-color:var(--txt);color:#16171a}
+.go.done{border-color:transparent;color:var(--muted)}
+#toAdd:empty{display:none}
+#toAdd h2{margin:28px 0 10px}
+.found{max-width:900px;margin:0 -10px}
+.tips{display:grid;gap:18px;margin:16px 0 0;padding:0;list-style:none;color:var(--muted)}
+.tips li{display:flex;gap:14px}
+.tips b{color:var(--txt);font-weight:500}
+
+@media (max-width:999px){
+  #searchBar{height:46px}
+  #sugg{left:-16px;right:-16px;border-radius:0;max-height:calc(100dvh - var(--top) - 62px - var(--nav) - var(--now));height:100dvh;background:var(--bg);box-shadow:none}
+}

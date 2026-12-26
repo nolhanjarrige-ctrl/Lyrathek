@@ -3,9 +3,10 @@ import { api } from "./common/api.js";
 import { $, each, press } from "./common/dom.js";
 import { LANG, rememberLang } from "./common/i18n.js";
 import { onReset, onStart, session } from "./common/session.js";
+import { popup } from "./common/popup.js";
 import { isTab, openTab } from "./common/tabs.js";
 import { refresh } from "./feed/feed.js";
-import { limitFiles } from "./feed/uploads.js";
+import { limitFiles } from "./search/uploads.js";
 
 each("[data-lang]", b => {
   press(b, b.dataset.lang === LANG);
@@ -18,7 +19,7 @@ each("[data-lang]", b => {
 
 function setMode(mode) {
   document.body.classList.toggle("simple", mode === "simple");
-  if (mode === "simple" && isTab("stats")) openTab("feed");     // un onglet du mode complet
+  if (mode === "simple" && isTab("stats")) openTab("home");     // une page du mode complet
   each("[data-mode]", b => press(b, b.dataset.mode === mode));
 }
 each("[data-mode]", b => b.addEventListener("click", async () => {
@@ -26,18 +27,7 @@ each("[data-mode]", b => b.addEventListener("click", async () => {
   try { await api("/api/prefs", { body: { mode: b.dataset.mode } }); } catch (err) { alert(err.message); }
 }));
 
-function showMenu(open) {
-  $("#menu").classList.toggle("hidden", !open);
-  $("#menuBtn").setAttribute("aria-expanded", open ? "true" : "false");
-}
-$("#menuBtn").addEventListener("click", e => { e.stopPropagation(); showMenu($("#menu").classList.contains("hidden")); });
-document.addEventListener("click", e => { if (!e.target.closest("#menu")) showMenu(false); });
-document.addEventListener("keydown", e => {
-  if (e.key !== "Escape" || $("#menu").classList.contains("hidden")) return;
-  if ($("#menu").contains(document.activeElement)) $("#menuBtn").focus();
-  showMenu(false);
-});
-$("#menu").addEventListener("focusout", e => { if (e.relatedTarget && !e.relatedTarget.closest("#menu,#menuBtn")) showMenu(false); });
+const closeMenu = popup($("#menuBtn"), $("#menu"));
 
 /* null si Lyrathek ne répond pas */
 export async function loadMe() {
@@ -56,9 +46,9 @@ export async function loadMe() {
   } catch (e) { return null; }
 }
 
-onStart(() => { $("#menuUser").textContent = session.user; loadMe(); });
+onStart(() => { $("#menuUser").textContent = session.user; $("#menuBtn").textContent = [...session.user][0].toUpperCase(); loadMe(); });
 onReset(() => {
-  showMenu(false); $("#menuUser").textContent = "";
+  closeMenu(); $("#menuUser").textContent = $("#menuBtn").textContent = "";
   $("#adminTab").classList.add("hidden"); $("#relogin").classList.add("hidden");
   document.body.classList.remove("simple");
 });

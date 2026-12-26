@@ -4,7 +4,7 @@ import { loadWorld } from "../common/countries.js";
 import { $, esc, keepFocus } from "../common/dom.js";
 import { T } from "../common/i18n.js";
 import { onReset } from "../common/session.js";
-import { onTab, openTab } from "../common/tabs.js";
+import { onTab } from "../common/tabs.js";
 import { openView } from "../library/library.js";
 import { playList } from "../player/player.js";
 import { filtersHtml, mapHtml, statsHtml } from "./cards.js";
@@ -41,7 +41,7 @@ $("#statsPane").addEventListener("click", async e => {
   if (d.period) { chosen.period = d.period; chosen.country = ""; loadStats(); }
   else if (d.who) { chosen.who = d.who; chosen.country = ""; loadStats(); }
   else if (d.cc) { chosen.country = chosen.country === d.cc ? "" : d.cc; keepFocus($("#stats"), () => { $("#stMap").outerHTML = mapHtml(chosen); }); }
-  else if (d.find) { openTab("play"); openView({ k: "search", q: d.find }); }
+  else if (d.find) openView({ k: "search", q: d.find });
   else {
     b.disabled = true;
     try {
@@ -60,7 +60,7 @@ function showTip(x) {
   if (!out.dataset.rest) out.dataset.rest = out.textContent;
   out.textContent = x.dataset.tip; x.classList.add("at");
 }
-$("#statsPane").addEventListener("pointerover", readTip);
+$("#statsPane").addEventListener("pointermove", readTip);      // pas « over » : défiler sous une souris immobile n'est pas montrer
 $("#statsPane").addEventListener("click", readTip);
 $("#statsPane").addEventListener("keydown", e => {
   const chart = e.target.closest(".bars,.heat"), row = chart && chart.matches(".heat") ? 24 : 1;

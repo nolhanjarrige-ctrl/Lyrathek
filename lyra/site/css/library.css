@@ -1,50 +1,121 @@
-/* Écouter : la bibliothèque */
-.libbar{display:flex;gap:8px;align-items:center}
-#libBack{margin-left:-10px}
-.find{position:relative;flex:1}
-.find .i{position:absolute;left:12px;top:13px;color:var(--muted)}
-.find input{padding-left:42px}
-.libnav{display:flex;gap:2px;margin:10px 0 20px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
+/* Bibliothèque : pochettes, listes de morceaux, accueil et panneau de gauche */
+.link{padding-inline:0}
+.libnav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
 .libnav button{flex:none;display:flex;align-items:center;gap:6px;min-height:42px;border:0;border-bottom:2px solid transparent;background:none;color:var(--muted);font-size:15px;font-weight:500;padding:0 10px;cursor:pointer;white-space:nowrap}
-.libnav button:first-child{padding-left:0}
 .libnav button.on{color:var(--txt);border-color:var(--star)}
 .libnav button:focus-visible{outline-offset:-2px}
-.libnav .i{width:18px;height:18px}
-#libBody{min-height:120px}
-#libBody h2{font-size:24px;font-weight:600;letter-spacing:-.01em;margin:0 0 4px;line-height:1.2;overflow-wrap:anywhere}
-#libBody h3{font-size:17px;font-weight:600;margin:28px 0 12px}
-#libBody h3:first-child{margin-top:0}
-.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:20px 16px}
-.tiles.line{display:flex;overflow-x:auto;padding-bottom:8px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
-.tiles.line .tile{flex:0 0 140px}
-.tile{display:block;min-width:0;text-align:left;background:none;border:0;padding:0;color:var(--txt);cursor:pointer}
-.tile .art{width:100%;aspect-ratio:1;height:auto;margin-bottom:8px;border-radius:6px}
+.tiles{display:grid;grid-template-columns:repeat(var(--c,2),minmax(0,1fr));gap:22px 14px}
+.cards1{display:grid;grid-auto-flow:column;grid-auto-columns:138px;gap:14px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px;scroll-padding:16px;scroll-snap-type:x proximity}
+.cards1>*{scroll-snap-align:start}
+.row1{margin-bottom:26px}
+:is(.row1,#feedPane section)>header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:12px}
+header>.link{font-weight:600;font-size:14px;text-decoration:none;white-space:nowrap}
+/* Une pochette, son nom, et le bouton de lecture au survol */
+.card2{position:relative;min-width:0}
+.tile{display:block;width:100%;min-width:0;text-align:left;background:none;border:0;padding:0;color:var(--txt);cursor:pointer}
+.tile .art{width:100%;aspect-ratio:1;height:auto;margin-bottom:10px;border-radius:8px}
 .tile .art .i{width:36px;height:36px}
-.tile:hover b{text-decoration:underline;text-underline-offset:3px}
-.libhead{display:flex;gap:18px;align-items:center}
-.libhead .art{width:112px;height:112px;flex:none;border-radius:6px}
-.acts2{margin:16px 0 10px}
-.song{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line);padding:6px 0}
+.card2.artist .art{border-radius:50%}
+.card2.artist .tile{text-align:center}
+.pb{display:grid;place-items:center;flex:none;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:var(--star);color:#16130a;cursor:pointer}
+.pb .i{width:20px;height:20px}
+.pb:hover{transform:scale(1.05)}
+.card2 .pb{position:absolute;right:8px;bottom:60px;box-shadow:0 6px 16px rgba(0,0,0,.45)}
+.on:is(.card2,.quick1,.line) b{color:var(--star)}
+/* Accueil */
+.quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:26px}
+.quick1{position:relative;min-width:0;border-radius:7px;background:var(--panel);overflow:hidden}
+.quick1:hover{background:var(--raised)}
+.q{display:flex;align-items:center;gap:10px;width:100%;padding:0 8px 0 0;border:0;background:none;color:var(--txt);text-align:left;cursor:pointer}
+.q .art{width:54px;height:54px;flex:none;border-radius:0}
+.q b{font-size:13.5px;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.q:focus-visible{outline-offset:-2px}
+.quick1 .pb{display:none}
+.empty{padding:20px 0;max-width:640px}
+.empty h2{font-size:24px;margin-bottom:18px}
+.empty p{display:flex;gap:14px;margin:0 0 14px;color:var(--muted)}
+.empty p .i{margin-top:2px}
+/* Ma bibliothèque */
+.sideHead{display:flex;align-items:center;gap:2px;padding:0 2px 8px 10px}
+.sideHead h2{flex:1;font-size:16px;font-weight:650}
+.chips{display:flex;gap:5px;padding:0 10px 10px;flex-wrap:wrap}
+.chip{border:0;border-radius:16px;min-height:32px;padding:0 11px;background:var(--raised);color:var(--txt);font-size:13.5px;font-weight:500;cursor:pointer}
+.chip:hover{background:#34373e}
+.chip.on{background:var(--txt);color:#16171a}
+#sideList{padding-bottom:10px}
+#sideList .hint,#sideList .err{padding:6px 10px}
+.line{border-radius:8px}
+.line:is(:hover,.on){background:var(--raised)}
+.line .spick{width:100%;padding:8px 10px;border-radius:8px}
+.line .art{width:48px;height:48px;border-radius:6px}
+.line.artist .art{border-radius:50%}
+.line.starred .art{background:linear-gradient(135deg,#3a3c43,#5d606a);color:var(--txt)}
+.line.starred .i{fill:currentColor}
+.line .spick:disabled{cursor:default;opacity:1}
+/* Une page : pochette et titre, puis les morceaux */
+.libhead{display:flex;gap:18px;align-items:center;margin-bottom:18px}
+.libhead .art{width:112px;height:112px;flex:none;border-radius:8px}
+.libhead.artist .art{border-radius:50%}
+.libhead>div{min-width:0}
+.acts2{margin:14px 0 0}
+.acts2 .btn{min-height:40px;border-radius:20px}
+.song{display:flex;align-items:center;gap:4px;border-radius:8px;padding:6px 0}
 .song.on b{color:var(--star)}
 .spick{display:flex;align-items:center;gap:12px;flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:var(--txt);cursor:pointer}
 .spick .art{width:44px;height:44px;flex:none}
 
 @media (max-width:420px){
   .song .dur{display:none}
+  .libhead{align-items:flex-start}
+  .libhead .art{width:92px;height:92px}
 }
 
-@media (max-width:460px){
-  #libMix .i{display:none}
-  .libnav{gap:0;justify-content:space-between}
-  .libnav button{padding:0 6px}
-  .libnav button:last-child{padding-right:0}
+@media (max-width:999px){
+  .card2 .pb:not(.now){display:none}
+  .chip{font-size:14.5px;padding:0 13px}
+  .sideHead{position:relative;height:0;padding:0;justify-content:flex-end;top:16px}
+  .sideHead h2{position:absolute;clip-path:inset(50%)}
+  .chips{padding-right:90px;padding-left:0;min-height:42px;align-items:center}
+  .line .spick{padding-inline:0}
+  .line:is(:hover,.on){background:none}
 }
 
-@media (min-width:1500px){
-  .tiles{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:28px 20px}
-  .tiles.line .tile{flex-basis:180px}
+@media (min-width:600px) and (max-width:999px){
+  .tiles{--c:4}
+  .quick{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 
-@media (min-width:1900px){
+@media (min-width:1000px){
+  .tiles{gap:28px 20px}
+  .cards1{grid-auto-columns:calc((100% - (var(--c) - 1)*20px)/var(--c));gap:20px;margin:0;padding:0;scroll-padding:0}
+  .row1{margin-bottom:34px}
+  .quick{gap:12px;margin-bottom:34px}
+  .q{gap:14px;padding-right:60px}
+  .q .art{width:66px;height:66px}
+  .q b{font-size:15px}
+  .quick1 .pb{display:grid;position:absolute;right:14px;top:14px;width:38px;height:38px}
+  :is(.card2,.quick1) .pb{opacity:0;transition:opacity .15s}
+  :is(.card2,.quick1):hover .pb,.pb:focus-visible,.pb.now{opacity:1!important}
+  #sideList{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#3a3c43 transparent}
+  .libhead{gap:28px;margin-bottom:26px}
+  .libhead .art{width:clamp(180px,13vw,260px);height:auto;aspect-ratio:1}
+  .libhead h1{font-size:clamp(32px,3vw,56px);margin-bottom:8px}
+  .song{padding:6px 8px;margin:0 -8px}
+  .song:hover{background:var(--panel)}
+  #libBody .list{max-width:none}
+}
+
+@container main (min-width:0){ .tiles,.cards1{--c:4} }
+@container main (min-width:900px){ .tiles,.cards1{--c:5} .quick{grid-template-columns:repeat(4,minmax(0,1fr))} }
+@container main (min-width:1200px){ .tiles,.cards1{--c:6} }
+@container main (min-width:1650px){
+  .tiles,.cards1{--c:8}
   #libBody .list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px}
+}
+/* Une recherche : ce qui est là, et ce qu'on peut ajouter à côté */
+@container main (min-width:1200px){
+  [data-lit=search] #playPane{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:48px;align-items:start}
+  [data-lit=search] #playPane .cards1{--c:5}
+  [data-lit=search] #playPane .list{display:block}
+  #toAdd h2{margin-top:0}
 }

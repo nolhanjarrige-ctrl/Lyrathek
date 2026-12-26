@@ -10,7 +10,7 @@ import pytest
 
 from lyra import config, updates
 from lyra.jobs import store
-from lyra.server import app, auth
+from lyra.server import app, auth, player_views
 
 SOUND = bytes(range(256)) * 40
 
@@ -141,3 +141,14 @@ def test_version_pas_encore_prete(ask, monkeypatch):
     assert [answer(c) for c in (200, 404, 500)] == [(200, True), (200, False), (502, None)]
     monkeypatch.setattr(updates, "latest", lambda: "0.0.1")
     assert answer(500) == (200, False)
+
+
+def test_accueil_les_artistes_ecoutes_d_abord():
+    def call(endpoint, **q):
+        album = {"id": "b1", "name": "B", "artistId": "b", "coverArt": "al-b1"}
+        return {"getPlaylists": {}, "getAlbumList2": {"albumList2": {"album": [album] if q.get("type") == "frequent" else []}},
+                "getArtists": {"artists": {"index": [{"artist": [{"id": "a", "name": "A", "albumCount": 1},
+                    {"id": "b", "name": "B", "albumCount": 1}, {"id": "c", "name": "C", "albumCount": 9}]}]}}}[endpoint]
+    got = player_views.home(call, {})
+    assert [a["id"] for a in got["artists"]] == ["b", "c", "a"] and got["playlists"] == []
+    assert [a["cover"] for a in got["artists"]] == ["al-b1", None, None]

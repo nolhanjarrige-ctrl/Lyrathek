@@ -155,7 +155,7 @@ def _invite_link(code):
 
 
 def invites_view():
-    """Codes d'invitation pour l'onglet Admin (actifs + 10 derniers utilisés)."""
+    """Codes d'invitation pour la page Admin (actifs + 10 derniers utilisés)."""
     conn = db.connect()
     try:
         rows = db.list_invites(conn)

@@ -43,7 +43,7 @@ class Refused(Exception):
 class Off(Refused):
     def __init__(self):
         super().__init__(tr("🔒 Les téléchargements ne sont pas activés. La personne qui gère Lyrathek "
-                            "peut les activer dans l'onglet Admin."))
+                            "peut les activer dans la page Admin."))
 
 
 class Stopped(Refused):

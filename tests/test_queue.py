@@ -5,6 +5,7 @@ import pytest
 
 from lyra.jobs import artists, batches, requests, work
 from lyra.music import filing, history, pace
+from lyra.server import feed_api
 
 
 @pytest.fixture
@@ -146,3 +147,22 @@ def test_la_carte_envoie_ses_titres_avec_la_demande(todo, stores):
     artists_api.card(Site(mode="album", k=0), "lea")
     assert [t["title"] for t in todo.lots[0][2][2]["tracks"]] == ["T0", "T2"]
     assert todo.short[0][2][2:] == ({"title": "Paris", "browseId": "b"}, "Zaz")
+
+
+def test_la_progression_se_voit_et_ne_remplit_pas_le_fil(todo, stores, monkeypatch):
+    seen = []
+    monkeypatch.setitem(work.STATE, "progress", None)
+    monkeypatch.setattr(pace, "between", lambda: seen.append(work.busy_info("lea")["progress"]))
+    monkeypatch.setattr(batches.owned, "already_owned", lambda artist, title: {"title": title})
+
+    def job_take_all(user, pid):
+        batches.take_many(user, [({"artist": "A", "title": str(k)}, None) for k in range(12)], "Lot")
+    work.run_job(("lea", job_take_all, ("x",)), True)
+    assert seen[0] == {"label": "Lot", "done": 0, "total": 12} and seen[-1]["done"] == 11
+    assert work.busy_info("tom")["progress"] is None and work.STATE["progress"] is None
+    assert len(stores.FEED.items("lea")) == 1                       # le bilan seulement
+
+
+def test_les_etapes_sont_reconnues():
+    assert all(map(feed_api.is_step, ("🎧 J'écoute…", "☕ Pause jusqu'à 03:12, pour…", "🕒 En file", "… 5/12 · ✅ 3")))
+    assert not any(map(feed_api.is_step, ("✅ Ajouté : A — B\nIl arrive…", "❌ Échec : refusé", "Titre")))

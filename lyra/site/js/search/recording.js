@@ -3,7 +3,7 @@ import { $ } from "../common/dom.js";
 import { T } from "../common/i18n.js";
 import { onReset } from "../common/session.js";
 import { audio } from "../player/player.js";
-import { stopPreview } from "./preview.js";
+import { stopPreview } from "../feed/preview.js";
 import { upload } from "./uploads.js";
 
 const SECONDS = 20;       // plus long = plus d'extraits à essayer si c'est bruité

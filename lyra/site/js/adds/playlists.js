@@ -32,7 +32,7 @@ function artistsHtml(list) {
       <button class="btn ghost small" data-artstop="${esc(a.id)}" data-name="${esc(a.name)}">${T`Arrêter`}</button>
     </div></div>`).join("");
   return `<div><b class="sub">${T`Artistes suivis`}</b>
-    ${rows || `<div class="hint mt4">${T`Aucun pour l'instant. Écris le nom d'un artiste dans « Demander » (ou colle le lien d'une chaîne YouTube) puis « Suivre » : ses nouveautés arriveront toutes seules.`}</div>`}</div>`;
+    ${rows || `<div class="hint mt4">${T`Aucun pour l'instant. Écris le nom d'un artiste dans la barre de recherche (ou colle le lien d'une chaîne YouTube) puis « Suivre » : ses nouveautés arriveront toutes seules.`}</div>`}</div>`;
 }
 function discoverHtml(d) {
   if (!d) return "";
@@ -59,7 +59,7 @@ export async function loadPlaylists() {
       ${rows || `<div class="hint">${T`Pas encore de playlist.`}</div>`}
       ${discoverHtml(r.discover)}
       ${artistsHtml(r.artists)}
-      <div class="hint mt10">${T`Colle un lien de playlist <b>Spotify, Deezer, YouTube, YouTube Music, Apple Music ou SoundCloud</b> dans « Demander » : je la recrée dans l'appli et je la garde à jour chaque nuit.`}</div>
+      <div class="hint mt10">${T`Colle un lien de playlist <b>Spotify, Deezer, YouTube, YouTube Music, Apple Music ou SoundCloud</b> dans la barre de recherche : je la recrée dans l'appli et je la garde à jour chaque nuit.`}</div>
       ${(r.others || []).length ? `<div><b class="sub">${T`Partagées par les autres`}</b>
         ${r.others.map(o => `<div class="hint mt4">${T`${esc(plainName(o.name))}, de ${esc(o.owner)} · ${o.count} titre(s)`}</div>`).join("")}
         <div class="hint mt4">${T`Elles sont déjà dans ton appli, rubrique playlists.`}</div></div>` : ""}`;

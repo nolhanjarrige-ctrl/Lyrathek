@@ -80,7 +80,7 @@ def wrong_address(site, path):
     if site.command == "POST":                   # lu, sinon la réponse se perd
         site.read(min(site.content_length(), 64 * 1024))
     text = tr("Cette adresse est celle du site Lyrathek. Pour l'application, utilise celle de "
-              "l'onglet Écouter : {url}", url=config.LISTEN_URL or "Navidrome")
+              "la page « Aide et application » : {url}", url=config.LISTEN_URL or "Navidrome")
     if path == "/auth/login":
         site.send(404, {"error": text})
     elif site.params().get("f", "xml").startswith("json"):

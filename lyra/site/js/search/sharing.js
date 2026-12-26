@@ -2,16 +2,16 @@
 import { $ } from "../common/dom.js";
 import { T } from "../common/i18n.js";
 import { onStart } from "../common/session.js";
-import { fillText, offerText } from "./composer.js";
+import { fillText, focusSearch, offerText } from "./bar.js";
 
 /* iPhone : pas d'entrée « Lyrathek » dans le menu Partager, on copie puis on colle ici */
 if (navigator.clipboard && navigator.clipboard.readText) $("#pasteBtn").classList.remove("hidden");
 $("#pasteBtn").addEventListener("click", async () => {
   let t = "";
   try { t = (await navigator.clipboard.readText() || "").trim(); }
-  catch (e) { $("#text").focus(); alert(T`Je n'ai pas pu lire le presse-papiers : colle le lien dans la zone de texte.`); return; }
+  catch (e) { focusSearch(); alert(T`Je n'ai pas pu lire le presse-papiers : colle le lien dans la barre de recherche.`); return; }
   if (!t) { alert(T`Rien à coller : copie d'abord un lien (Partager → Copier le lien).`); return; }
-  fillText(t, /https?:\/\//.test(t));
+  fillText(t);
 });
 
 /* Android, site installé : /partage renvoie sur /?partage=…, gardé le temps de se connecter */

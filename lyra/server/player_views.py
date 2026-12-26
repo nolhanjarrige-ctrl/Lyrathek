@@ -33,11 +33,30 @@ def _albums(call, kind, size, offset=0):
                                      "albumList2", "album")]
 
 
+def playlists(call, q):
+    return {"playlists": [{"id": p["id"], "name": p.get("name") or "?", "count": p.get("songCount") or 0,
+                           "owner": p.get("owner") or "", "cover": p.get("coverArt")}
+                          for p in _list(call("getPlaylists"), "playlists", "playlist")]}
+
+
 def home(call, q):
-    lists = [{"id": p["id"], "name": p.get("name") or "?", "count": p.get("songCount") or 0,
-              "owner": p.get("owner") or "", "cover": p.get("coverArt")}
-             for p in _list(call("getPlaylists"), "playlists", "playlist")]
-    return {"playlists": lists, "recent": _albums(call, "recent", 12), "newest": _albums(call, "newest", 24)}
+    """Ce qu'il faut pour l'accueil et la bibliothèque de gauche."""
+    recent, latest, everyone = _albums(call, "recent", 12), _albums(call, "newest", 24), artists(call, q)["artists"]
+    # Les artistes les plus écoutés, puis ceux qui ont le plus d'albums
+    played = recent + _albums(call, "frequent", 24)
+    heard = [a["artistId"] for a in played]
+    rank = {aid: heard.index(aid) for aid in heard}
+    top = sorted(everyone, key=lambda a: (rank.get(a["id"], len(heard)), -a["albums"]))[:12]
+    # Navidrome n'a pas de photo de tous les artistes : la pochette d'un de leurs albums, à défaut
+    covers = {a["artistId"]: a["cover"] for a in latest + played if a["cover"]}
+    top = [{**a, "cover": a["cover"] or covers.get(a["id"])} for a in top]
+    return {**playlists(call, q), "recent": recent, "newest": latest, "artists": top}
+
+
+def newest(call, q):
+    offset = max(0, int(q.get("offset") or 0))
+    got = _albums(call, "newest", PAGE, offset)
+    return {"albums": got, "next": offset + PAGE if len(got) == PAGE else None}
 
 
 def albums(call, q):
@@ -91,9 +110,9 @@ def one(call, q):
     return {"songs": [song(call("getSong", id=q["id"])["song"])]}
 
 
-VIEWS = {"home": home, "albums": albums, "artists": artists, "album": album, "artist": artist,
-         "artist-songs": artist_songs, "playlist": playlist, "starred": starred, "random": random,
-         "search": search, "song": one}
+VIEWS = {"home": home, "playlists": playlists, "newest": newest, "albums": albums, "artists": artists,
+         "album": album, "artist": artist, "artist-songs": artist_songs, "playlist": playlist,
+         "starred": starred, "random": random, "search": search, "song": one}
 
 
 def star(call, song_id, on):

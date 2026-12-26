@@ -14,7 +14,7 @@ A folder may call the ones on its right, never the ones on its left. `tests/test
 
 ## The path of a request
 
-1. The page (`site/js/feed/composer.js`) sends the text to `POST /api/send`.
+1. The page (`site/js/search/bar.js`) sends the text to `POST /api/send`.
 2. `server/app.py` finds the address in `server/routes.py`, checks who is asking, and calls the function.
 3. That function puts a job in the queue (`jobs/work.py`) and answers at once.
 4. The worker runs the job (`jobs/requests.py`), which calls `music/pipeline.py`: identify, download, check,

@@ -18,13 +18,13 @@ On écrit un titre, on colle un lien ou on fait écouter un son. Lyrathek identi
 télécharge, écrit ses tags et sa pochette, le range dans `Artiste/Album/` et prévient Navidrome.
 Quand Lyrathek n'est pas sûr, il demande : rien n'entre dans la bibliothèque sans accord.
 
-Chaque compte choisit sa langue et sa présentation : le mode simple ne montre que Demander, Mes
-ajouts et Écouter. On peut aussi envoyer ses propres fichiers (MP3, M4A, FLAC, OGG, OPUS).
+Chaque compte choisit sa langue et sa présentation : le mode simple cache les statistiques
+et les réglages avancés. On peut aussi envoyer ses propres fichiers (MP3, M4A, FLAC, OGG, OPUS).
 
 ## Téléchargements
 
 Ils sont coupés au départ. L'administrateur lit un avertissement puis les active lui-même, pendant
-l'installation ou dans l'onglet Admin. Sans eux, Lyrathek range les fichiers envoyés et garde les
+l'installation ou dans la page Admin. Sans eux, Lyrathek range les fichiers envoyés et garde les
 comptes, les playlists et l'écoute.
 
 Lyrathek est prévu pour un usage personnel. Vous êtes responsable de ce que vous téléchargez. Lyrathek va
@@ -87,7 +87,7 @@ Une mise à jour arrête le site quelques instants. Si elle est coupée (courant
 `lyra update`, ou attendre la nuit : elle est finie, ou annulée. Après un passage à une nouvelle version de
 Debian, qui change Python, `lyra update` reconstruit Lyrathek.
 
-**Mises à jour automatiques :** coupées au départ, elles s'activent dans l'onglet Admin. Chaque nuit,
+**Mises à jour automatiques :** coupées au départ, elles s'activent dans la page Admin. Chaque nuit,
 Lyrathek demande à GitHub s'il y a une nouvelle version, vérifie son empreinte et l'installe. Les données
 sont sauvegardées avant, et l'ancienne version revient si la nouvelle ne démarre pas. Celle-là n'est
 alors plus proposée d'office. Activer ce réglage, c'est faire confiance aux versions publiées ici.
@@ -146,11 +146,11 @@ maintenant : un seul `docker compose up -d` sans le `-f` couperait HTTPS.
 `restore`, `invites`. Les autres du tableau plus haut sont pour Proxmox et Debian ; ici, c'est
 `docker compose ps`, `docker compose logs lyra` et `docker compose restart lyra`.
 
-YouTube refuse souvent les serveurs loués. L'assistant et l'onglet Admin testent les
+YouTube refuse souvent les serveurs loués. L'assistant et la page Admin testent les
 téléchargements ; le reste de Lyrathek marche sans eux.
 
 **Mettre à jour tout seul :** ajouter `compose.maj-auto.yaml` à `COMPOSE_FILE` dans `.env`, lancer
-`docker compose up -d`, puis activer les mises à jour dans l'onglet Admin :
+`docker compose up -d`, puis activer les mises à jour dans la page Admin :
 
 ```sh
 COMPOSE_FILE=compose.yaml:compose.maj-auto.yaml                      # ou, avec HTTPS :
@@ -165,7 +165,7 @@ construite sur place n'est pas remplacée). Navidrome et les fichiers `compose` 
 sauvegardées avant le premier démarrage de la nouvelle version. yt-dlp se met à jour seul chaque jour.
 
 **Revenir en arrière :** mettre `LYRA_IMAGE=ghcr.io/nolhanjarrige-ctrl/lyrathek:<version>` dans `.env`,
-`docker compose up -d`, et au besoin restaurer la sauvegarde dans l'onglet Admin.
+`docker compose up -d`, et au besoin restaurer la sauvegarde dans la page Admin.
 
 **Construire l'image soi-même :** `docker compose up -d --build`.
 
@@ -173,10 +173,11 @@ sauvegardées avant le premier démarrage de la nouvelle version. yt-dlp se met 
 
 ## Écouter
 
-L'onglet Écouter du site est un lecteur : bibliothèque, recherche, playlists, favoris, file de lecture, et
-commandes sur l'écran verrouillé du téléphone. Playlists et favoris sont ceux de Navidrome.
+Le site est aussi un lecteur : accueil, bibliothèque, playlists, favoris, file de lecture, et commandes sur
+l'écran verrouillé du téléphone. La barre du haut cherche dans la musique déjà là et demande celle qui manque ;
+les questions et les arrivées sont dans « Demandes ». Playlists et favoris sont ceux de Navidrome.
 
-L'onglet Stats (mode complet) montre les artistes, morceaux et albums les plus écoutés, une carte du monde des
+La page Statistiques (mode complet) montre les artistes, morceaux et albums les plus écoutés, une carte du monde des
 artistes, les heures d'écoute et le bilan de chaque année, que la musique ait été jouée sur le site ou dans une
 application.
 
@@ -184,7 +185,7 @@ Pour écouter sans réseau, il faut une application Subsonic, avec le même iden
 passe. L'adresse à lui donner est celle de Navidrome (port 4533), pas celle de Lyrathek. Pour écouter hors
 de chez soi, il faut un accès HTTPS ou un VPN.
 
-Les autres personnes s'inscrivent avec un code d'invitation, créé dans l'onglet Admin.
+Les autres personnes s'inscrivent avec un code d'invitation, créé dans la page Admin.
 
 ## En cas de problème
 

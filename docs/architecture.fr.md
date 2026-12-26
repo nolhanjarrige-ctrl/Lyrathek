@@ -15,7 +15,7 @@ Un dossier peut appeler ceux à sa droite, jamais ceux à sa gauche. `tests/test
 
 ## Le trajet d'une demande
 
-1. La page (`site/js/feed/composer.js`) envoie le texte à `POST /api/send`.
+1. La page (`site/js/search/bar.js`) envoie le texte à `POST /api/send`.
 2. `server/app.py` trouve l'adresse dans `server/routes.py`, vérifie qui demande, et appelle la fonction.
 3. Cette fonction met un travail dans la file (`jobs/work.py`) et répond tout de suite.
 4. Le travail est fait (`jobs/requests.py`) avec `music/pipeline.py` : identifier, télécharger, vérifier, taguer,

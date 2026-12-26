@@ -6,7 +6,7 @@ import { onReset, onStart, resetSession, startSession } from "../common/session.
 let signupOpen = false;
 export function showLogin(tab, signup = signupOpen) {
   signupOpen = signup;
-  $("#app").classList.add("hidden"); $("#topbar").classList.add("hidden");
+  $("#app").classList.add("hidden");
   $("#login").classList.remove("hidden");
   showForm(tab);
 }
@@ -20,9 +20,9 @@ each("[data-auth]", b => b.addEventListener("click", () => showForm(b.dataset.au
 
 onStart(() => {
   $("#login").classList.add("hidden");
-  $("#app").classList.remove("hidden"); $("#topbar").classList.remove("hidden");
+  $("#app").classList.remove("hidden");
   // le code d'invitation n'a plus rien à faire dans l'adresse
-  if (location.search) history.replaceState(null, "", location.pathname);
+  if (location.search) history.replaceState(history.state, "", location.pathname);
 });
 onReset(() => {
   $("#loginForm").reset(); $("#signupForm").reset();

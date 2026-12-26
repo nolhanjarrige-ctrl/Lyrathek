@@ -82,7 +82,7 @@ def play(base, scenario, **env):
     assert got.returncode == 0, got.stderr
 
 
-@pytest.mark.parametrize("scenario", ["connexion", "onglets", "lecture", "bibliotheque", "simple", "depart",
+@pytest.mark.parametrize("scenario", ["connexion", "onglets", "lecture", "bibliotheque", "recherche", "telephone", "simple", "depart",
                                       "largeurs", "version", "melange", "envoi", "fil", "erreurs", "barre", "clavier",
                                       "graphiques", "etroit", "panne"])
 def test_site(site, scenario):

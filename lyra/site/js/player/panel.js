@@ -34,23 +34,26 @@ function drawPlay() {
 function drawNow() {
   const s = current();
   document.body.classList.toggle("music", !!s);
-  $("#now").classList.toggle("hidden", !s);
-  if (!s) { drawPlay(); return; }
+  drawModes(); each("[data-pp],[data-next],[data-prev],[data-nowstar],#now .seek", x => { x.disabled = !s; });
+  if (!s) { $("#nowArt").innerHTML = coverHtml(); $("#now [data-now=title]").textContent = T`Rien en lecture`; drawPlay(); return; }
   $("#nowArt").innerHTML = coverHtml(s.cover, 96); $("#sheetArt").innerHTML = coverHtml(s.cover, 600);
   each("[data-now=title]", x => x.textContent = s.title);
   each("[data-now=artist]", x => x.textContent = s.artist);
   drawStars(s); drawTimes(); drawPlay();
   showTime(queue.at, s.duration);
   $("#nowProg").style.width = (s.duration ? queue.at / s.duration * 100 : 0) + "%";
-  $("#shuf").setAttribute("aria-pressed", queue.base ? "true" : "false");
-  $("#rep").setAttribute("aria-pressed", queue.repeat ? "true" : "false");
-  $("#rep").innerHTML = icon(queue.repeat === "one" ? "one" : "repeat");
-  $("#rep").setAttribute("aria-label", queue.repeat === "one" ? T`Répéter ce morceau` : queue.repeat ? T`Répéter la liste` : T`Ne pas répéter`);
   if ($("#sheet").open) drawQueue();
   if (navigator.mediaSession && window.MediaMetadata) {
     navigator.mediaSession.metadata = new MediaMetadata({ title: s.title, artist: s.artist, album: s.album,
       artwork: s.cover ? [{ src: location.origin + coverUrl(s.cover, 300), sizes: "300x300" }] : [] });
   }
+}
+function drawModes() {
+  each("[data-shuf]", b => b.setAttribute("aria-pressed", String(!!queue.base)));
+  each("[data-rep]", b => {
+    b.setAttribute("aria-pressed", String(!!queue.repeat)); b.innerHTML = icon(queue.repeat === "one" ? "one" : "repeat");
+    b.setAttribute("aria-label", queue.repeat === "one" ? T`Répéter ce morceau` : queue.repeat ? T`Répéter la liste` : T`Ne pas répéter`);
+  });
 }
 const drawStars = s => each("[data-nowstar]", b => drawStar(b, s));
 function drawQueue() {
@@ -79,12 +82,13 @@ onReset(() => {
   togglePanel(false); showProblem(""); dragging = false;
   $("#nowArt").innerHTML = $("#sheetArt").innerHTML = $("#queue").innerHTML = "";
   each("[data-now]", x => x.textContent = "");
+  drawNow();
   if (navigator.mediaSession) navigator.mediaSession.metadata = null;
 });
 
 /* Les boutons */
 $("#now").addEventListener("click", e => {
-  if (!e.target.isConnected) return;                            // une icône remplacée par ce même clic
+  if (!e.target.isConnected || !current()) return;                            // une icône remplacée par ce même clic
   if (e.target.closest("[data-queue],.spick") || !e.target.closest("button,input,.nmid,.nvol")) togglePanel(true);
 });
 $("#sheet").addEventListener("click", e => { if (e.target === $("#sheet")) togglePanel(false); });
@@ -92,8 +96,8 @@ $("#sheetClose").addEventListener("click", () => togglePanel(false));
 each("[data-pp]", b => b.addEventListener("click", toggle));
 each("[data-next]", b => b.addEventListener("click", () => next(false)));
 each("[data-prev]", b => b.addEventListener("click", prev));
-$("#shuf").addEventListener("click", () => { shuffle(!queue.base); drawNow(); saveQueue(); });
-$("#rep").addEventListener("click", () => { queue.repeat = { "": "all", all: "one", one: "" }[queue.repeat]; drawNow(); saveQueue(); });
+each("[data-shuf]", b => b.addEventListener("click", () => { if (current()) { shuffle(!queue.base); drawNow(); saveQueue(); } }));
+each("[data-rep]", b => b.addEventListener("click", () => { queue.repeat = { "": "all", all: "one", one: "" }[queue.repeat]; drawNow(); saveQueue(); }));
 each("[data-nowstar]", b => b.addEventListener("click", () => setStar(current(), !current().star)));
 $("#queue").addEventListener("click", songClick);
 each(".seek", x => {
@@ -113,7 +117,7 @@ function volume(v) { audio.volume = v / 100; each(".vol-in", x => { x.value = v;
 each(".vol-in", x => x.addEventListener("input", () => { volume(x.value); try { localStorage.setItem("lyraVol", x.value); } catch (e) {} }));
 let vol0 = 100; try { vol0 = localStorage.getItem("lyraVol") ?? 100; } catch (e) {}
 volume(vol0);
-drawPlay();
+drawNow();
 document.addEventListener("keydown", e => {
   if (e.key !== " " || !current() || e.target.closest("input,textarea,select,button,a,summary")) return;
   e.preventDefault(); toggle();

@@ -8,7 +8,7 @@ from ..music import history, matching, pace, pipeline, playlist_sources
 from ..music.matching import track_key
 from . import user_library
 from .store import FEED, FOLLOW, TOKENS, TRACK
-from .work import job
+from .work import job, progress
 
 
 def _norm_tracks(items):
@@ -65,7 +65,8 @@ def download_missing(user, tracks, f, budget, label):
     fails = []
     if not config.DOWNLOADS:
         return ok, quarantined, fails
-    for i, (a, t) in enumerate(tracks[:budget], 1):
+    for i, (a, t) in enumerate(tracks[:budget]):
+        progress(label, i, min(len(tracks), budget))
         pace.between()
         t0 = time.time()
         f.setdefault("tried", {})[track_key(a, t)] = int(t0)
@@ -94,9 +95,6 @@ def download_missing(user, tracks, f, budget, label):
         except Exception as ex:
             fails.append(f"{a} – {t}" if a else t)
             print(f"[playlists] échec « {a} - {t} » : {ex}", flush=True)
-        if i % 10 == 0 and i < min(len(tracks), budget):
-            FEED.add(user, tr("… {label} : {i}/{n} téléchargés",
-                              label=label, i=i, n=min(len(tracks), budget)))
     return ok, quarantined, fails
 
 

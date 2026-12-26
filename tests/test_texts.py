@@ -55,7 +55,7 @@ def test_pages_sans_emoji():
     for path, text in files.items():
         for line in text.splitlines():
             if re.search("[\u2600-\u27bf\u2b00-\u2bff\U0001f000-\U0001faff]", line):
-                assert path.name == "icons.js" and re.match(r'(export )?const (MARKS|plainName) =|  "', line), line
+                assert path.name == "icons.js" and re.match(r'(export )?const (MARKS|OURS) =|  "', line), line
 
 
 def test_icones_presentes():
