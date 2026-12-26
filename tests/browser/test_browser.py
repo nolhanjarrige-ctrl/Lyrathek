@@ -49,7 +49,8 @@ def lyra(tmp_path_factory):
         env = {k: v for k, v in os.environ.items() if not k.startswith("LYRA_")}
         env |= {"LYRA_CONFIG": str(box / "lyra.env"), "LYRA_DATA_DIR": str(box / "data"),
                 "LYRA_MUSIC_DIR": str(box / "music"), "LYRA_BIND": "127.0.0.1", "LYRA_PORT": str(port),
-                "LYRA_ARTIST_COUNTRIES": "0", "LYRA_SHAZAM_FIRST": "0", "no_proxy": "127.0.0.1", **settings}
+                "LYRA_ARTIST_COUNTRIES": "0", "LYRA_SHAZAM_FIRST": "0", "no_proxy": "127.0.0.1", **settings,
+                "PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}"}       # yt-dlp
         with (box / "journal").open("w") as log:
             p = subprocess.Popen([sys.executable, "-m", "lyra"], cwd=ROOT, env=env, stdout=log, stderr=log)
         running.append(p)

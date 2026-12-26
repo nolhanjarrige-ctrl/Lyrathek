@@ -12,7 +12,7 @@ You need Python 3.11 or newer and `ffmpeg`. No Navidrome, no Docker, nothing to 
 ```sh
 git clone https://github.com/nolhanjarrige-ctrl/Lyrathek.git && cd Lyrathek
 python3 -m venv venv
-venv/bin/pip install -r requirements.txt pytest ruff
+venv/bin/pip install -r requirements.txt -r requirements-ytdlp.txt pytest ruff
 venv/bin/python dev.py
 ```
 

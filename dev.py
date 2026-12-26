@@ -32,6 +32,7 @@ def main():
            "LYRA_MUSIC_DIR": str(box / "music"), "LYRA_BIND": "127.0.0.1", "LYRA_PORT": port,
            "LYRA_NAVIDROME_URL": url, "LYRA_NAVIDROME_USER": "ana", "LYRA_NAVIDROME_PASSWORD": "motdepasse-ana",
            "LYRA_LISTEN_URL": "http://localhost:4533", "LYRA_DEV": "1", **os.environ}
+    env["PATH"] = f"{Path(sys.executable).parent}{os.pathsep}{env.get('PATH', '')}"      # yt-dlp, à côté de ce Python
     print(__doc__, flush=True)
     seen, site = {}, None
     try:
