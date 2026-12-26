@@ -1,0 +1,38 @@
+/* Envoyer des fichiers : un extrait à reconnaître, ou des morceaux déjà à soi */
+import { api } from "../common/api.js";
+import { $ } from "../common/dom.js";
+import { T } from "../common/i18n.js";
+import { refresh, setBusy, setSending, startPoll } from "./feed.js";
+
+let maxMb = 200;
+export const limitFiles = mb => { maxMb = mb; };
+
+/* Un extrait (vidéo ou audio du téléphone, ou micro) */
+$("#fileBtn").addEventListener("click", () => $("#file").click());
+$("#file").addEventListener("change", async () => {
+  const f = $("#file").files[0]; $("#file").value = "";
+  if (!f) return;
+  if (f.size > 25 * 1024 * 1024) { alert(T`Fichier trop gros (25 Mo max). Coupe un extrait plus court.`); return; }
+  await upload(f, f.type || "application/octet-stream");
+});
+export async function upload(blob, type) {
+  $("#status").innerHTML = `<span class="dot"></span> ${T`Envoi de l'extrait…`}`;
+  try { await api("/api/listen", { body: blob, raw: true, type }); setBusy(); }
+  catch (err) { alert(err.message); }
+  refresh(true); startPoll();
+}
+
+/* Mes fichiers, rangés dans Lyrathek */
+$("#ownBtn").addEventListener("click", () => $("#own").click());
+$("#own").addEventListener("change", async () => {
+  const files = [...$("#own").files], errors = []; $("#own").value = "";
+  for (const [i, f] of files.entries()) {
+    setSending(T`Envoi de « ${f.name} » (${i + 1}/${files.length})…`);
+    if (f.size > maxMb * 1048576) { errors.push(f.name + " : " + T`Fichier trop gros (${maxMb} Mo max).`); continue; }
+    try { await api("/api/upload?name=" + encodeURIComponent(f.name), { body: f, raw: true }); }
+    catch (err) { errors.push(f.name + " : " + err.message); }
+  }
+  setSending(""); setBusy();
+  if (errors.length) alert(errors.join("\n"));
+  refresh(true); startPoll();
+});

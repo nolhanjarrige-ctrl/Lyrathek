@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="{{LANG}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>[[Installer Lyrathek]]</title>
+<meta name="theme-color" content="#121315">
+<link rel="icon" href="/icon.svg">
+{{include recover.html}}
+<link rel="stylesheet" href="{{FILES}}/css/fonts.css">
+<link rel="stylesheet" href="{{FILES}}/css/tokens.css">
+<link rel="stylesheet" href="{{FILES}}/css/setup.css">
+<link rel="stylesheet" href="{{FILES}}/css/utilities.css"></head>
+<body>
+<div class="wrap">
+  <header>
+    <svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="20" fill="#25272c"/><path d="M50 14l7 25 25 7-25 7-7 25-7-25-25-7 25-7z" fill="#ffd887"/></svg>
+    <h1>[[Installer Lyrathek]]</h1>
+  </header>
+  <ol class="steps" id="dots" aria-hidden="true"></ol>
+  <form class="card" id="form" autocomplete="off">
+
+    <section data-step="code">
+      <h2>[[Code de démarrage]]</h2>
+      <p class="hint">[[Il prouve que ce serveur est à toi. Il est affiché à la fin de l'installation et dans le journal de Lyrathek.]]</p>
+      <label class="f" for="code">[[Code de démarrage]]</label>
+      <input type="text" id="code" autocapitalize="none" autocorrect="off" spellcheck="false">
+    </section>
+
+    <section data-step="lang" class="hidden">
+      <h2>[[Bienvenue]]</h2>
+      <p class="hint">[[Quelques questions, et Lyrathek est prêt. Quelle langue préfères-tu ? Chaque personne pourra changer la sienne.]]</p>
+      <label class="opt"><input type="radio" name="lang" value="fr"><span><b lang="fr">Français</b></span></label>
+      <label class="opt"><input type="radio" name="lang" value="en"><span><b lang="en">English</b></span></label>
+    </section>
+
+    <section data-step="account" class="hidden">
+      <h2>[[Le compte administrateur]]</h2>
+      <p class="hint">[[Lyrathek travaille avec Navidrome, qui lit la musique et la joue dans les applications.]]</p>
+      <label class="opt" id="optNew"><input type="radio" name="kind" value="included"><span><b>[[Navidrome inclus]]</b><span>[[Installé avec Lyrathek. C'est le plus simple.]]</span></span></label>
+      <label class="opt"><input type="radio" name="kind" value="existing"><span><b>[[J'ai déjà un Navidrome]]</b><span>[[Lyrathek s'y branche. Tes comptes et tes morceaux ne changent pas.]]</span></span></label>
+      <div data-kind="existing">
+        <label class="f" for="url">[[Adresse de Navidrome, vue depuis ce serveur]]</label>
+        <input type="url" id="url" placeholder="http://192.0.2.10:4533">
+        <p class="hint mt14 mb0">[[Donne un compte administrateur de ce Navidrome. Lyrathek garde son mot de passe dans son fichier de réglages, lisible par lui seul.]]</p>
+      </div>
+      <p class="hint mt14 mb0" data-kind="included">[[Crée ton compte. Il servira sur ce site et dans l'application de musique.]]</p>
+      <label class="f" for="user">[[Identifiant]]</label>
+      <input type="text" id="user" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
+      <label class="f" for="pw">[[Mot de passe]]</label>
+      <input type="password" id="pw" autocomplete="new-password">
+      <div data-kind="included">
+        <label class="f" for="pw2">[[Le même mot de passe, encore une fois]]</label>
+        <input type="password" id="pw2" autocomplete="new-password">
+      </div>
+    </section>
+
+    <section data-step="music" class="hidden">
+      <h2>[[Le dossier de musique]]</h2>
+      <p class="hint">[[C'est là que Lyrathek range les morceaux. Navidrome doit lire ce même dossier.]]</p>
+      <label class="f" for="music">[[Chemin du dossier sur ce serveur]]</label>
+      <input type="text" id="music" autocapitalize="none" autocorrect="off" spellcheck="false">
+      <p class="hint mt10 mb0">[[Garde la valeur proposée si tu n'as pas de raison d'en changer. Un disque ou un NAS doit déjà être branché au serveur.]]</p>
+      <label class="opt hidden mt14" id="sureBox"><input type="checkbox" id="sure"><span><b>[[J'ai compris, je garde ce dossier]]</b></span></label>
+    </section>
+
+    <section data-step="downloads" class="hidden">
+      <h2>[[Les téléchargements]]</h2>
+      <div class="box">
+        <p><b>[[À lire avant d'activer]]</b></p>
+        <p>[[Lyrathek peut chercher sur Internet les morceaux demandés et les télécharger, pour un usage personnel. Le droit d'auteur et les conditions des sites s'appliquent, et ils changent selon les pays.]]</p>
+        <p>[[Tu es responsable de ce que ton serveur télécharge et des personnes que tu invites.]]</p>
+        <p id="limits"></p>
+      </div>
+      <label class="opt"><input type="checkbox" id="dl"><span><b>[[J'ai lu et j'active les téléchargements]]</b><span>[[Tu peux changer d'avis à tout moment dans l'onglet Admin.]]</span></span></label>
+      <p class="hint">[[Sans téléchargement, Lyrathek range les fichiers que tu lui envoies et garde les comptes, les playlists et l'écoute.]]</p>
+      <button type="button" class="btn ghost" id="test">[[Tester les téléchargements]]</button>
+      <div class="res" id="testRes" role="status"></div>
+    </section>
+
+    <section data-step="look" class="hidden">
+      <h2>[[La présentation]]</h2>
+      <label class="opt"><input type="radio" name="mode" value="simple"><span><b>[[Mode simple]]</b><span>[[Demander, Mes ajouts et Écouter, rien de plus.]]</span></span></label>
+      <label class="opt"><input type="radio" name="mode" value="full"><span><b>[[Mode complet]]</b><span>[[Avec les playlists suivies, les artistes suivis et les découvertes.]]</span></span></label>
+      <p class="hint">[[C'est le réglage de départ. Chaque personne peut en changer.]]</p>
+      <label class="f" for="listen">[[Adresse de Navidrome pour les applications (facultatif)]]</label>
+      <input type="url" id="listen" placeholder="https://">
+      <p class="hint mt8 mb0">[[L'adresse à taper dans l'application du téléphone. Elle est montrée aux personnes que tu invites.]]</p>
+    </section>
+
+    <section data-step="end" class="hidden">
+      <h2>[[C'est prêt]]</h2>
+      <p class="hint" id="endText" role="status">[[Lyrathek redémarre avec tes réglages. Cette page s'ouvrira toute seule.]]</p>
+      <a class="btn hidden" id="open" href="/">[[Ouvrir Lyrathek]]</a>
+    </section>
+
+    <div class="err" id="err" role="alert"></div>
+    <div class="nav" id="nav">
+      <button type="button" class="btn ghost" id="back">[[Retour]]</button>
+      <button type="submit" class="btn" id="next">[[Continuer]]</button>
+    </div>
+  </form>
+</div>
+<script type="application/json" id="texts">{{TEXTS}}</script>
+<script type="module" src="{{FILES}}/js/setup/setup.js"></script>
+</body>
+</html>

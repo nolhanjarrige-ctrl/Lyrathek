@@ -5,8 +5,9 @@ la traduction : {"texte français": "texte traduit"}. Un texte absent du fichier
 s'affiche en français ; les tests vérifient qu'il n'en manque aucun.
 
   - en Python : tr("Bonjour {nom}", nom=x) ;
-  - dans les pages HTML : [[texte]], remplacé avant l'envoi ;
-  - dans leur JavaScript : T`Bonjour ${x}`, dont la clé est « Bonjour {0} ».
+  - dans les pages HTML (site/*.html) : [[texte]], remplacé avant l'envoi ;
+  - dans leur JavaScript (site/js/) : T`Bonjour ${x}`, dont la clé est « Bonjour {0} » ;
+    les traductions arrivent dans la page, à la place de {{TEXTS}}.
 
 La langue est propre à chaque fil d'exécution : une requête du site ou un
 travail de la file parle celle de la personne concernée.
@@ -64,10 +65,10 @@ def key_of(text):
 def page(text):
     """Une page HTML dans la langue en cours, avec les textes de son JavaScript."""
     texts = _TEXTS.get(lang(), {})
-    head, script, code = text.partition("<script>")       # [[…]] : du JavaScript, après
+    head, script, code = text.partition("<script>")       # après, [[…]] serait du JavaScript
     head = _MARK.sub(lambda m: texts.get(key_of(m[1]), key_of(m[1])), head)
-    data = json.dumps(texts, ensure_ascii=False).replace("</", "<\\/")
-    return head.replace("{{LANG}}", lang()) + script + code.replace("{{TEXTS}}", data)
+    data = json.dumps(texts, ensure_ascii=False).replace("<", "\\u003c")     # reste dans sa balise
+    return (head.replace("{{LANG}}", lang()) + script + code).replace("{{TEXTS}}", data)
 
 
 def from_header(value):

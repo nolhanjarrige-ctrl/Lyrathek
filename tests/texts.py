@@ -1,4 +1,4 @@
-"""Relève tous les textes à traduire : tr() et mark() en Python, [[…]] et T`…` dans les pages."""
+"""Relève tous les textes à traduire : tr() et mark() en Python, [[…]] dans les pages, T`…` dans leurs modules."""
 import ast
 import re
 from pathlib import Path
@@ -6,6 +6,7 @@ from pathlib import Path
 from lyra import i18n
 
 LYRA = Path(i18n.__file__).parent
+SITE = LYRA / "site"
 
 
 def in_python(path):
@@ -17,11 +18,14 @@ def in_python(path):
 
 
 def in_page(path):
-    head, _, code = path.read_text(encoding="utf-8").partition("<script>")
-    for m in re.finditer(r"\[\[(.+?)\]\]", head, re.S):
+    for m in re.finditer(r"\[\[(.+?)\]\]", path.read_text(encoding="utf-8"), re.S):
         yield i18n.key_of(m[1])
-    for start in (m.end() for m in re.finditer(r"\bT`", code)):
-        yield _template(code, start)
+
+
+def in_module(path):
+    code = path.read_text(encoding="utf-8")
+    for m in re.finditer(r"\bT`", code):
+        yield _template(code, m.end())
 
 
 def _template(code, i):
@@ -59,10 +63,8 @@ def _skip(code, i):
 
 def all_texts():
     out = {}
-    for path in sorted(LYRA.glob("*.py")):
-        for text in in_python(path):
-            out.setdefault(text, path.name)
-    for path in sorted(LYRA.glob("*.html")):
-        for text in in_page(path):
-            out.setdefault(text, path.name)
+    for pattern, read in (("*.py", in_python), ("site/*.html", in_page), ("site/js/**/*.js", in_module)):
+        for path in sorted(LYRA.glob(pattern)):
+            for text in read(path):
+                out.setdefault(text, path.name)
     return out

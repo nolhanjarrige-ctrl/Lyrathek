@@ -1,0 +1,50 @@
+/* Écouter : la bibliothèque */
+.libbar{display:flex;gap:8px;align-items:center}
+#libBack{margin-left:-10px}
+.find{position:relative;flex:1}
+.find .i{position:absolute;left:12px;top:13px;color:var(--muted)}
+.find input{padding-left:42px}
+.libnav{display:flex;gap:2px;margin:10px 0 20px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
+.libnav button{flex:none;display:flex;align-items:center;gap:6px;min-height:42px;border:0;border-bottom:2px solid transparent;background:none;color:var(--muted);font-size:15px;font-weight:500;padding:0 10px;cursor:pointer;white-space:nowrap}
+.libnav button:first-child{padding-left:0}
+.libnav button.on{color:var(--txt);border-color:var(--star)}
+.libnav button:focus-visible{outline-offset:-2px}
+.libnav .i{width:18px;height:18px}
+#libBody{min-height:120px}
+#libBody h2{font-size:24px;font-weight:600;letter-spacing:-.01em;margin:0 0 4px;line-height:1.2;overflow-wrap:anywhere}
+#libBody h3{font-size:17px;font-weight:600;margin:28px 0 12px}
+#libBody h3:first-child{margin-top:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:20px 16px}
+.tiles.line{display:flex;overflow-x:auto;padding-bottom:8px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.tiles.line .tile{flex:0 0 140px}
+.tile{display:block;min-width:0;text-align:left;background:none;border:0;padding:0;color:var(--txt);cursor:pointer}
+.tile .art{width:100%;aspect-ratio:1;height:auto;margin-bottom:8px;border-radius:6px}
+.tile .art .i{width:36px;height:36px}
+.tile:hover b{text-decoration:underline;text-underline-offset:3px}
+.libhead{display:flex;gap:18px;align-items:center}
+.libhead .art{width:112px;height:112px;flex:none;border-radius:6px}
+.acts2{margin:16px 0 10px}
+.song{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line);padding:6px 0}
+.song.on b{color:var(--star)}
+.spick{display:flex;align-items:center;gap:12px;flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:var(--txt);cursor:pointer}
+.spick .art{width:44px;height:44px;flex:none}
+
+@media (max-width:420px){
+  .song .dur{display:none}
+}
+
+@media (max-width:460px){
+  #libMix .i{display:none}
+  .libnav{gap:0;justify-content:space-between}
+  .libnav button{padding:0 6px}
+  .libnav button:last-child{padding-right:0}
+}
+
+@media (min-width:1500px){
+  .tiles{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:28px 20px}
+  .tiles.line .tile{flex-basis:180px}
+}
+
+@media (min-width:1900px){
+  #libBody .list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px}
+}

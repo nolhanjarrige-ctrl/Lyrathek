@@ -2900,8 +2900,6 @@ def admin_view():
 
 
 # --- HTTP --------------------------------------------------------------------
-PAGE = Path(__file__).resolve().parent / "web.html"
-
 MANIFEST = {
     "id": "/", "name": "Lyrathek", "short_name": "Lyrathek",
     "start_url": "/", "display": "standalone", "lang": "fr",
@@ -3059,14 +3057,10 @@ class Handler(BaseHTTPRequestHandler):
         if self._wrong_address(path):
             return
         if path in ("/", "/index.html"):
-            try:
-                return self._send(200, i18n.page(PAGE.read_text(encoding="utf-8"))
-                                  .replace("{{LISTEN_URL}}", html.escape(config.LISTEN_URL))
-                                  .replace("{{PLAYER_URL}}", html.escape(config.PLAYER_URL)),
-                                  "text/html; charset=utf-8")
-            except FileNotFoundError:
-                return self._send(500, "web.html manquant",
-                                  "text/plain; charset=utf-8")
+            return self._send(200, files.page("index.html")
+                              .replace("{{LISTEN_URL}}", html.escape(config.LISTEN_URL))
+                              .replace("{{PLAYER_URL}}", html.escape(config.PLAYER_URL)),
+                              "text/html; charset=utf-8")
         if path == "/api/status":
             return self.api_status()
         if path == "/manifest.webmanifest":

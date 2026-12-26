@@ -227,12 +227,13 @@ Tous les réglages sont décrits dans [lyra.env.example](lyra.env.example).
 | `core.py` | d'une demande à un morceau tagué : identifier, vérifier, télécharger |
 | `library.py` | ranger, retrouver, mettre à la corbeille, paroles, relecture par Navidrome |
 | `backup.py` | sauvegarde et restauration des données |
-| `setup.py`, `setup.html` | l'assistant de démarrage |
+| `setup.py` | l'assistant de démarrage |
 | `pace.py` | accord pour télécharger, limites par heure et pauses |
 | `i18n.py`, `locales/` | les langues : le français est dans le code, les autres dans `locales/` |
 | `player.py` | le lecteur : la bibliothèque et le son, demandés à Navidrome |
 | `updates.py` | mises à jour, avec `install/lyra auto-update` ou `docker/updater.sh` |
-| `web.py`, `web.html` | le site, la file d'attente, les tâches de nuit |
+| `web.py` | le serveur du site, la file d'attente, les tâches de nuit |
+| `files.py`, `site/` | les pages et leurs fichiers, sans étape de construction (voir [CONTRIBUTING.md](CONTRIBUTING.md)) |
 | `playlists.py`, `fetes.py`, `playlist_cover.py` | playlists importées, automatiques, de fêtes, et leurs pochettes |
 | `smart_search.py`, `shazam_id.py`, `title_tidy.py`, `cover_art.py`, `lyrics.py` | recherche, reconnaissance, titres, pochettes, paroles |
 | `navidrome.py`, `db.py`, `invites.py` | Navidrome, inscriptions, codes d'invitation |

@@ -25,7 +25,6 @@ from pathlib import Path
 from . import __version__, config, core, files, i18n, navidrome
 from .i18n import tr
 
-PAGE = Path(__file__).resolve().parent / "setup.html"
 CODE_FILE = config.DATA_DIR / "setup-code"
 DEFAULT_URL = config.INCLUDED_NAVIDROME or "http://localhost:4533"
 CLAIM_FILE = config.DATA_DIR / "navidrome-service.json"      # voir claim()
@@ -314,8 +313,7 @@ class Handler(BaseHTTPRequestHandler):
         self._set_lang()
         url = urllib.parse.urlparse(self.path)
         if url.path == "/":
-            return self._send(200, i18n.page(PAGE.read_text(encoding="utf-8")),
-                              "text/html; charset=utf-8")
+            return self._send(200, files.page("setup.html"), "text/html; charset=utf-8")
         if served := files.find(url.path):
             return self._send(200, *served)
         if url.path == "/icon.svg":

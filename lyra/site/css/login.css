@@ -1,0 +1,29 @@
+/* Accueil (non connecté) */
+#login{padding:calc(28px + env(safe-area-inset-top)) 0 24px;display:grid;gap:28px}
+.hero .mark{font-size:20px}
+.hero .mark svg{width:36px;height:36px}
+.tagline{font-size:clamp(24px,6vw,34px);line-height:1.2;font-weight:600;letter-spacing:-.02em;margin:24px 0 0;max-width:22ch;text-wrap:balance}
+#login .langs{display:flex}
+#login .langs button{flex:1;min-height:40px}
+#login form{margin-top:14px}
+#login form .btn{margin-top:18px}
+.features{display:grid;gap:18px}
+.feat{display:flex;gap:14px;align-items:flex-start}
+.feat .i{margin-top:2px;color:var(--muted)}
+.feat b{font-weight:600}
+.feat p{margin:2px 0 0;color:var(--muted);font-size:15px}
+.foot{color:var(--muted);font-size:14px;border-top:1px solid var(--line);padding-top:18px;display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center}
+.foot .langs{display:inline-flex!important}
+
+@media (min-width:720px){
+  .features{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+@media (min-width:1000px){
+  #login{max-width:1120px;margin:0 auto;padding:72px 32px 32px;grid-template-columns:minmax(0,1fr) 400px;gap:44px 72px;align-items:start}
+  #login .hero{grid-column:1}
+  #login>.card{grid-column:2;grid-row:1/span 2;padding:24px}
+  #login .features{grid-column:1}
+  #login>:is(#guideHome,.foot){grid-column:1/-1}
+  .tagline{font-size:40px}
+}

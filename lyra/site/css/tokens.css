@@ -1,0 +1,6 @@
+/* Couleurs et tailles, communes au site et à l'assistant d'installation */
+:root{
+  --bg:#121315; --side:#17181b; --panel:#1b1c20; --raised:#25272c; --line:#2c2e34;
+  --txt:#ececee; --muted:#9da0a8; --star:#ffd887; --ok:#7fc79a; --bad:#ee8b8b;
+  --r:8px; --nav:calc(58px + env(safe-area-inset-bottom)); --now:0px; --sw:228px; color-scheme:dark;
+}

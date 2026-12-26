@@ -1,0 +1,16 @@
+/* Réglages de base des balises */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--txt);font:16px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+button,select{font:inherit}
+a{color:var(--txt);text-underline-offset:3px}
+.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px}
+.i.f{fill:currentColor;stroke-width:1}
+.hidden{display:none!important}
+.sprite{position:absolute}
+body.simple [data-full]{display:none!important}
+:is(button,a,summary,select,input[type=checkbox],input[type=range]):focus-visible{outline:2px solid var(--txt);outline-offset:2px}
+
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:0s!important;transition:none!important}
+}
