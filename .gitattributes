@@ -1,4 +1,6 @@
 *.sh text eol=lf
 install/** text eol=lf
+docker/** text eol=lf
+tests/faux/** text eol=lf
 docs export-ignore
 .github export-ignore

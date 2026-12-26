@@ -1,0 +1,30 @@
+#!/bin/bash
+# Un faux Docker pour docker/updater.sh : un seul conteneur (« conteneur » : son image, « marche »
+# s'il tourne), des images 1.0, 1.1… dont le nom est la version, et « etiquette », l'image de :latest.
+# L'image « 1.2 » est cassée : elle abîme les données et ne répond pas
+cd "$FAUX" || exit 1
+all="$*"
+up() {
+  cp etiquette conteneur; touch marche
+  if [ "$(cat conteneur)" = 1.2 ]; then
+    echo '{}' > data/lyra/prefs.json; rm -f data/lyra/queue.json; touch data/lyra/nouveau.json
+  fi
+}
+case "$all" in
+  *com.docker.compose.*' '*moi) echo "$FAUX" ;;
+  "inspect -f {{.Config.Image}} "*) echo lyra:latest ;;
+  "inspect -f {{.Image}} "*) cat conteneur ;;
+  "image inspect -f {{.Id}} "*) cat etiquette ;;
+  "image inspect "*) echo "${all##* }" ;;
+  "ps -q"*) if [ -e marche ] || [[ $all == *" -a"* ]]; then echo site; fi ;;
+  "pull "*) cp publie etiquette ;;
+  "tag "*) echo "$2" > etiquette ;;
+  "stop "*) rm -f marche; if [ -e coupure ]; then rm coupure; kill -9 0; fi ;;
+  "start "*) touch marche ;;
+  "exec site date"*) echo "2026-01-01 12" ;;
+  "exec site "*"/api/status"*) [ -e marche ] && [ "$(cat conteneur)" != 1.2 ] ;;
+  "run "*" compose "*) up ;;
+  "run "*" --entrypoint sh "*)
+    if [ -e panne ]; then echo "disque plein" >&2; exit 1; fi
+    cd data/lyra && exec sh -euc "${*: -1}" ;;
+esac

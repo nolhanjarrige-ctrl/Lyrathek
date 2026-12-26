@@ -1,0 +1,3 @@
+#!/bin/bash
+# apt-get, chown, useradd… : rien à faire dans un faux serveur
+exit 0

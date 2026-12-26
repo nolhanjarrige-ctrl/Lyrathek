@@ -1,0 +1,2 @@
+#!/bin/bash
+[ -f "$LYRA_ROOT/etc/lyra/navidrome-inclus" ] && echo 0.66.0

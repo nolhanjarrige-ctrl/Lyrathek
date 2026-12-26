@@ -1,0 +1,4 @@
+#!/bin/bash
+# runuser -u compte -- commande
+shift 3
+exec "$@"

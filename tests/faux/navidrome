@@ -1,0 +1,10 @@
+#!/bin/bash
+# navidrome backup create | restore --backup-file fichier. Fichier « panne » : tout échoue
+dir=$LYRA_ROOT/var/lib/navidrome
+case "$2" in
+  create) [ ! -e "$LYRA_ROOT/panne" ] || { echo "disque plein" >&2; exit 1; }
+    mkdir -p "$dir/backup"; cp "$dir/navidrome.db" "$dir/backup/navidrome_backup.db" ;;
+  restore)
+    if [ -e "$LYRA_ROOT/panne" ]; then echo "à moitié écrit" > "$dir/navidrome.db"; echo "base abîmée" >&2; exit 1; fi
+    cp "$4" "$dir/navidrome.db" ;;
+esac

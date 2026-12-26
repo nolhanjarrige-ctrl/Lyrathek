@@ -4,13 +4,14 @@
 # L'image reste celle de compose.yaml. Si la nouvelle ne répond pas, l'ancienne revient.
 set -u
 ASK=/data/update-request
+CUT=/maj/en-cours                            # mise à jour commencée : images, version, annulée ?
 NIGHT=04                                     # heure du conteneur de Lyrathek (réglage TZ)
 
 label() { docker inspect -f "{{index .Config.Labels \"com.docker.compose.$2\"}}" "$1"; }
 version() { docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' "$1" 2>/dev/null; }
-site() {
+site() {                                     # site [-a] : même arrêté
   docker ps -q --filter "label=com.docker.compose.project=$PROJECT" \
-    --filter label=com.docker.compose.service=lyra --filter label=com.docker.compose.oneoff=False | head -n 1
+    --filter label=com.docker.compose.service=lyra --filter label=com.docker.compose.oneoff=False "$@" | head -n 1
 }
 
 # note résultat version : pour l'onglet Admin
@@ -45,14 +46,42 @@ answers() {
     c=$(site)
     if [ -n "$c" ] && [ "$(docker inspect -f '{{.Image}}' "$c")" = "$1" ] &&
       docker exec "$c" /opt/lyra/current/venv/bin/python -c '
-import os, urllib.error as e, urllib.request as r
-url = "http://127.0.0.1:%s/api/status" % (os.environ.get("LYRA_PORT") or 8095)
-try: body = r.urlopen(url, timeout=8).read()
+import urllib.error as e, urllib.request as r
+from lyra import config
+host = {"0.0.0.0": "127.0.0.1", "::": "::1"}.get(config.BIND, config.BIND)
+host = f"[{host}]" if ":" in host else host
+get = r.build_opener(r.ProxyHandler({})).open
+try: body = get(f"http://{host}:{config.PORT}/api/status", timeout=8).read()
 except e.HTTPError as x: body = x.read()
 assert b"\"status\"" in body' 2>/dev/null; then return 0; fi
     sleep 3
   done
   return 1
+}
+
+# Une commande dans les données, sans réseau, avec le compte à qui elles sont : jamais root
+in_data() {
+  docker run --rm -i --network none --volumes-from "$ME" --user "$(stat -c %u:%g /data/lyra)" \
+    --workdir /data/lyra --entrypoint sh "$(docker inspect -f '{{.Config.Image}}' "$ME")" -euc "$1"
+}
+KEEP="./backups ./tmp ./trash ./previews"    # ce qu'une nouvelle version ne transforme pas
+
+# Copie exacte des données, site arrêté : rien ne change entre la copie et la nouvelle version
+save_data() {
+  skip=
+  for d in $KEEP; do skip="$skip --exclude $d"; done
+  in_data "tar -c -f - $skip ." > /maj/donnees.tar && [ -s /maj/donnees.tar ]
+}
+
+# Tout est d'abord déplié à côté : un disque plein ne change rien aux données en place
+put_data_back() {
+  in_data "
+    rm -rf ./tmp/retour; mkdir -p ./tmp/retour; tar -x -f - -C ./tmp/retour
+    for f in ./* ./.[!.]*; do
+      case \" $KEEP \" in *\" \$f \"*) ;; *) rm -rf \"\$f\" ;; esac
+    done
+    for f in ./tmp/retour/* ./tmp/retour/.[!.]*; do [ ! -e \"\$f\" ] || mv \"\$f\" .; done
+    rm -rf ./tmp/retour" < /maj/donnees.tar
 }
 
 update() {
@@ -67,35 +96,61 @@ update() {
   if [ "$new" = "$old" ]; then note same "$now"; return; fi
   if [ "$1" = night ] && [ "$new" = "$(cat /maj/refused 2>/dev/null)" ]; then docker tag "$old" "$ref"; return; fi
   note running "$v"
-  saved=$(docker exec "$c" lyra backup) || { docker tag "$old" "$ref"; note failed "$v"; return; }
-  if compose lyra && answers "$new"; then
+  rm -f /maj/donnees.tar
+  printf '%s\n' "$old" "$new" "$ref" "$v" non > "$CUT.new"; mv "$CUT.new" "$CUT"
+  finish
+}
+
+# La suite d'une mise à jour, aussi après une coupure : tout ce qu'il faut savoir est dans CUT
+finish() {
+  { read -r old; read -r new; read -r ref; read -r v; read -r cancelled; } < "$CUT" || { rm -f "$CUT"; return; }
+  c=$(site -a)
+  if [ "$cancelled" = non ] && [ "$(docker inspect -f '{{.Image}}' "$c" 2>/dev/null)" != "$new" ]; then
+    docker stop "$c" >/dev/null
+    if ! save_data; then
+      echo "Les données n'ont pas pu être copiées : rien n'est changé."
+      docker tag "$old" "$ref"; docker start "$c" >/dev/null
+      rm -f "$CUT" /maj/donnees.tar; note failed "$v"; return
+    fi
+  fi
+  if [ "$cancelled" = non ] && compose lyra && answers "$new"; then
     # On garde l'image d'avant, pas les précédentes
     last=$(cat /maj/previous 2>/dev/null); echo "$old" > /maj/previous
     if [ -n "$last" ] && [ "$last" != "$old" ]; then docker rmi "$last" >/dev/null 2>&1; fi
-    note ok "$v"; return
+    rm -f "$CUT" /maj/donnees.tar; note ok "$v"; return
   fi
   echo "La nouvelle version ne répond pas : retour à la précédente."
   docker tag "$old" "$ref"
-  c=$(site)
-  if [ -n "$c" ] && [ "$(docker inspect -f '{{.Image}}' "$c")" = "$old" ]; then note failed "$v"; return; fi
-  echo "$new" > /maj/refused
-  compose lyra && answers "$old" && c=$(site) &&
-    docker exec "$c" lyra restore "$saved" && docker restart "$c" >/dev/null
-  note refused "$v"
+  c=$(site -a); result=failed
+  if [ -z "$c" ] || [ "$(docker inspect -f '{{.Image}}' "$c")" != "$old" ]; then
+    echo "$new" > /maj/refused; result=refused
+    # Coupée d'ici à la fin : ne surtout pas relancer la nouvelle version sur des données à moitié remises
+    printf '%s\n' "$old" "$new" "$ref" "$v" oui > "$CUT.new"; mv "$CUT.new" "$CUT"
+    [ -z "$c" ] || docker stop "$c" >/dev/null
+    # Plus de copie : elle avait déjà été remise avant la coupure
+    if [ ! -f /maj/donnees.tar ] || put_data_back; then rm -f /maj/donnees.tar
+    else echo "Les données n'ont pas pu être remises comme avant : leur copie reste dans /maj/donnees.tar"; result=failed; fi
+  fi
+  compose lyra || docker start "$c" >/dev/null
+  answers "$old" || echo "Lyrathek ne répond plus : docker compose logs lyra"
+  rm -f "$CUT"; note $result "$v"
 }
 
+# Le réglage, lu par Lyrathek lui-même : variable, fichier, guillemets…
 wanted() {
-  v=$(docker exec "$1" printenv LYRA_AUTO_UPDATE 2>/dev/null)
-  [ -n "$v" ] || v=$(sed -n 's/^LYRA_AUTO_UPDATE=//p' /data/lyra.env 2>/dev/null | tail -n 1 | tr -d "\"'")
-  case "$(echo "$v" | tr '[:upper:]' '[:lower:]')" in ''|0|no|non|false|off) return 1 ;; esac
+  docker exec "$1" /opt/lyra/current/venv/bin/python -c '
+import sys
+from lyra import config
+sys.exit(not config.AUTO_UPDATE)' 2>/dev/null
 }
 
 ME=$(hostname)
 PROJECT=$(label "$ME" project) || exit 1
 [ -f /maj/update.json ] || { echo null > /maj/update.json; }
+if [ -f "$CUT" ]; then finish; fi
 done_day="" tick=0
 while :; do
-  if [ -e "$ASK" ] || [ -L "$ASK" ]; then rm -f "$ASK"; update asked
+  if [ -e "$ASK" ] || [ -L "$ASK" ]; then rm -rf "$ASK"; update asked
   elif [ $((tick % 60)) = 0 ]; then
     c=$(site)
     if [ -n "$c" ] && now=$(docker exec "$c" date '+%F %H' 2>/dev/null) &&

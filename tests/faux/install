@@ -1,0 +1,7 @@
+#!/bin/bash
+# Le vrai, sans changer de propriétaire
+args=()
+while [ $# -gt 0 ]; do
+  case "$1" in -o|-g) shift 2 ;; *) args+=("$1"); shift ;; esac
+done
+exec /usr/bin/install "${args[@]}"
