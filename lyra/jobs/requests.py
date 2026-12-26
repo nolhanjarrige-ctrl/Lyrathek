@@ -101,7 +101,6 @@ def job_add_file(user, path, name):
             return
         found = audio.tags or {}
         meta = {k: str((found.get(k) or [""])[0]).strip() for k in ("artist", "title", "album")}
-        kept = dict(meta)
         if not (meta["artist"] and meta["title"]):
             stem = re.sub(r"^\d{1,3}(?:\s*[.)\-_]\s*|\s+)(?=\D)", "", Path(name).stem)
             artist, title = sources.split_artist_title(stem.replace("_", " "))
@@ -123,13 +122,7 @@ def job_add_file(user, path, name):
         if own:
             FEED.add(user, tr("📚 Déjà dans Lyrathek : {label}", label=label))
             return
-        # Seulement ce qui manque : récrire « Daft Punk + Pharrell » n'en garderait que le premier
-        new = {k: v for k, v in {**meta, "album": meta["album"] or meta["title"]}.items() if v != kept[k]}
-        tags.write_tags(path, new.get("title"), new.get("artist"), new.get("album"))
-        if path.suffix == ".mp3" and not tags.has_cover(path):
-            data, _src = tags.find_cover(path, meta)
-            if data:
-                tags.embed_cover(path, data)
+        tags.complete(path, meta)
         new = filing.store(user, path, meta)
         FEED.add(user, tr("✅ Ajouté : {label}", label=label) if new
                  else tr("📚 Déjà dans Lyrathek : {label}", label=label))

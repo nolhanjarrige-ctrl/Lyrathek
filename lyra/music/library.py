@@ -10,6 +10,7 @@ import re
 import secrets
 import shutil
 import stat
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -78,13 +79,25 @@ def missing():
     return not config.MUSIC_DIR.is_dir() or (config.MUSIC_SEEN.exists() and not _filled())
 
 
-def add(src, artist, title, album=None):
-    """Range le fichier `src` (déjà tagué). Renvoie (chemin, nouveau) :
+def sound_print(path):
+    """L'empreinte du son seul : la même après un changement de nom, de dossier, de tags ou de
+    pochette. None si le fichier est illisible."""
+    try:
+        p = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-map", "0:a:0", "-c", "copy", "-f", "md5", "-"],
+                           capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    m = re.fullmatch(r"MD5=(\w{32})", p.stdout.strip())
+    return f"{m[1]}:{_seconds(path)}" if m and p.returncode == 0 else None
+
+
+def add(src, artist, title, album=None, albumartist=None):
+    """Range le fichier `src` (déjà tagué) chez l'artiste de l'album. Renvoie (chemin, nouveau) :
     nouveau=False si le même morceau était déjà à cette place."""
     src = Path(src)
     if missing():
         raise RuntimeError("dossier de musique introuvable (disque débranché ?)")
-    folder = config.MUSIC_DIR / safe_name(artist) / safe_name(album or title)
+    folder = config.MUSIC_DIR / safe_name(albumartist or artist) / safe_name(album or title)
     stem = file_stem(artist, title)
     with _LOCK:
         folder.mkdir(parents=True, exist_ok=True)
@@ -130,16 +143,52 @@ def _titles(stem, want_a):
     return out
 
 
-def find(artist, title, rel=None):
-    """Chemin d'un morceau de la bibliothèque, ou None. `rel` : où il avait été
-    rangé ; s'il a bougé depuis, on le cherche par son nom : le même fichier, ou ce
-    titre exact, ET l'artiste dans le chemin. Un titre qui ressemble ne suffit pas :
-    « Retirer » enlèverait le morceau d'un autre."""
+def find(artist, title, rel=None, sound=None):
+    """Chemin d'un morceau de la bibliothèque, ou None. `rel` : où il avait été rangé ; `sound` :
+    son empreinte (sound_print), qui le retrouve même renommé et retagué. Sinon on le cherche par
+    son nom, puis par ses tags."""
     root = config.MUSIC_DIR.resolve()
+    here = None
     if rel:
         p = (root / rel).resolve()
-        if p.is_relative_to(root) and p.is_file():
+        here = p if p.is_relative_to(root) and p.is_file() else None
+    named = here or _by_name(root, artist, title, rel)
+    if named and (not sound or sound_print(named) == sound):
+        return named
+    # Le nom ne mène à rien, ou à un autre son : on ouvre les fichiers
+    return _by_content(root, artist, title, sound) or named
+
+
+def _songs(root):
+    for folder, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if not d.startswith(".")]
+        for name in files:
+            if Path(name).suffix.lower() in AUDIO_EXT and not name.startswith("."):
+                yield Path(folder) / name
+
+
+def _by_content(root, artist, title, sound):
+    """Le fichier qui a ce son ; à défaut, celui dont les tags sont ce titre et cet artiste exacts."""
+    seconds = int(sound.split(":")[1]) if sound else None
+    want_t, want_a, tagged = norm(title), main_artist(artist or ""), None
+    for p in _songs(root):
+        try:
+            audio = MutagenFile(str(p), easy=True)
+            length = int(audio.info.length)
+        except Exception:
+            continue
+        if sound and abs(length - seconds) <= 1 and sound_print(p) == sound:
             return p
+        tags = audio.tags or {}
+        name, by = (str((tags.get(k) or [""])[0]) for k in ("title", "artist"))
+        if want_t and want_a and norm(name) == want_t and by_artist(want_a, by):
+            tagged = tagged or p
+    return tagged
+
+
+def _by_name(root, artist, title, rel):
+    """Le même nom de fichier, ou ce titre exact, ET l'artiste dans le chemin. Un titre qui
+    ressemble ne suffit pas : « Retirer » enlèverait le morceau d'un autre."""
     if not norm(title):
         return None
     want_t, want_a = norm(safe_name(title)), main_artist(safe_name(artist) if artist else "")

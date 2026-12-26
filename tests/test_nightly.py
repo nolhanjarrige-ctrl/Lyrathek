@@ -41,7 +41,7 @@ def test_une_nuit(todo, stores):
     stores.DISC.data = {"lea": {"week": "2026-W52", "done": "2026-W52", "items": []}, "tom": {"off": "x"}}
     nightly.run_night(MONDAY)
     assert [(u, fn.__name__, *a) for u, fn, a in todo.lots] == [
-        ("lea", "job_playlist_sync", "f"), ("tom", "job_artist_check", "a"), ("lea", "job_discover")]
+        ("lea", "job_playlist_sync", "f"), ("tom", "job_artist_check", "a"), ("lea", "job_discover"), ("", "job_learn_sounds")]
     assert [fn.__name__ for _, fn, _ in todo.short] == ["job_purge_pending"]
 
 

@@ -15,12 +15,12 @@ _FILE = JsonFile(ADDED_FILE, list)
 load_added, save_added = _FILE.load, _FILE.save
 
 
-def record_added(user, meta, path):
-    """`path` : emplacement dans le dossier de musique."""
+def record_added(user, meta, path, sound=None):
+    """`path` : emplacement dans le dossier de musique ; `sound` : library.sound_print()."""
     with _FILE.edit() as lst:
         lst.append({"id": secrets.token_hex(4), "ts": time.time(), "user": user,
                     "artist": meta.get("artist") or "", "title": meta.get("title") or "",
-                    "path": path, "undone": False})
+                    "path": path, "sound": sound, "undone": False})
         del lst[:-ADDED_KEEP]
 
 
@@ -30,6 +30,25 @@ def forget_user(user):
         for e in lst:
             if e.get("user") == user:
                 e["user"] = None
+
+
+def learn_sounds(limit=300):
+    """Note l'empreinte des ajouts qui n'en ont pas (faits avant la 0.7.0), tant que leur fichier est
+    encore à sa place : on saura les retirer même renommés ensuite. Ne modifie aucun morceau."""
+    todo = [e for e in reversed(load_added()) if not e.get("undone") and not e.get("sound") and e.get("path")]
+    found = {}
+    for e in todo:
+        path = config.MUSIC_DIR / e["path"]
+        if len(found) < limit and path.is_file():
+            sound = library.sound_print(path)
+            if sound:
+                found[e["id"]] = sound
+    if found:
+        with _FILE.edit() as lst:
+            for e in lst:
+                if e.get("id") in found:
+                    e["sound"] = found[e["id"]]
+    return len(found)
 
 
 def ago(ts):
@@ -48,7 +67,7 @@ def do_undo(rid):
     if not e:
         return False, tr("Déjà retiré ou inconnu.")
     try:
-        path = library.find(e["artist"], e["title"], e.get("path"))
+        path = library.find(e["artist"], e["title"], e.get("path"), e.get("sound"))
         if not path:
             return False, tr("❓ Fichier introuvable (déjà déplacé ou renommé ?). Rien n'a été retiré.")
         library.trash(path)

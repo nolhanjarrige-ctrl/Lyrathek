@@ -3,7 +3,7 @@ import time
 from datetime import datetime
 
 from .. import backup, config, i18n
-from ..music import pending
+from ..music import history, pending
 from . import arrivals, artist_follow, discoveries, holidays, playlists_auto, playlists_follow
 from .store import ARTFOL, DISC, FOLLOW, NIGHT, TOKENS, lang_of, this_week
 from .work import enqueue, enqueue_lot, job
@@ -12,6 +12,11 @@ from .work import enqueue, enqueue_lot, job
 @job
 def job_purge_pending(_user):
     pending.purge_pending()
+
+
+@job
+def job_learn_sounds(_user):
+    history.learn_sounds()
 
 
 def is_due(now):
@@ -59,6 +64,7 @@ def run_night(now):
             enqueue_lot(user, discoveries.job_discover)
         elif d.get("items"):
             enqueue(user, discoveries.disc_cleanup)
+    enqueue_lot("", job_learn_sounds)
 
 
 def nightly():

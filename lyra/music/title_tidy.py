@@ -111,6 +111,32 @@ def tidy(uploader, title):
     return artist, (t.strip() or None)
 
 
+# « (Official Music Video) », « [Lyrics] », « | Clip officiel » : ça décrit la vidéo, pas le morceau.
+# Tous les mots doivent en être : « (Official Remix) » reste.
+_STRONG = (r"(?:official|officiel(?:le)?|oficial|videoclip|video|vidéo|clip|audio|lyrics?|paroles|letra|visuali[sz]er"
+           r"|hd|hq|4k|mv|m/v|explicit)")
+_WEAK = r"(?:music|musique|musical|full|with|avec|in|en|version)"
+_WORDS = rf"(?:{_WEAK}\s+)*{_STRONG}(?:\s+(?:{_STRONG}|{_WEAK}))*"
+_RE_NOISE = re.compile(rf"\s*[(\[【]\s*{_WORDS}\s*[)\]】]|\s+[-–—|｜]\s+{_WORDS}\s*$"
+                       rf"|\s+official\s+(?:music\s+|lyrics?\s+)?(?:video|audio)\s*$", re.I)
+
+
+def clean_title(title, artist=None):
+    """Le titre sans ce qui décrit la vidéo, ni le nom de l'artiste devant :
+    « NOMAD - Titan (Official Video) [4K] » -> « Titan ». Remix, live, slowed, feat. restent."""
+    t = re.sub(r"\s+", " ", title or "").strip()
+    out = _RE_NOISE.sub("", t).strip()
+    head, *rest = re.split(r"\s[-–—]\s", out, maxsplit=1)
+    names = [artist or "", *re.split(r"\s*,\s*", artist or "")]
+    if rest and rest[0].strip() and any(_plain(head) and _plain(head) == _plain(n) for n in names):
+        out = rest[0].strip()
+    return out or t
+
+
+def _plain(x):
+    return re.sub(r"[^\w]+", "", unicodedata.normalize("NFKC", x.lower()))
+
+
 _LAST = {"from_channel": False}
 
 

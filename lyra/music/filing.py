@@ -10,9 +10,9 @@ def store(user, path, meta):
     """Range le fichier tagué et note l'ajout. Renvoie False si ce morceau était
     déjà dans la bibliothèque (rien n'est ajouté ni noté)."""
     dest, new = library.add(path, meta.get("artist"), meta.get("title"),
-                            (meta.get("album") or "").strip() or None)
+                            (meta.get("album") or "").strip() or None, meta.get("albumartist"))
     if new:
-        history.record_added(user, meta, library.relative(dest))
+        history.record_added(user, meta, library.relative(dest), library.sound_print(dest))
     return new
 
 

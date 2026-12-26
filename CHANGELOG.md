@@ -14,6 +14,16 @@ The comparison is made on your server: no account, no key, no extra service. It 
 Music recorded with the microphone in a room, or covered by a voice, is often too altered for it. To compare,
 Lyrathek downloads up to 11 results in low quality, then deletes them; `LYRA_COMPARE=0` turns this off.
 
+Complete tags, and songs that can always be removed:
+
+- Titles are cleaned: “NOMAD - Titan (Official Video) [4K]” becomes “Titan”. Remix, live, slowed and feat. stay.
+- Each song gets its date, genre, track number, ISRC and album artist, from iTunes and Deezer, only when they know
+  this exact version. Each artist of a duet is known by name, and the song is filed under the artist of the album.
+- Covers are also written in M4A, FLAC, OGG and OPUS files. The tags are read again after writing. A file you send
+  keeps its own tags: only what is missing is added.
+- “Remove” recognises a song by its sound: it finds it even if the file was renamed, moved and tagged again since.
+  Songs already added are learned at night, a few hundred at a time, without changing the files.
+
 Retrouve les remix, le funk et les versions ralenties ou accélérées que Shazam ne connaît pas :
 
 - Quand un TikTok, un Reel ou un Short n'est pas reconnu, Lyrathek cherche sur YouTube et SoundCloud avec les mots
@@ -27,6 +37,18 @@ Retrouve les remix, le funk et les versions ralenties ou accélérées que Shaza
 La comparaison se fait sur ton serveur : ni compte, ni clé, ni service en plus. Elle marche avec le son d'un lien ou
 d'un fichier. Une musique enregistrée au micro dans une pièce, ou couverte par une voix, est souvent trop abîmée.
 Pour comparer, Lyrathek télécharge jusqu'à 11 résultats en basse qualité, puis les efface ; `LYRA_COMPARE=0` l'arrête.
+
+Des tags complets, et des morceaux qu'on peut toujours retirer :
+
+- Les titres sont nettoyés : « NOMAD - Titan (Official Video) [4K] » devient « Titan ». Remix, live, slowed et feat.
+  restent.
+- Chaque morceau reçoit sa date, son genre, son numéro de piste, son ISRC et l'artiste de l'album, d'après iTunes et
+  Deezer, seulement quand ils connaissent cette version exacte. Chaque artiste d'un duo est connu par son nom, et le
+  morceau est rangé chez l'artiste de l'album.
+- La pochette est aussi écrite dans les fichiers M4A, FLAC, OGG et OPUS. Les tags sont relus après l'écriture. Un
+  fichier envoyé garde ses tags : seul ce qui manque est ajouté.
+- « Retirer » reconnaît un morceau à son son : il le trouve même si le fichier a été renommé, déplacé et retagué
+  depuis. Les morceaux déjà ajoutés sont appris la nuit, quelques centaines à la fois, sans toucher aux fichiers.
 
 # 0.6.0
 

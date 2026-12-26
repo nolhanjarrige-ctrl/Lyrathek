@@ -123,6 +123,9 @@ def process_track(user, seed_artist, seed_title, download_specs=None,
         meta = {"title": trusted["title"], "artist": trusted["artist"], "album": None,
                 "cover": None, "videoId": None, "conf": config.CONFIDENCE, "sure": True}
 
+    if meta:
+        tags.clean(meta)
+
     # 2) sources de téléchargement
     specs = []
     if is_direct:
@@ -167,8 +170,8 @@ def process_track(user, seed_artist, seed_title, download_specs=None,
         if meta:
             final = dict(meta)
         else:
-            final = {"title": seed_title or label, "artist": seed_artist or "",
-                     "album": None, "cover": None, "conf": 0}
+            final = tags.clean({"title": seed_title or label, "artist": seed_artist or "",
+                                "album": None, "cover": None, "conf": 0})
 
         # 4) confiance -> routage
         conf = final.get("conf", 0)
