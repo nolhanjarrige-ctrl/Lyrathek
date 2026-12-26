@@ -7,9 +7,9 @@ import urllib.request
 
 from .. import config
 from ..i18n import tr
-from . import clips, download, pace, shazam_id, title_tidy
+from . import clips, deezer, download, pace, shazam_id, title_tidy, webpage
 
-CLIP = ("tiktok.com", "vm.tiktok.com", "instagram.com", "x.com", "twitter.com",
+CLIP = ("tiktok.com", "instagram.com", "x.com", "twitter.com",
         "facebook.com", "fb.watch")
 URL_RE = re.compile(r"https?://[^\s]+")
 
@@ -45,17 +45,24 @@ def _youtube_oembed(url):
 def media_meta(url):
     """(titre, uploader) d'une vidéo YouTube/SoundCloud, pour amorcer la
     recherche. yt-dlp d'abord ; si ça échoue (anti-bot, erreur), on retombe sur
-    l'oEmbed YouTube pour avoir au moins le titre de la vidéo."""
+    l'oEmbed YouTube pour avoir au moins le titre de la vidéo. Lève une exception
+    si le lien est celui d'un album ou d'une playlist."""
     title = uploader = None
+    songs = []
     try:
-        p = download.run([config.YTDLP, "--skip-download", "-J", *download.ytdlp_common(), url], timeout=90)
+        p = download.run([config.YTDLP, "--skip-download", "-J", *download.ytdlp_common(),
+                          "--no-playlist", "--playlist-items", "1:2", url], timeout=90)
         if p.returncode == 0 and p.stdout.strip():
             d = json.loads(p.stdout)
+            songs = [e for e in d.get("entries") or [] if e]
+            d = songs[0] if songs else d
             title = (d.get("track") or d.get("title") or "").strip() or None
             uploader = (d.get("artist") or d.get("uploader")
                         or d.get("channel") or "").strip() or None
     except Exception:
         pass
+    if len(songs) > 1:
+        raise RuntimeError(tr("ce lien contient plusieurs morceaux : envoie-les un par un"))
     # Filet oEmbed : yt-dlp n'a rien donné -> on lit le titre autrement.
     if not title and ("youtube.com" in url or "youtu.be" in url):
         t, a = _youtube_oembed(url)
@@ -83,10 +90,10 @@ def tidy_direct_seed(uploader, title):
 
 # --- Amorce : d'un message vers (artiste?, titre?, specs de téléchargement) --
 _LBL_TITLE = re.compile(
-    r"(?:titre|title|chanson|musique|song|track)\s*[:=]\s*(.+?)"
+    r"\b(?:titre|title|chanson|musique|song|track)\s*[:=]\s*(.+?)"
     r"(?=\s+(?:artiste|artist|par|by)\s*[:=]|$)", re.I)
 _LBL_ARTIST = re.compile(
-    r"(?:artiste|artist|par|by)\s*[:=]\s*(.+?)"
+    r"\b(?:artiste|artist|par|by)\s*[:=]\s*(.+?)"
     r"(?=\s+(?:titre|title|chanson|musique|song|track)\s*[:=]|$)", re.I)
 
 
@@ -107,6 +114,11 @@ def split_artist_title(text):
     return None, t or None
 
 
+def _on(host, *sites):
+    """L'adresse est-elle sur un de ces sites ? « netflix.com » n'est pas « x.com »."""
+    return any(host == s or host.endswith("." + s) for s in sites)
+
+
 class ShortMusicUnknown(Exception):
     pass
 
@@ -122,7 +134,8 @@ def seed_from_spec(spec, reply):
         return art, tit, None, False, None         # specs décidés après résolution
 
     url = urls[0]
-    host = urllib.parse.urlparse(url).netloc.lower().replace("www.", "")
+    webpage.check_public(url)
+    host = (urllib.parse.urlsplit(url).hostname or "").lower()
 
     # Lien Shazam (partage depuis l'appli) -> on lit le morceau, puis recherche
     m_sz = re.search(r"shazam\.com/(?:[a-z]{2}(?:-[a-z]{2})?/)?(?:track|song)/(\d+)",
@@ -133,11 +146,15 @@ def seed_from_spec(spec, reply):
             raise RuntimeError(tr("lien Shazam illisible — envoie plutôt le titre"))
         reply(tr("🎯 Shazam : {artist} — {title}", artist=info['artist'], title=info['title']))
         return info["artist"] or None, info["title"], None, False, info
+    m_dz = deezer.TRACK_RE.search(url)
+    if m_dz:
+        info = deezer.track(m_dz[1])
+        return info["artist"] or None, info["title"], None, False, info
     path = urllib.parse.urlparse(url).path.lower()
     is_yt_short = "/shorts/" in path
-    is_clip = any(host.endswith(d) for d in CLIP)
+    is_clip = _on(host, *CLIP)
 
-    if "tiktok.com" in host:
+    if _on(host, "tiktok.com"):
         # Post Photo (diaporama) : yt-dlp refuse /photo/, mais l'adresse en
         # /video/ lui fait récupérer la musique (et souvent son titre).
         real = clips.resolve_url(url)
@@ -164,7 +181,7 @@ def seed_from_spec(spec, reply):
                          artist=hit['artist'], title=hit['title'], note=shazam_id.speed_note(hit)))
                 return hit["artist"] or None, hit["title"], None, True, hit
         # Post Photo / diaporama, ou Shazam sans réponse : la page TikTok.
-        if "tiktok.com" in host:
+        if _on(host, "tiktok.com"):
             got = clips.tiktok_fallback(url, reply)
             if got:
                 return got[0], got[1], None, True, {"artist": got[0], "title": got[1]}

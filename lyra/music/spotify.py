@@ -6,7 +6,7 @@ import urllib.request
 from ..i18n import tr
 from . import webpage
 
-SPOTIFY_RE = re.compile(r"(?:open\.spotify\.com/|spotify:)(?:intl-[a-z]+/)?"
+SPOTIFY_RE = re.compile(r"(?:open\.spotify\.com/|spotify:)(?:intl-[A-Za-z-]+/|embed/)?"
                         r"(track|album|playlist)[/:]([A-Za-z0-9]+)")
 
 

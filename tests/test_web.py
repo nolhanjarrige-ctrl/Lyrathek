@@ -40,6 +40,16 @@ def test_mes_fichiers_gardent_leurs_tags(alone, sound):
     assert (config.MUSIC_DIR / "Vrai artiste/Vrai album/Vrai artiste - Vrai titre.mp3").is_file()
 
 
+def test_mes_fichiers_gardent_tous_leurs_artistes(alone, sound):
+    path = sent(sound, "x.flac")
+    audio = MutagenFile(str(path))
+    audio["artist"], audio["title"] = ["Daft Punk", "Pharrell Williams"], "Get Lucky"
+    audio.save()
+    requests.job_add_file("lea", path, "x.flac")
+    got = MutagenFile(str(config.MUSIC_DIR / "Daft Punk/Get Lucky/Daft Punk - Get Lucky.flac"))
+    assert got["artist"] == ["Daft Punk", "Pharrell Williams"] and got["album"] == ["Get Lucky"]
+
+
 def test_fichier_illisible_ou_inconnu(alone, sound):
     bad = config.TMP_DIR / "web_b.mp3"
     bad.write_text("pas de la musique")

@@ -5,12 +5,11 @@ Des requêtes web publiques, sans clé ni compte.
 import html as _html
 import json
 import re
-import subprocess
 import urllib.parse
 
 from .. import config
 from ..i18n import tr
-from . import spotify, title_tidy, webpage
+from . import download, spotify, title_tidy, webpage
 from .ytmusic import ytm
 
 PLAYLIST_LIMIT = 500                  # titres lus au plus par playlist source
@@ -20,7 +19,7 @@ SOURCES = {"spotify": "Spotify", "deezer": "Deezer", "youtube": "YouTube",
            "soundcloud": "SoundCloud"}
 
 _RE = [
-    ("spotify", re.compile(r"(?:open\.spotify\.com/(?:intl-[a-z]+/)?(?:user/[^/]+/)?playlist/|"
+    ("spotify", re.compile(r"(?:open\.spotify\.com/(?:intl-[A-Za-z-]+/)?(?:user/[^/]+/)?playlist/|"
                            r"spotify:playlist:)([A-Za-z0-9]{10,})")),
     ("deezer", re.compile(r"deezer\.com/(?:[a-z]{2}/)?playlist/(\d+)")),
     ("ytmusic", re.compile(r"music\.youtube\.com/playlist\?(?:[^\s]*&)?list=([\w-]+)")),
@@ -34,24 +33,23 @@ _SHORT = re.compile(r"https?://(?:deezer\.page\.link|link\.deezer\.com|dzr\.page
 _URL = re.compile(r"https?://\S+")
 
 
-def detect(text, resolve=None):
+def expand(text, resolve):
+    """Le texte, avec la vraie adresse à la place d'un lien court de partage.
+    `resolve(url)` suit la redirection."""
+    return _SHORT.sub(lambda m: resolve(m[0]), text or "", count=1)
+
+
+def detect(text):
     """{'source', 'id', 'url'[, 'cc']} si le texte contient un lien de playlist,
-    sinon None. `resolve(url)` suit une redirection (liens courts)."""
+    sinon None."""
     text = text or ""
-    if resolve:
-        m = _SHORT.search(text)
-        if m:
-            try:
-                text = text.replace(m.group(0), resolve(m.group(0)))
-            except Exception:
-                pass
     for src, rx in _RE:
         m = rx.search(text)
         if not m:
             continue
         if src == "apple":
-            return {"source": src, "cc": m.group(1), "id": m.group(2),
-                    "url": _first_url(text)}
+            # Cette adresse sera lue : celle reconnue ici, pas la première du message
+            return {"source": src, "cc": m.group(1), "id": m.group(2), "url": "https://" + m.group(0)}
         pid = m.group(1)
         if src in ("youtube", "ytmusic") and pid.startswith(("RD", "UL", "LL")):
             return None          # mix « radio » automatique / « J'aime » privés : pas une vraie playlist
@@ -167,9 +165,8 @@ def fetch_youtube(pid):
 
 def fetch_ytdlp_flat(url):
     """Liste « à plat » d'une playlist via yt-dlp (YouTube, SoundCloud…)."""
-    out = subprocess.run([config.YTDLP, "--flat-playlist", "-J", "--no-warnings",
-                          "--playlist-end", str(PLAYLIST_LIMIT), url],
-                         capture_output=True, text=True, timeout=180)
+    out = download.run([config.YTDLP, "--flat-playlist", "-J", "--no-warnings",
+                        "--playlist-end", str(PLAYLIST_LIMIT), url], timeout=180)
     if out.returncode != 0:
         raise RuntimeError(tr("playlist illisible (privée ou supprimée ?)"))
     data = json.loads(out.stdout)
