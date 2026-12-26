@@ -5,6 +5,13 @@ from ..i18n import tr
 from ..jobs import artist_follow, artists, requests
 from ..jobs.store import ARTFOL, FEED
 from ..jobs.work import enqueue, enqueue_lot
+from .handler import text
+
+
+def _number(b, key):
+    """Un rang dans une liste ; -1 s'il n'en est pas un."""
+    value = str(b.get(key))
+    return int(value) if value.isdecimal() else -1
 
 
 def card(site, user):
@@ -16,7 +23,7 @@ def card(site, user):
     tracks = ex.get("tracks") or []
     mode = b.get("mode")
     if mode == "album":
-        k = int(b.get("k", -1))
+        k = _number(b, "k")
         if not 0 <= k < len(ex.get("albums") or []):
             raise ValueError(tr("album inconnu"))
         FEED.add(user, f"📀 J'ouvre « {ex['albums'][k]['title']} »…")
@@ -24,7 +31,7 @@ def card(site, user):
         return site.send(200, {"ok": True})
     if mode == "alt":                         # « Pas lui ? » -> autre artiste
         alts = ex.get("alts") or []
-        k = int(b.get("k", -1))
+        k = _number(b, "k")
         if not 0 <= k < len(alts):
             raise ValueError(tr("artiste inconnu"))
         FEED.mark_used(user, it["id"], f"→ {alts[k]['name']}")
@@ -40,8 +47,8 @@ def card(site, user):
     if mode == "all":
         picks = list(range(len(tracks)))
     else:
-        picks = sorted({int(k) for k in (b.get("picks") or [])
-                        if str(k).isdigit()})
+        given = b.get("picks")
+        picks = sorted({int(k) for k in (given if isinstance(given, list) else []) if str(k).isdecimal()})
     picks = [k for k in picks if k < len(tracks) and not tracks[k].get("owned")
              and not tracks[k].get("asked")]
     if not picks:
@@ -96,7 +103,7 @@ def follow(site, user):
 
 def _change(site, user, b, **values):
     """Modifie un artiste suivi par ce compte. False : ce n'en est pas un, et la réponse est partie."""
-    f = ARTFOL.data.get(b.get("fid") or "")
+    f = ARTFOL.data.get(text(b, "fid"))
     if not f or f["user"] != user:
         site.send(404, {"error": tr("artiste introuvable")})
         return False

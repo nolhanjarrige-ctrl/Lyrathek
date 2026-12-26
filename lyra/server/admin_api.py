@@ -200,7 +200,7 @@ def restore(site, user):
             return site.send(404, {"error": tr("introuvable")})
         backup.restore(backup.FOLDER / name)
     else:
-        n = int(site.headers.get("Content-Length") or 0)
+        n = site.content_length()
         if n <= 0:
             raise ValueError(tr("rien reçu"))
         if n > backup.MAX_SIZE:

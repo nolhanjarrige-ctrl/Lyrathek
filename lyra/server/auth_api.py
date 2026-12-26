@@ -6,6 +6,7 @@ from ..i18n import tr
 from ..jobs.store import PREFS, TOKENS, lang_of, set_pref
 from ..music import shazam_id
 from . import accounts, auth
+from .handler import text
 
 
 def me(site, user):
@@ -21,23 +22,22 @@ def me(site, user):
 
 
 def login(site, _user):
-    ip = site.client_ip()
-    if auth.too_many_fails(ip):
-        return site.send(429, {"error": tr("Trop d'essais. Réessaie dans 15 minutes.")})
     b = site.json_body()
-    user = (b.get("user") or "").strip().lower()
-    pw = b.get("pass") or ""
+    user, pw = text(b, "user").lower(), text(b, "pass", strip=False)
     if not user or not pw:
         return site.send(400, {"error": tr("Identifiant et mot de passe requis.")})
-    ok = False
+    this_try = auth.new_try(site.client_ip())
+    if not this_try:
+        return site.send(429, {"error": tr("Trop d'essais. Réessaie dans 15 minutes.")})
     try:
         ok = auth.navidrome_login(user, pw)
     except Exception as e:
+        auth.forget_try(this_try)
         print(f"[web] navidrome injoignable : {e}", flush=True)
         return site.send(502, {"error": tr("Lyrathek ne répond pas, réessaie dans un instant.")})
     if not ok or (config.USERS and user not in config.USERS):
-        auth.count_fail(ip)
         return site.send(401, {"error": tr("Identifiant ou mot de passe incorrect.")})
+    auth.forget_try(this_try)
     print(f"[web] connexion : {user}", flush=True)
     if not lang_of(user):                    # pour les messages en arrière-plan
         set_pref(user, lang=i18n.lang())
@@ -48,24 +48,24 @@ def login(site, _user):
 def signup(site, _user):
     if not config.SIGNUP:
         return site.send(403, {"error": tr("Les inscriptions sont fermées pour le moment.")})
-    ip = site.client_ip()
-    if auth.too_many_fails(ip):
-        return site.send(429, {"error": tr("Trop d'essais. Réessaie dans 15 minutes.")})
     b = site.json_body()
+    user, pw = text(b, "user").lower(), text(b, "pass", strip=False)
+    this_try = auth.new_try(site.client_ip())
+    if not this_try:
+        return site.send(429, {"error": tr("Trop d'essais. Réessaie dans 15 minutes.")})
     try:
-        err = accounts.signup(b.get("code"), b.get("user"), b.get("pass") or "",
-                              (b.get("birthday") or "").strip() or None)
+        err = accounts.signup(text(b, "code"), user, pw, text(b, "birthday") or None)
     except Exception:
+        auth.forget_try(this_try)
         traceback.print_exc()
         return site.send(502, {"error": tr("La création du compte a échoué côté "
                                            "serveur. Réessaie plus tard.")})
+    if not err or "code" not in err.lower():     # on ne compte que les codes faux
+        auth.forget_try(this_try)
     if err:
-        if "code" in err.lower():                # on ne compte que les codes faux
-            auth.count_fail(ip)
         return site.send(400, {"error": err})
-    user = b["user"].strip().lower()
     try:
-        auth.navidrome_login(user, b["pass"])         # garde le jeton (playlist)
+        auth.navidrome_login(user, pw)         # garde le jeton (playlist)
     except Exception:
         pass
     set_pref(user, lang=i18n.lang())

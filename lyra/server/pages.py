@@ -78,7 +78,7 @@ def wrong_address(site, path):
     if path != "/auth/login" and not path.startswith("/rest/"):
         return False
     if site.command == "POST":                   # lu, sinon la réponse se perd
-        site.rfile.read(min(int(site.headers.get("Content-Length") or 0), 64 * 1024))
+        site.read(min(site.content_length(), 64 * 1024))
     text = tr("Cette adresse est celle du site Lyrathek. Pour l'application, utilise celle de "
               "l'onglet Écouter : {url}", url=config.LISTEN_URL or "Navidrome")
     if path == "/auth/login":

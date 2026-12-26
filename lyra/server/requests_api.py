@@ -6,10 +6,11 @@ from pathlib import Path
 from .. import config
 from ..i18n import tr
 from ..jobs import artists, requests, suggestions
-from ..jobs.store import FEED
+from ..jobs.store import FEED, lang_of
 from ..jobs.work import enqueue
 from ..music import pace
 from . import auth
+from .handler import text
 
 UPLOAD_MAX = config.UPLOAD_MAX_MB * 1024 * 1024
 OWN_FILES = (".mp3", ".m4a", ".flac", ".ogg", ".opus")   # morceaux qu'on peut ajouter
@@ -20,16 +21,16 @@ def suggest(site, user):
 
 
 def send(site, user):
-    text = (site.json_body().get("text") or "").strip()
-    if not text:
+    wanted = text(site.json_body(), "text")
+    if not wanted:
         raise ValueError(tr("Écris un titre ou colle un lien."))
-    if len(text) > 500:
+    if len(wanted) > 500:
         raise ValueError(tr("Texte trop long (500 caractères au plus)."))
-    FEED.add(user, text, kind="me")
+    FEED.add(user, wanted, kind="me")
     if not config.DOWNLOADS:
         FEED.add(user, str(pace.Off()))
         return site.send(200, {"ok": True})
-    ahead = enqueue(user, requests.job_text, text)
+    ahead = enqueue(user, requests.job_text, wanted)
     if ahead:
         FEED.add(user, tr("🕒 En file d'attente ({ahead} demande(s) avant la tienne).",
                           ahead=ahead))
@@ -37,7 +38,7 @@ def send(site, user):
 
 
 def listen(site, user):
-    n = int(site.headers.get("Content-Length") or 0)
+    n = site.content_length()
     if n <= 0:
         raise ValueError(tr("rien reçu"))
     if n > UPLOAD_MAX:
@@ -62,7 +63,7 @@ def upload(site, user):
     """Un morceau de la personne, à ranger dans la bibliothèque."""
     name = Path(site.params().get("name", "").replace("\\", "/")).name[:200]
     ext = Path(name).suffix.lower()
-    n = int(site.headers.get("Content-Length") or 0)
+    n = site.content_length()
     if ext not in OWN_FILES and n <= config.FILE_MAX_MB * 1024 * 1024:
         site.receive_file(n, ".bin", keep=False)     # lu en entier, sinon la réponse se perd
     if ext not in OWN_FILES:
@@ -103,36 +104,36 @@ def pick(site, user):
 
 def share(site, _user):
     """Raccourci iPhone « Envoyer à Lyrathek » : X-Lyra-Key + {"text": …}."""
-    ip = site.client_ip()
     txt = lambda code, m: site.send(code, m, "text/plain; charset=utf-8")
-    if auth.too_many_fails(ip):
+    this_try = auth.new_try(site.client_ip())
+    if not this_try:
         return txt(429, tr("⏳ Trop d'essais, réessaie dans 15 minutes."))
     user = auth.user_of_key((site.headers.get("X-Lyra-Key") or "").strip())
     if not user:
-        auth.count_fail(ip)
         return txt(401, tr("🔑 Clé invalide : recopie-la depuis le site (Mes ajouts → "
                            "Raccourci iPhone)."))
-    site.set_lang(user)
+    auth.forget_try(this_try)
+    site.set_lang(lang_of(user))
     try:
-        n = int(site.headers.get("Content-Length") or 0)
-        raw = site.rfile.read(min(n, 16384)).decode("utf-8", "replace")
+        n = site.content_length()
+        raw = site.read(min(n, 16384)).decode("utf-8", "replace")
         ctype = (site.headers.get("Content-Type") or "").lower()
         if "json" in ctype:
             body = json.loads(raw or "{}")
-            text = body.get("text") or body.get("url") or ""
-            if isinstance(text, list):
-                text = " ".join(str(x) for x in text)
+            wanted = body.get("text") or body.get("url") or ""
+            if isinstance(wanted, list):
+                wanted = " ".join(str(x) for x in wanted)
         elif "form" in ctype:
-            text = (urllib.parse.parse_qs(raw).get("text") or [""])[0]
+            wanted = (urllib.parse.parse_qs(raw).get("text") or [""])[0]
         else:
-            text = raw
+            wanted = raw
     except Exception:
         return txt(400, tr("❌ Je n'ai pas compris ce qui a été partagé."))
-    text = str(text).strip()[:500]
-    if not text:
+    wanted = str(wanted).strip()[:500]
+    if not wanted:
         return txt(400, tr("❌ Rien à demander : partage un lien ou un titre."))
     print(f"[web] raccourci : {user}", flush=True)
-    FEED.add(user, f"📱 {text}", kind="me")
-    enqueue(user, requests.job_text, text)
+    FEED.add(user, f"📱 {wanted}", kind="me")
+    enqueue(user, requests.job_text, wanted)
     return txt(200, tr("✅ Demandé à Lyrathek ! Ouvre le site pour suivre (ou choisir si "
                        "j'hésite)."))

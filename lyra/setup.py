@@ -16,7 +16,6 @@ import secrets
 import sys
 import threading
 import time
-import traceback
 import urllib.error
 import urllib.parse
 from http.server import ThreadingHTTPServer
@@ -26,7 +25,7 @@ from . import __version__, config, files, i18n, navidrome
 from .i18n import tr
 from .music import download
 from .server import icon
-from .server.handler import BaseHandler
+from .server.handler import BaseHandler, text
 
 CODE_FILE = config.DATA_DIR / "setup-code"
 DEFAULT_URL = config.INCLUDED_NAVIDROME or "http://localhost:4533"
@@ -125,11 +124,11 @@ def _web_address(value, step, text):
 
 def check_account(b):
     """(adresse, identifiant, mot de passe, Navidrome neuf ?), vérifiés sans rien créer."""
-    user, password = (b.get("user") or "").strip(), b.get("password") or ""
+    user, password = text(b, "user"), text(b, "password", strip=False)
     if b.get("included"):
         url = config.NAVIDROME_URL or DEFAULT_URL
     else:
-        url = _web_address(b.get("url"), "account", tr(
+        url = _web_address(text(b, "url"), "account", tr(
             "L'adresse de Navidrome doit ressembler à http://192.0.2.10:4533."))
     new = navidrome.is_new(url)
     if new is None:
@@ -168,7 +167,7 @@ def _inside(folder, path):
 def check_music(b, account=None):
     """Le dossier de musique, et un doute éventuel : des dossiers déjà là sont fermés à
     Lyrathek, ou Navidrome a des morceaux dont aucun de ceux qu'on regarde n'est ici."""
-    folder = config.MUSIC_DIR if config.fixed("LYRA_MUSIC_DIR") else Path((b.get("music") or "").strip())
+    folder = config.MUSIC_DIR if config.fixed("LYRA_MUSIC_DIR") else Path(text(b, "music"))
     if not folder.is_absolute():
         raise Problem("music", tr("Écris le chemin complet du dossier, par exemple /music."))
     if not folder.is_dir():
@@ -255,7 +254,7 @@ def finish(b):
     folder, doubt = check_music(b, account)
     if doubt and not b.get("music_sure"):
         raise Problem("music", doubt)
-    listen = (b.get("listen") or "").strip()
+    listen = text(b, "listen")
     if listen:
         listen = _web_address(listen, "look", tr(
             "L'adresse pour les applications doit commencer par http:// ou https://."))
@@ -292,6 +291,12 @@ class Handler(BaseHandler):
         print(f"[assistant] {self.client_address[0]} {line}", flush=True)
 
     def do_GET(self):
+        self.guard(self.get)
+
+    def do_POST(self):
+        self.guard(self.post)
+
+    def get(self):
         self.set_lang()
         url = urllib.parse.urlparse(self.path)
         if url.path == "/":
@@ -306,16 +311,11 @@ class Handler(BaseHandler):
             return self.send(503, {"error": tr("Lyrathek n'est pas encore installé."), "setup": True})
         return self.send(303, "", "text/plain; charset=utf-8", {"Location": "/"})
 
-    def do_POST(self):
+    def post(self):
         self.set_lang()
         if self.headers.get("X-Lyra") != "1":
             return self.send(403, {"error": tr("requête refusée")})
-        try:
-            b = self.json_body()
-            if not isinstance(b, dict):
-                raise ValueError
-        except ValueError:
-            return self.send(400, {"error": tr("requête refusée")})
+        b = self.json_body()
         if not code_ok(b.get("code")):
             return self.send(403, {"error": tr("Ce code de démarrage n'est pas le bon."),
                                    "step": "code"})
@@ -331,9 +331,6 @@ class Handler(BaseHandler):
             print(f"[assistant] {e}", flush=True)
             return self.send(500, {"error": tr("Lyrathek n'a pas le droit d'écrire dans {file}.",
                                                file=config.CONFIG_FILE)})
-        except Exception:
-            traceback.print_exc()
-            return self.send(500, {"error": tr("erreur serveur")})
 
     def answer(self, path, b):
         if path == "/api/setup/state":

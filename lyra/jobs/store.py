@@ -79,11 +79,6 @@ class Feed:
         with self.lock:
             return [dict(i) for i in self.data.get(user, [])]
 
-    def clear(self, user):
-        with self.lock:
-            self.data[user] = []
-            self.save()
-
 
 # compte -> [message]. Un message : {id, ts, text ; kind: "me" (la personne), "bot" ou "artist" (une carte) ;
 #   buttons: [{text, data}] ; used: réponse donnée, None tant qu'on peut répondre ;

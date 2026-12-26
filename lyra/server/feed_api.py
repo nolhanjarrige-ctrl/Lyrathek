@@ -5,6 +5,7 @@ from ..jobs import arrivals, artist_follow, requests, work
 from ..jobs.store import FEED, TRACK
 from ..jobs.work import enqueue
 from ..music import history, identify, pending
+from .handler import text
 
 
 def _cand_view(c):
@@ -68,18 +69,14 @@ def feed_view(user):
 
 def recent_view(user):
     admin = user in config.ADMINS
-    lst = [e for e in history.load_added() if not e.get("undone")]
-    lst = lst[-30:][::-1]
+    lst = [e for e in history.load_added() if not e.get("undone") and (admin or e.get("user") == user)]
     out = []
-    for e in lst:
-        mine = e.get("user") == user
-        if not (mine or admin):
-            continue
+    for e in lst[-30:][::-1]:
         out.append({"id": e["id"], "artist": e.get("artist"),
                     "title": e.get("title"), "ago": history.ago(e["ts"]),
-                    "name": e.get("user"), "mine": mine,
+                    "name": e.get("user"), "mine": e.get("user") == user,
                     "status": arrivals.added_status(e), "sid": (TRACK.data.get(e["id"]) or {}).get("sid")})
-    return out[:30]
+    return out
 
 
 def feed(site, user):
@@ -88,11 +85,6 @@ def feed(site, user):
 
 def recent(site, user):
     return site.send(200, {"items": recent_view(user)})
-
-
-def clear(site, user):
-    FEED.clear(user)
-    return site.send(200, {"ok": True})
 
 
 def _own_item(user, mid):
@@ -120,21 +112,19 @@ def action(site, user):
 def correct(site, user):
     b = site.json_body()
     it = _own_item(user, b.get("id"))
-    text = (b.get("text") or "").strip()
+    title = text(b, "text")
     if not it or not it.get("pid"):
         return site.send(409, {"error": tr("Déjà traité ou expiré.")})
-    if not text or len(text) > 300:
+    if not title or len(title) > 300:
         raise ValueError(tr("titre invalide"))
-    FEED.mark_used(user, it["id"], f"✏️ {text}")
-    enqueue(user, requests.job_correct, it["pid"], text, it["id"])
+    FEED.mark_used(user, it["id"], f"✏️ {title}")
+    enqueue(user, requests.job_correct, it["pid"], title, it["id"])
     return site.send(200, {"ok": True})
 
 
 def undo(site, user):
-    rid = site.json_body().get("id") or ""
-    allowed = {e["id"] for e in recent_view(user)
-               if e["mine"] or user in config.ADMINS}
-    if rid not in allowed:
+    rid = text(site.json_body(), "id")
+    if rid not in {e["id"] for e in recent_view(user)}:
         return site.send(403, {"error": tr("Tu ne peux retirer que tes ajouts.")})
     enqueue(user, requests.job_undo, rid)
     return site.send(200, {"ok": True})

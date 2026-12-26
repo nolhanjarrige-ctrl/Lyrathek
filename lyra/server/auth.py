@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import json
 import secrets
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -90,23 +91,39 @@ def new_key(user):
 def user_of_key(k):
     if not k:
         return None
-    for user, v in KEYS.data.items():
-        if hmac.compare_digest(v, k):
+    for user, v in list(KEYS.data.items()):
+        if hmac.compare_digest(v.encode(), k.encode()):
             if config.USERS and user not in config.USERS:
                 return None
             return user
     return None
 
 
-_FAILS = {}                         # ip -> [horodatages des échecs]
+TRIES, TRIES_TIME = 8, 900          # essais ratés par adresse, en 15 minutes
+_FAILS = {}                         # ip -> [heures des essais]
+_FAILS_LOCK = threading.Lock()
 
 
-def too_many_fails(ip):
+def new_try(ip):
+    """Compte un essai AVANT de le vérifier : cent essais envoyés ensemble ne passent pas tous.
+    None s'il y en a eu trop, sinon de quoi l'effacer (forget_try) s'il n'est pas raté."""
     now = time.time()
-    lst = [t for t in _FAILS.get(ip, []) if now - t < 900]
-    _FAILS[ip] = lst
-    return len(lst) >= 8            # 8 échecs / 15 min
+    with _FAILS_LOCK:
+        if len(_FAILS) > 1000:
+            for x in [x for x, times in _FAILS.items() if now - times[-1] >= TRIES_TIME]:
+                del _FAILS[x]
+        times = [t for t in _FAILS.get(ip, []) if now - t < TRIES_TIME]
+        if len(times) >= TRIES:
+            return None
+        _FAILS[ip] = [*times, now]
+    return ip, now
 
 
-def count_fail(ip):
-    _FAILS.setdefault(ip, []).append(time.time())
+def forget_try(it):
+    ip, when = it
+    with _FAILS_LOCK:
+        times = _FAILS.get(ip, [])
+        if when in times:
+            times.remove(when)
+        if not times:
+            _FAILS.pop(ip, None)

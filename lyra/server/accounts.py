@@ -7,15 +7,25 @@ import urllib.parse
 from .. import config, db, navidrome, stats
 from ..i18n import tr
 from ..jobs import work
-from ..jobs.store import ARTFOL, AUTOPL, DISC, FEED, FOLLOW, GONE, KEYS, PREFS, TOKENS
+from ..jobs.store import ARTFOL, AUTOPL, DISC, FEED, FOLLOW, GONE, KEYS, PREFS, TOKENS, is_gone
 from ..music import pending
 
 USER_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{2,29}$")
+WATCH_EVERY = 300                    # s entre deux lectures des comptes de Navidrome
+
+
+def _all_users():
+    out = []
+    while True:
+        page = navidrome.native("GET", f"/api/user?_start={len(out)}&_end={len(out) + 1000}") or []
+        out += page
+        if len(page) < 1000:
+            return out
 
 
 def nd_users():
     """{identifiant en minuscules: compte Navidrome}, sans le compte de service."""
-    return {u["userName"].lower(): u for u in navidrome.native("GET", "/api/user?_start=0&_end=1000") or []
+    return {u["userName"].lower(): u for u in _all_users()
             if u["userName"] != config.NAVIDROME_USER or u["userName"].lower() in config.ADMINS}
 
 
@@ -61,6 +71,37 @@ def delete_account(admin, user):
     print(f"[web] compte supprimé par {admin} : {user}", flush=True)
 
 
+def close_removed():
+    """Déconnecte les comptes supprimés dans Navidrome même. Leurs données restent : seul
+    delete_account les efface."""
+    start = time.time()
+    there = {u["userName"].lower() for u in _all_users()}
+    if config.NAVIDROME_USER.lower() not in there:       # liste incomplète : ne rien en conclure
+        return
+    for user in {*TOKENS.data, *KEYS.data, *PREFS.data, *FEED.data} - there:
+        # inscrit pendant la lecture de la liste, ou déjà fait
+        if not user or is_gone(user) or (TOKENS.data.get(user) or {}).get("ts", 0) >= start:
+            continue
+        with GONE.lock:
+            GONE.data[user] = {"ts": int(time.time()), "back": False}
+            GONE.save()
+        for kept in (TOKENS, KEYS):
+            with kept.lock:
+                kept.data.pop(user, None)
+                kept.save()
+        work.WORK.forget(user)
+        print(f"[web] compte absent de Navidrome, déconnecté : {user}", flush=True)
+
+
+def watch():
+    while True:
+        try:
+            close_removed()
+        except Exception as e:
+            print(f"[web] comptes de Navidrome illisibles : {e}", flush=True)
+        time.sleep(WATCH_EVERY)
+
+
 _SIGNUP_LOCK = threading.Lock()
 
 
@@ -86,6 +127,11 @@ def signup(code, user, password, birthday=None):
                                                    "nouveau à la personne qui gère Lyrathek."),
                         "code expiré": tr("Ce code a expiré. Demande-en un nouveau.")
                         }.get(why, why)
+            if user in config.ADMINS:            # nommé dans les réglages, mais sans compte Navidrome
+                return tr("Ce nom d'utilisateur est déjà pris, choisis-en un autre.")
+            if config.USERS and user not in config.USERS:
+                return tr("Ce nom n'est pas dans la liste des comptes autorisés. Vois avec la personne "
+                          "qui gère Lyrathek.")
             try:
                 navidrome.create_user(user, password, user)
             except ValueError as e:
@@ -128,10 +174,10 @@ def invites_view():
 
 
 def invite_create(admin, note, days):
-    note = (note or "").strip()[:60] or None
+    note = str(note or "").strip()[:60] or None
     try:
         days = int(days) if days else None
-    except ValueError:
+    except (TypeError, ValueError):
         days = None
     if days is not None and not 1 <= days <= 365:
         days = None
@@ -150,7 +196,7 @@ def invite_revoke(admin, code):
     with _SIGNUP_LOCK:
         conn = db.connect()
         try:
-            ok = db.revoke_invite(conn, (code or "").strip().upper())
+            ok = db.revoke_invite(conn, str(code or ""))
         finally:
             conn.close()
     if ok:

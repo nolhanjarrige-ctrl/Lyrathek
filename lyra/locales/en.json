@@ -219,6 +219,7 @@
 "⏱️ Trop long, abandonné. Réessaie.": "⏱️ Took too long, given up. Try again.",
 "pour « {query} »": "for “{query}”",
 "Ce nom d'utilisateur est déjà pris, choisis-en un autre.": "This username is already taken, choose another one.",
+"Ce nom n'est pas dans la liste des comptes autorisés. Vois avec la personne qui gère Lyrathek.": "This name is not on the list of allowed accounts. Check with the person who runs Lyrathek.",
 "🎵 Disponible dans l'appli : {names}.{pl}": "🎵 Available in the app: {names}.{pl}",
 "🎵 {n} morceaux{by} sont disponibles dans l'appli : {names}{more}.{pl}": "🎵 {n} songs{by} are available in the app: {names}{more}.{pl}",
 "✅ « {final} » : {ok} téléchargé(s)": "✅ “{final}”: {ok} downloaded",

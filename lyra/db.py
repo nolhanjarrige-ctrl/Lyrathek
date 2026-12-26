@@ -123,7 +123,7 @@ def consume_invite(conn, code, username):
 def revoke_invite(conn, code):
     """Supprime un code non encore utilisé. Renvoie True si quelque chose a été retiré."""
     cur = conn.execute(
-        "DELETE FROM invites WHERE code = ? AND used_by IS NULL", (code,)
+        "DELETE FROM invites WHERE code = ? AND used_by IS NULL", (code.strip().upper(),)
     )
     conn.commit()
     return cur.rowcount > 0

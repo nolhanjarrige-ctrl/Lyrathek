@@ -53,7 +53,6 @@ ROUTES = [
     Route("POST", "/api/action", feed_api.action),
     Route("POST", "/api/correct", feed_api.correct),
     Route("POST", "/api/undo", feed_api.undo),
-    Route("POST", "/api/clear", feed_api.clear),
     Route("GET", "/api/preview", previews_api.preview),
     Route("POST", "/api/warm", previews_api.warm),
 

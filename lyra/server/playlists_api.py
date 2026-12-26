@@ -8,6 +8,7 @@ from ..jobs import artist_follow, discoveries, playlists_follow, user_library
 from ..jobs.store import AUTOPL, DISC, FOLLOW, TOKENS
 from ..jobs.work import enqueue_lot
 from ..music import history, playlist_auto, playlist_sources
+from .handler import text
 
 _SHARING = {"ok": None, "ts": 0}
 
@@ -126,7 +127,7 @@ def discover(site, user):
 
 
 def sync(site, user):
-    fid = site.json_body().get("id") or ""
+    fid = text(site.json_body(), "id")
     if not _followed(user, fid):
         return site.send(404, {"error": tr("playlist introuvable")})
     enqueue_lot(user, playlists_follow.job_playlist_sync, fid, True)
@@ -134,7 +135,7 @@ def sync(site, user):
 
 
 def unfollow(site, user):
-    f = _followed(user, site.json_body().get("id") or "")
+    f = _followed(user, text(site.json_body(), "id"))
     if not f:
         return site.send(404, {"error": tr("playlist introuvable")})
     with FOLLOW.lock:

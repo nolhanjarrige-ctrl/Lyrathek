@@ -2,10 +2,10 @@
 
 main() démarre tout : les tâches de fond (lyra/jobs), puis le serveur.
 """
+import re
 import shutil
 import sys
 import threading
-import traceback
 import urllib.parse
 from http.server import ThreadingHTTPServer
 
@@ -14,14 +14,15 @@ from ..i18n import tr
 from ..jobs import arrivals, covers, listening, nightly, previews, work
 from ..jobs.store import FEED, lang_of
 from ..music import library, notify, pending, shazam_id
-from . import auth, pages, routes
+from . import accounts, auth, pages, routes
 from .handler import BaseHandler
 
 
 class Handler(BaseHandler):
     def log_message(self, fmt, *args):     # journal plus sobre
         if not self.path.startswith(("/api/feed", "/api/preview", "/api/status", "/api/music/")):
-            print(f"[web] {self.client_ip()} {fmt % args}", flush=True)
+            line = re.sub(r"[\x00-\x1f\x7f-\x9f]", "?", fmt % args)    # ce qu'envoie un robot n'agit pas sur le terminal
+            print(f"[web] {self.client_ip()} {line}", flush=True)
 
     def start(self):
         """(adresse demandée, compte connecté ou None) ; choisit aussi la langue."""
@@ -40,6 +41,12 @@ class Handler(BaseHandler):
         return route.do(self, user)
 
     def do_GET(self):
+        self.guard(self.get)
+
+    def do_POST(self):
+        self.guard(self.post)
+
+    def get(self):
         path, user = self.start()
         if pages.wrong_address(self, path):
             return
@@ -48,7 +55,7 @@ class Handler(BaseHandler):
             return
         self.answer(routes.find("GET", path), user)
 
-    def do_POST(self):
+    def post(self):
         path, user = self.start()
         if pages.wrong_address(self, path):
             return
@@ -58,13 +65,7 @@ class Handler(BaseHandler):
         if (route is None or route.form) and self.headers.get("X-Lyra") != "1":
             self.send(403, {"error": tr("requête refusée")})
             return
-        try:
-            self.answer(route, user)
-        except ValueError as e:
-            self.send(400, {"error": str(e)})
-        except Exception:
-            traceback.print_exc()
-            self.send(500, {"error": tr("erreur serveur")})
+        self.answer(route, user)
 
 
 def main():
@@ -85,7 +86,7 @@ def main():
     library.start()
     work.WORK.restore()
     tasks = [navidrome.first_admin, work.worker, arrivals.tracker, nightly.nightly, covers.covers_loop,
-             listening.stats_loop]
+             listening.stats_loop, accounts.watch]
     if config.ARTIST_COUNTRIES:
         tasks.append(stats.countries_loop)
     for task in tasks:
