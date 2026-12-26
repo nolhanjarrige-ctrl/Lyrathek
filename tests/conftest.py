@@ -20,6 +20,8 @@ os.environ.update({
 })
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from serveur import ask, ports  # noqa: E402, F401 (une fois les réglages posés)
+
 
 @pytest.fixture
 def sound(tmp_path):

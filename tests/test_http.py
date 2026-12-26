@@ -1,85 +1,19 @@
 """Le vrai serveur, sur un port libre, devant un faux Navidrome. Les droits sont vérifiés pour chaque
 adresse de routes.py : une nouvelle adresse est testée sans rien ajouter ici."""
-import hashlib
-import http.client
 import json
-import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+import time
 
 import pytest
 
-from lyra import config, navidrome
-from lyra.jobs import store, work
-from lyra.server import app, auth, routes
+from lyra.jobs import store
+from lyra.music import history
+from lyra.server import auth, routes
+from serveur import PASSWORD
 
-PASSWORD = "motdepasse9"
 # Une adresse ouverte à tous se décide : elle s'ajoute aussi ici
 PUBLIC = {"GET /", "GET /index.html", "GET /manifest.webmanifest", "GET /icon.svg", "GET /icon-192.png",
           "GET /icon-512.png", "GET /partage", "GET /api/status", "GET /api/me", "POST /api/login",
           "POST /api/signup", "POST /api/logout", "POST /api/share"}
-
-
-class Navidrome(BaseHTTPRequestHandler):
-    """Un Navidrome vide, où tout le monde a le même mot de passe."""
-    def log_message(self, *a):
-        pass
-
-    def do_GET(self):
-        url = urlparse(self.path)
-        q = {k: v[0] for k, v in parse_qs(url.query).items()}
-        ok = "t" not in q or q["t"] in (hashlib.md5((PASSWORD + q["s"]).encode()).hexdigest(), "jeton")
-        body = {"subsonic-response": {"status": "ok"} if ok else {"status": "failed", "error": {"code": 40}}}
-        if url.path.startswith("/api/"):
-            body = []
-        self.reply(body)
-
-    def do_POST(self):
-        self.rfile.read(int(self.headers.get("Content-Length") or 0))
-        self.reply({"token": "t", "isAdmin": True})
-
-    def reply(self, body):
-        data = json.dumps(body).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
-
-
-@pytest.fixture(scope="module")
-def ports():
-    servers = [ThreadingHTTPServer(("127.0.0.1", 0), h) for h in (Navidrome, app.Handler)]
-    for s in servers:
-        threading.Thread(target=s.serve_forever, daemon=True).start()
-    yield [s.server_port for s in servers]
-    for s in servers:
-        s.shutdown()
-        s.server_close()
-
-
-@pytest.fixture
-def ask(ports, monkeypatch):
-    """ask(méthode, adresse, compte ou None, corps, en-têtes) -> (réponse, contenu)"""
-    monkeypatch.setattr(config, "NAVIDROME_URL", f"http://127.0.0.1:{ports[0]}")
-    monkeypatch.setattr(config, "ADMINS", {"jo"})
-    monkeypatch.setitem(navidrome._ADMIN, "t", None)
-    monkeypatch.setattr(work, "WORK", work.Work())           # personne n'y travaille
-    for user in ("lea", "jo"):
-        store.TOKENS.data[user] = {"t": "jeton", "s": "sel"}
-
-    def send(method, path, user=None, body=None, **headers):
-        c = http.client.HTTPConnection("127.0.0.1", ports[1], timeout=10)
-        if user:
-            headers["Cookie"] = f"{auth.COOKIE}={auth.make_cookie(user)}"
-        headers = {k.replace("_", "-"): v for k, v in headers.items()}
-        c.request(method, path, None if body is None else json.dumps(body), headers)
-        r = c.getresponse()
-        return r, r.read()
-    yield send
-    auth._FAILS.clear()
-    for box in (store.TOKENS, store.FEED, store.KEYS, store.PREFS, store.GONE):
-        box.data.clear()
 
 
 def where(route):
@@ -163,3 +97,19 @@ def test_raccourci_avec_sa_cle(ask):
 def test_une_erreur_de_la_personne_est_un_400(ask):
     r, data = ask("POST", "/api/send", "lea", {"text": " "}, X_Lyra="1")
     assert r.status == 400 and json.loads(data)["error"].startswith("Écris un titre")
+
+
+# --- Mes ajouts --------------------------------------------------------------------
+def test_mes_ajouts_malgre_ceux_des_autres(ask):
+    history.save_added([{"id": str(i), "ts": time.time(), "user": "tom" if i else "lea", "artist": "A",
+                         "title": str(i), "path": "x", "undone": False} for i in range(40)])
+    items = json.loads(ask("GET", "/api/recent", "lea")[1])["items"]
+    assert [(x["id"], x["mine"]) for x in items] == [("0", True)]
+    assert ask("POST", "/api/undo", "lea", {"id": "0"}, X_Lyra="1")[0].status == 200
+    assert ask("POST", "/api/undo", "lea", {"id": "39"}, X_Lyra="1")[0].status == 403
+    assert [x["id"] for x in json.loads(ask("GET", "/api/recent", "jo")[1])["items"]] == [str(i) for i in range(39, 9, -1)]
+
+
+def test_raccourci_dans_la_langue_du_compte(ask):
+    store.KEYS.data["lea"], store.PREFS.data["lea"] = "cle", {"lang": "en"}
+    assert b"nothing" in ask("POST", "/api/share", None, X_Lyra_Key="cle")[1].lower()
