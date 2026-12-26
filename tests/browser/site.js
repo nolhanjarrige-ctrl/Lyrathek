@@ -163,13 +163,15 @@ const SCENARIOS = {
 };
 
 (async () => {
-  const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
+  const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required",
+    "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
   context = await browser.newContext({ viewport: { width: 1280, height: 850 }, locale: "fr-FR" });
   context.setDefaultTimeout(6000);
   page = await context.newPage();
   page.on("pageerror", e => errors.push(e.message));
   page.on("console", m => m.type() === "error" && !m.location().url.includes("/api/music/cover") && errors.push(m.text() + " " + m.location().url));
   try {
+    Object.assign(SCENARIOS, require("./usage.js")({ page, context, BASE, check, see, visible, text, tab, from, player, until, signIn, openAlbum, errors }));
     await page.goto(BASE + "/"); await SCENARIOS[NAME]();
     check("erreurs dans la page : " + errors.join(" | "), !errors.length);
   } finally { await browser.close(); }
