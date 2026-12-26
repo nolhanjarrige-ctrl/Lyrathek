@@ -5,13 +5,18 @@ import { mmss } from "../common/format.js";
 import { T } from "../common/i18n.js";
 import { icon, PAUSE, PLAY } from "../common/icons.js";
 import { onReset } from "../common/session.js";
-import { markSongs, setStar, songClick, songHtml } from "../library/songs.js";
+import { drawStar, markSongs, setStar, songClick, songHtml } from "../library/songs.js";
 import { audio, current, duration, next, prev, queue, saveQueue, seek, shuffle, toggle } from "./player.js";
 
+let quiet = null;                               // efface l'erreur une fois lue
+function showProblem(text) {
+  clearTimeout(quiet);
+  $("#nowErr").textContent = $("#barErr").textContent = text; document.body.classList.toggle("problem", !!text);
+}
 let dragging = false;                           // la barre est tenue du doigt : ne pas la bouger
 const fill = x => x.style.setProperty("--v", (x.value - x.min) / (x.max - x.min) * 100 + "%");   // la partie déjà lue de la barre
 function showTime(t, d) {
-  each(".seek", x => { x.value = d ? t / d * 1000 : 0; fill(x); });
+  each(".seek", x => { x.value = d ? t / d * 1000 : 0; fill(x); x.setAttribute("aria-valuetext", mmss(t)); });
   each("[data-t=now]", x => x.textContent = mmss(t));
 }
 function drawTimes() {
@@ -23,7 +28,6 @@ function drawPlay() {
   const on = !audio.paused, wait = on && audio.readyState < 3;
   each("[data-pp]", b => { b.innerHTML = on ? PAUSE : PLAY; b.classList.toggle("load", wait);
     b.setAttribute("aria-label", on ? T`Pause` : T`Lecture`); });
-  if (on) $("#nowErr").textContent = "";
   if (navigator.mediaSession) navigator.mediaSession.playbackState = !current() ? "none" : on ? "playing" : "paused";
   markSongs();
 }
@@ -35,7 +39,7 @@ function drawNow() {
   $("#nowArt").innerHTML = coverHtml(s.cover, 96); $("#sheetArt").innerHTML = coverHtml(s.cover, 600);
   each("[data-now=title]", x => x.textContent = s.title);
   each("[data-now=artist]", x => x.textContent = s.artist);
-  drawStar(s); drawTimes(); drawPlay();
+  drawStars(s); drawTimes(); drawPlay();
   showTime(queue.at, s.duration);
   $("#nowProg").style.width = (s.duration ? queue.at / s.duration * 100 : 0) + "%";
   $("#shuf").setAttribute("aria-pressed", queue.base ? "true" : "false");
@@ -48,10 +52,7 @@ function drawNow() {
       artwork: s.cover ? [{ src: location.origin + coverUrl(s.cover, 300), sizes: "300x300" }] : [] });
   }
 }
-function drawStar(s) {
-  each("[data-nowstar]", b => { b.innerHTML = icon("heart"); b.classList.toggle("lit", s.star);
-    b.setAttribute("aria-label", s.star ? T`Retirer des favoris` : T`Ajouter aux favoris`); });
-}
+const drawStars = s => each("[data-nowstar]", b => drawStar(b, s));
 function drawQueue() {
   const from = Math.max(0, queue.i - 3);
   $("#queue").innerHTML = queue.list.slice(from, from + 100).map((s, k) => songHtml(s, "q", from + k)).join("");
@@ -64,8 +65,9 @@ function togglePanel(open) {
 }
 
 audio.addEventListener("track", drawNow);
-audio.addEventListener("star", () => drawStar(current()));
-audio.addEventListener("problem", e => { $("#nowErr").textContent = e.detail; });
+audio.addEventListener("star", () => drawStars(current()));
+audio.addEventListener("problem", e => showProblem(e.detail));
+audio.addEventListener("playing", () => { clearTimeout(quiet); quiet = setTimeout(showProblem, 6000, ""); });   // le temps de lire
 for (const e of ["playing", "play", "pause", "waiting", "emptied"]) audio.addEventListener(e, drawPlay);
 audio.addEventListener("durationchange", drawTimes);
 audio.addEventListener("timeupdate", () => {
@@ -74,8 +76,8 @@ audio.addEventListener("timeupdate", () => {
   $("#nowProg").style.width = (d ? Math.min(100, t / d * 100) : 0) + "%";
 });
 onReset(() => {
-  togglePanel(false); dragging = false;
-  $("#nowArt").innerHTML = $("#sheetArt").innerHTML = $("#queue").innerHTML = $("#nowErr").textContent = "";
+  togglePanel(false); showProblem(""); dragging = false;
+  $("#nowArt").innerHTML = $("#sheetArt").innerHTML = $("#queue").innerHTML = "";
   each("[data-now]", x => x.textContent = "");
   if (navigator.mediaSession) navigator.mediaSession.metadata = null;
 });
@@ -97,6 +99,15 @@ $("#queue").addEventListener("click", songClick);
 each(".seek", x => {
   x.addEventListener("input", () => { dragging = true; fill(x); each("[data-t=now]", y => y.textContent = mmss(x.value / 1000 * duration())); });
   x.addEventListener("change", () => { dragging = false; seek(x.value / 1000 * duration()); });
+  // Relâchée là où elle a été prise, la barre n'envoie pas « change »
+  for (const name of ["pointerup", "pointercancel", "blur"]) x.addEventListener(name, () => setTimeout(() => { dragging = false; }));
+  x.addEventListener("keydown", e => {                          // au clavier, 5 secondes à la fois
+    const way = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5 }[e.key];
+    if (!way) return;
+    e.preventDefault();
+    const t = Math.min(duration(), Math.max(0, (audio.readyState > 0 ? audio.currentTime : queue.at) + way));
+    seek(t); showTime(t, duration());
+  });
 });
 function volume(v) { audio.volume = v / 100; each(".vol-in", x => { x.value = v; fill(x); }); }
 each(".vol-in", x => x.addEventListener("input", () => { volume(x.value); try { localStorage.setItem("lyraVol", x.value); } catch (e) {} }));

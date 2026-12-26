@@ -33,6 +33,16 @@ def test_langue_de_chacun():
     assert i18n.from_header("de-DE,en-US;q=0.8,fr;q=0.5") == "en" and i18n.from_header("de") is None
 
 
+def test_ponctuation_insecable():
+    """Ni « : » ni « » » seuls en début de ligne, en français seulement ; les clés n'en savent rien."""
+    with i18n.speaking("fr"):
+        assert i18n.page("[[Autre choix : Symfonium]] <a> : b") == "Autre choix\u00a0: Symfonium <a> : b"
+        assert i18n.typeset("« ici » ?") == "«\u00a0ici\u00a0»\u00a0?"
+    with i18n.speaking("en"):
+        assert i18n.page("[[Autre choix : Symfonium]]") == "Another choice: Symfonium"
+    assert not [t for t in texts.all_texts() if "\u00a0" in t]
+
+
 def site_files(*suffixes):
     return {p: p.read_text(encoding="utf-8") for p in sorted(texts.SITE.rglob("*"))
             if p.suffix in suffixes and p.parent.name != "vendor"}

@@ -42,7 +42,7 @@ def server(stores, monkeypatch):
     stores.DISC.data["lea"] = {"pid": "decouvertes", "week": "2026-W01", "seen": [], "items": [
         {"key": "k", "artist": "Zaz", "title": "T", "rid": "r", "sid": "s", "ts": OLD, "week": "2026-W01"}]}
     s.lists["decouvertes"] = ["s"]
-    monkeypatch.setattr(history, "do_undo", lambda rid: "🗑 Retiré")
+    monkeypatch.setattr(history, "do_undo", lambda rid: (True, "🗑 Retiré"))
     return s
 
 

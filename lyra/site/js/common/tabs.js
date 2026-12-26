@@ -9,8 +9,10 @@ export const isTab = name => $(".tab.on").dataset.tab === name;
 
 function select(name) {
   each(".tab", t => {
-    t.classList.toggle("on", t.dataset.tab === name);
-    if (t.dataset.tab === name) $("#pageTitle").textContent = t.textContent.trim();
+    const on = t.dataset.tab === name;
+    t.classList.toggle("on", on);
+    if (on) { t.setAttribute("aria-current", "page"); $("#pageTitle").textContent = t.textContent.trim(); }
+    else t.removeAttribute("aria-current");
   });
   for (const [tab, pane] of Object.entries(PANES)) $(pane).classList.toggle("hidden", tab !== name);
   window.scrollTo(0, 0);

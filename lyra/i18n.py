@@ -62,11 +62,18 @@ def key_of(text):
     return " ".join(text.split())
 
 
+def typeset(text):
+    """En français, une ponctuation haute ou un guillemet ne part pas seul à la ligne."""
+    if lang() != "fr":
+        return text
+    return re.sub(" (?=[:;?!»])", "\u00a0", text).replace("« ", "«\u00a0")
+
+
 def page(text):
     """Une page HTML dans la langue en cours, avec les textes de son JavaScript."""
     texts = _TEXTS.get(lang(), {})
     head, script, code = text.partition("<script>")       # après, [[…]] serait du JavaScript
-    head = _MARK.sub(lambda m: texts.get(key_of(m[1]), key_of(m[1])), head)
+    head = _MARK.sub(lambda m: typeset(texts.get(key_of(m[1]), key_of(m[1]))), head)
     data = json.dumps(texts, ensure_ascii=False).replace("<", "\\u003c")     # reste dans sa balise
     return (head.replace("{{LANG}}", lang()) + script + code).replace("{{TEXTS}}", data)
 

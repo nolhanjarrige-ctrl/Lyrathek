@@ -9,7 +9,14 @@ import { refresh, setBusy, startPoll } from "./feed.js";
 const input = $("#text");
 let timer = null, asked = 0, found = null;      // asked : écarte la réponse d'une frappe dépassée
 
-const close = () => { $("#sugg").classList.add("hidden"); found = null; };
+const close = () => { $("#sugg").classList.add("hidden"); input.removeAttribute("aria-activedescendant"); found = null; };
+/* Met une ligne en valeur, avec les flèches : le curseur reste dans la zone de texte */
+export function point(k) {
+  document.querySelectorAll("#sugg .row").forEach((r, i) => {
+    r.classList.toggle("on", i === k); r.setAttribute("aria-selected", String(i === k));
+    if (i === k) { input.setAttribute("aria-activedescendant", r.id); r.scrollIntoView({ block: "nearest" }); }
+  });
+}
 export function hideSuggestions() { clearTimeout(timer); asked++; close(); }
 onReset(() => { hideSuggestions(); $("#sugg").innerHTML = ""; });
 
@@ -36,17 +43,18 @@ function hl(text, q) {
 function draw() {
   const r = found, box = $("#sugg");
   if (!r || (!r.words.length && !r.items.length)) { close(); return; }
-  const words = r.words.map((w, k) => `<button class="row word" data-sw="${k}"><span class="ic">${icon("search")}</span><span class="tx">${hl(w, r.q)}</span></button>`).join("");
+  const option = k => `role="option" id="sugg${k}" aria-selected="false" tabindex="-1"`, first = r.words.length;
+  const words = r.words.map((w, k) => `<button ${option(k)} class="row word" data-sw="${k}"><span class="ic">${icon("search")}</span><span class="tx">${hl(w, r.q)}</span></button>`).join("");
   const items = r.items.map((it, k) => {
     const img = it.cover ? `<img class="ic${it.type === "artist" ? " round" : ""}" src="${esc(it.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
                          : `<span class="ic${it.type === "artist" ? " round" : ""}">${icon(it.type === "artist" ? "user" : "music")}</span>`;
-    if (it.type === "artist") return `<button class="row" data-si="${k}">${img}<span class="tx"><b>${esc(it.name)}</b><span>${T`Artiste`}</span></span>
+    if (it.type === "artist") return `<button ${option(first + k)} class="row" data-si="${k}">${img}<span class="tx"><b>${esc(it.name)}</b><span>${T`Artiste`}</span></span>
         <span data-full class="go${it.follow ? " done" : ""}" data-sfollow="${k}">${it.follow ? T`Suivi` : T`Suivre`}</span></button>`;
     const sub = [it.video ? T`Vidéo` : T`Titre`, it.artist, it.duration].filter(Boolean).map(esc).join(" · ");
-    return `<button class="row" data-si="${k}">${img}<span class="tx"><b>${esc(it.title)}</b><span>${sub}</span></span>
+    return `<button ${option(first + k)} class="row" data-si="${k}">${img}<span class="tx"><b>${esc(it.title)}</b><span>${sub}</span></span>
         <span class="go plus" aria-label="${T`Ajouter à Lyrathek`}">${icon("plus")}</span></button>`;
   }).join("");
-  box.innerHTML = words + items;
+  box.innerHTML = words + items; input.removeAttribute("aria-activedescendant");
   box.classList.remove("hidden");
 }
 $("#sugg").addEventListener("mousedown", e => e.preventDefault());   // garder le clavier ouvert

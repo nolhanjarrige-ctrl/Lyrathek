@@ -80,10 +80,10 @@ def test_les_titres_coches_n_ont_plus_besoin_de_la_carte(todo, stores, monkeypat
     mid = card(stores)
     tracks = stores.FEED.get("lea", mid)["extra"]["tracks"]
     artists.job_artist("lea", mid, [0, 1])                             # ancienne file, carte présente
-    stores.FEED.clear("lea")
+    stores.FEED.data["lea"].clear()
     artists.job_artist("lea", mid, [0, 1], {"name": "Zaz", "tracks": tracks[:2]})
     assert got == [("Zaz", 2)] * 2
-    stores.FEED.clear("lea")
+    stores.FEED.data["lea"].clear()
     artists.job_artist("lea", mid, [0, 1])                             # ancienne file, carte partie
     assert "plus en attente" in stores.FEED.items("lea")[-1]["text"] and len(got) == 2
 

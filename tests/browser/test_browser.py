@@ -71,7 +71,7 @@ def lyra(tmp_path_factory):
 def site(lyra):
     server, url = navidrome.start()
     yield lyra(LYRA_NAVIDROME_URL=url, LYRA_NAVIDROME_USER="ana", LYRA_NAVIDROME_PASSWORD="motdepasse-ana",
-               LYRA_ADMINS="ana", LYRA_LISTEN_URL="http://musique.example")[0]
+               LYRA_ADMINS="ana", LYRA_UPLOAD_MAX_MB="1", LYRA_LISTEN_URL="http://musique.example")[0]
     server.shutdown()
 
 
@@ -82,7 +82,8 @@ def play(base, scenario, **env):
 
 
 @pytest.mark.parametrize("scenario", ["connexion", "onglets", "lecture", "bibliotheque", "simple", "depart",
-                                      "largeurs", "version"])
+                                      "largeurs", "version", "melange", "envoi", "fil", "erreurs", "barre", "clavier",
+                                      "graphiques", "etroit", "panne"])
 def test_site(site, scenario):
     play(site, scenario)
 

@@ -2,21 +2,21 @@
 import { api } from "../common/api.js";
 import { $ } from "../common/dom.js";
 import { T } from "../common/i18n.js";
-import { refresh, setBusy, setSending, startPoll } from "./feed.js";
+import { refresh, setBusy, setSending, showWork, startPoll } from "./feed.js";
 
-let maxMb = 200;
-export const limitFiles = mb => { maxMb = mb; };
+let maxMb = 200, clipMb = 25;                    // un morceau, un extrait : le serveur dit ses limites
+export function limitFiles(file, clip) { maxMb = file || maxMb; clipMb = clip || clipMb; }
 
 /* Un extrait (vidéo ou audio du téléphone, ou micro) */
 $("#fileBtn").addEventListener("click", () => $("#file").click());
 $("#file").addEventListener("change", async () => {
   const f = $("#file").files[0]; $("#file").value = "";
   if (!f) return;
-  if (f.size > 25 * 1024 * 1024) { alert(T`Fichier trop gros (25 Mo max). Coupe un extrait plus court.`); return; }
+  if (f.size > clipMb * 1048576) { alert(T`Fichier trop gros (${clipMb} Mo max). Coupe un extrait plus court.`); return; }
   await upload(f, f.type || "application/octet-stream");
 });
 export async function upload(blob, type) {
-  $("#status").innerHTML = `<span class="dot"></span> ${T`Envoi de l'extrait…`}`;
+  showWork(T`Envoi de l'extrait…`);
   try { await api("/api/listen", { body: blob, raw: true, type }); setBusy(); }
   catch (err) { alert(err.message); }
   refresh(true); startPoll();

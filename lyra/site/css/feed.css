@@ -65,8 +65,8 @@
 .sugg .go{flex:none;border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:14px}
 .sugg .go.plus{width:34px;height:34px;padding:0;display:grid;place-items:center}
 .sugg .go.done{color:var(--muted)}
-#rec{position:fixed;inset:0;background:var(--bg);display:none;flex-direction:column;align-items:center;justify-content:center;gap:24px;z-index:40;padding:24px;text-align:center}
-#rec.on{display:flex}
+#rec{width:100%;max-width:none;height:100%;max-height:none;margin:0;border:0;background:var(--bg);color:var(--txt);flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;text-align:center}
+#rec[open]{display:flex}
 .ring{width:160px;height:160px;border-radius:50%;display:grid;place-items:center;font-size:40px;font-weight:600;background:conic-gradient(var(--star) calc(var(--p,0)*1%),var(--line) 0);position:relative}
 .ring::after{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--bg)}
 .ring span{position:relative;z-index:1}
@@ -84,7 +84,7 @@
   .tips{margin:10px 0 0;padding:0;list-style:none;color:var(--muted);font-size:14px}
   .tips li{margin:8px 0}
   .tips b{color:var(--txt);font-weight:500}
-  .side-it{padding:6px 0;color:var(--txt)}
+  .side-it{padding:6px 0;overflow-wrap:anywhere;color:var(--txt)}
   .side-it .a{color:var(--muted);font-size:13px}
   .tools .btn{flex:none;padding:0 12px}
 }

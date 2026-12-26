@@ -7,7 +7,7 @@ import { LOCALE, T } from "../common/i18n.js";
 const fullLink = l => new URL(l, location.origin).href;
 function share(link, code, button) {
   link = fullLink(link);
-  const text = T`Rejoins Lyrathek ta musique en streaming, sans pub. Inscris-toi ici (code ${code}) :`;
+  const text = T`Rejoins Lyrathek : ta musique en streaming, sans pub. Inscris-toi ici (code ${code}) :`;
   if (navigator.share) navigator.share({ title: "Lyrathek", text, url: link }).catch(() => {});
   else copyFrom(button, text + " " + link);
 }
@@ -29,7 +29,7 @@ export async function loadInvites(fresh) {
       <div class="hint mt4">${T`Crée un code et envoie le lien : la personne arrive sur la page d'inscription, code déjà rempli. Un code = un compte.`}</div>
       <div class="inv-form">
         <input id="invNote" placeholder="${T`Pour qui ? (facultatif)`}" maxlength="60">
-        <select id="invDays"><option value="7">${T`valable 7 j`}</option><option value="30">${T`valable 30 j`}</option><option value="">${T`sans limite`}</option></select>
+        <select id="invDays" aria-label="${T`Validité`}"><option value="7">${T`valable 7 j`}</option><option value="30">${T`valable 30 j`}</option><option value="">${T`sans limite`}</option></select>
         <button class="btn" id="invNew">${T`Créer`}</button>
       </div>
       ${fresh ? `<div class="newinv"><b>${T`Nouveau code :`} <span class="c star">${esc(fresh.code)}</span></b>
@@ -41,6 +41,7 @@ export async function loadInvites(fresh) {
         ${r.done.map(i => `<div class="hint mt4"><span class="c">${esc(i.code)}</span> — ${i.state === "utilisé" ? "→ " + esc(i.used_by) : T`expiré`}${i.note ? " · " + esc(i.note) : ""}</div>`).join("")}</details>` : ""}`;
   } catch (err) { box.innerHTML = `<b>${T`Invitations`}</b><div class="err">${esc(err.message)}</div>`; }
 }
+$("#admin").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "invNote") $("#invNew").click(); });
 $("#admin").addEventListener("click", async e => {
   const t = e.target.closest("[data-inv-share],[data-inv-copy],[data-inv-revoke],#invNew");
   if (!t) return;

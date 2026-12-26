@@ -57,7 +57,7 @@ def share_text(q):
 
 
 def share_target(site, user):
-    """Menu Partager d'Android -> la page d'accueil, qui envoie la demande."""
+    """Menu Partager d'Android -> la page d'accueil, où la demande attend d'être envoyée."""
     text = share_text(site.params())[:500]
     where = "/?partage=" + urllib.parse.quote(text) if text else "/"
     return site.send(303, "", "text/plain; charset=utf-8", {"Location": where})

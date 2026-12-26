@@ -14,8 +14,8 @@ export function artistHtml(it) {
   const a = it.artist, chosen = pickedTracks.get(it.id) || new Set();
   const tab = a.albums.length && albumsShown.has(it.id) ? "albums" : "tracks";
   const seg = a.albums.length ? `<div class="seg">
-      <button data-view="tracks" data-id="${it.id}" class="${tab === "tracks" ? "on" : ""}">${T`Morceaux (${a.tracks.length})`}</button>
-      <button data-view="albums" data-id="${it.id}" class="${tab === "albums" ? "on" : ""}">${T`Albums (${a.albums.length})`}</button></div>` : "";
+      <button data-view="tracks" data-id="${it.id}" class="${tab === "tracks" ? "on" : ""}" aria-pressed="${tab === "tracks"}">${T`Morceaux (${a.tracks.length})`}</button>
+      <button data-view="albums" data-id="${it.id}" class="${tab === "albums" ? "on" : ""}" aria-pressed="${tab === "albums"}">${T`Albums (${a.albums.length})`}</button></div>` : "";
   const head = `<div class="ahead">${a.cover ? `<img src="${esc(a.cover)}" alt="" referrerpolicy="no-referrer" class="${a.album ? "square" : ""}">` : ""}
       <div><b>${esc(a.name)}</b><br><span class="hint">${a.sub ? esc(a.sub) + " · " : ""}${T`${a.tracks.length} titres · ${a.tracks.filter(t => t.owned).length} déjà dans Lyrathek`}${a.tracks.some(t => t.asked) ? T` · ${a.tracks.filter(t => t.asked).length} demandé(s)` : ""}</span></div></div>
       ${(a.alts || []).length && !it.used ? `<div class="abar mt6 mb4"><span class="hint">${T`Pas lui ?`}</span>

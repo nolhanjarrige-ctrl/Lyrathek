@@ -1,7 +1,7 @@
 /* « Stats » : ce qui est demandé, et les clics */
 import { api } from "../common/api.js";
 import { loadWorld } from "../common/countries.js";
-import { $, esc } from "../common/dom.js";
+import { $, esc, keepFocus } from "../common/dom.js";
 import { T } from "../common/i18n.js";
 import { onReset } from "../common/session.js";
 import { onTab, openTab } from "../common/tabs.js";
@@ -22,8 +22,10 @@ async function loadStats() {
       loadWorld().catch(() => ({ paths: {}, dots: {} }))]);
     if (n !== asked) return;
     chosen.data = data; chosen.world = world;
-    [$("#stPeriod").innerHTML, $("#stWho").innerHTML] = filtersHtml(chosen);
-    $("#stats").innerHTML = statsHtml(chosen);
+    keepFocus($("#statsPane"), () => {
+      [$("#stPeriod").innerHTML, $("#stWho").innerHTML] = filtersHtml(chosen);
+      $("#stats").innerHTML = statsHtml(chosen);
+    });
   } catch (err) { if (n === asked) $("#stats").innerHTML = `<div class="err">${esc(err.message)}</div>`; }
 }
 onTab("stats", loadStats);
@@ -38,7 +40,7 @@ $("#statsPane").addEventListener("click", async e => {
   const d = b.dataset;
   if (d.period) { chosen.period = d.period; chosen.country = ""; loadStats(); }
   else if (d.who) { chosen.who = d.who; chosen.country = ""; loadStats(); }
-  else if (d.cc) { chosen.country = chosen.country === d.cc ? "" : d.cc; $("#stMap").outerHTML = mapHtml(chosen); }
+  else if (d.cc) { chosen.country = chosen.country === d.cc ? "" : d.cc; keepFocus($("#stats"), () => { $("#stMap").outerHTML = mapHtml(chosen); }); }
   else if (d.find) { openTab("play"); openView({ k: "search", q: d.find }); }
   else {
     b.disabled = true;
@@ -48,17 +50,26 @@ $("#statsPane").addEventListener("click", async e => {
     } finally { b.disabled = false; }
   }
 });
-/* La valeur touchée ou survolée s'écrit au-dessus du graphique */
-function readTip(e) {
-  const x = e.target.closest("[data-tip]"), box = e.target.closest("#stats .card"), was = $("#stats .at");
+/* La valeur touchée, survolée ou atteinte avec les flèches s'écrit au-dessus du graphique */
+const readTip = e => showTip(e.target.closest("[data-tip]"));
+function showTip(x) {
+  const was = $("#stats .at");
   if (was && was !== x) { const out = was.closest(".card").querySelector(".read"); out.textContent = out.dataset.rest; was.classList.remove("at"); }
   if (!x || x === was) return;
-  const out = box.querySelector(".read");
+  const out = x.closest(".card").querySelector(".read");
   if (!out.dataset.rest) out.dataset.rest = out.textContent;
   out.textContent = x.dataset.tip; x.classList.add("at");
 }
 $("#statsPane").addEventListener("pointerover", readTip);
 $("#statsPane").addEventListener("click", readTip);
+$("#statsPane").addEventListener("keydown", e => {
+  const chart = e.target.closest(".bars,.heat"), row = chart && chart.matches(".heat") ? 24 : 1;
+  const way = chart && { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -row, ArrowDown: row }[e.key];
+  if (!way) return;
+  e.preventDefault();
+  const all = [...chart.querySelectorAll("[data-tip]")], at = all.findIndex(x => x.classList.contains("at"));
+  showTip(at < 0 ? all[way > 0 ? 0 : all.length - 1] : all[at + way] || all[at]);
+});
 $("#statsPane").addEventListener("change", async e => {
   if (e.target.id !== "stPublic") return;
   try { await api("/api/stats/public", { body: { on: e.target.checked } }); } catch (err) { alert(err.message); }

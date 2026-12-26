@@ -16,7 +16,9 @@ export const listAt = l => lists[l] || [];
 export const listCount = () => lists.length;
 onReset(clearLists);
 
-export const starHtml = s => `<button class="sbtn${s.star ? " lit" : ""}" data-star aria-label="${s.star ? T`Retirer des favoris` : T`Ajouter aux favoris`}">${icon("heart")}</button>`;
+const starLabel = s => s.star ? T`Retirer des favoris` : T`Ajouter aux favoris`;
+const starHtml = s => `<button class="sbtn${s.star ? " lit" : ""}" data-star aria-label="${starLabel(s)}">${icon("heart")}</button>`;
+export function drawStar(button, s) { button.classList.toggle("lit", !!s.star); button.setAttribute("aria-label", starLabel(s)); }
 export const songHtml = (s, l, n) => `<div class="song" data-id="${esc(s.id)}" data-l="${l}" data-n="${n}">
   <button class="spick" data-song>${coverHtml(s.cover, 96)}<span class="tx"><b>${esc(s.title)}</b><span>${esc(s.artist)}</span></span></button>
   <span class="hint dur">${mmss(s.duration)}</span>${starHtml(s)}${l === "q" ? "" : `<button class="sbtn" data-add aria-label="${T`Ajouter à la file de lecture`}">${icon("plus")}</button>`}</div>`;
@@ -34,7 +36,7 @@ export function markSongs() {
 function showStar(s, on) {
   s.star = on;
   for (const x of [...queue.list, ...lists.flat()]) if (x.id === s.id) x.star = on;
-  each(".song", x => { if (x.dataset.id === s.id) x.querySelector("[data-star]").outerHTML = starHtml(s); });
+  each(".song", x => { if (x.dataset.id === s.id) drawStar(x.querySelector("[data-star]"), s); });
   if (current() && current().id === s.id) tell("star");
 }
 export async function setStar(s, on) {

@@ -16,6 +16,7 @@ def me(site, user):
                            "playlist": config.PLAYLIST_NAME,
                            "relogin": bool(user) and user not in TOKENS.data,
                            "signup": config.SIGNUP, "file_max": config.FILE_MAX_MB,
+                           "upload_max_mb": config.UPLOAD_MAX_MB,
                            "lang": i18n.lang(),
                            "mode": (PREFS.data.get(user) or {}).get("mode") or config.MODE,
                            "downloads": config.DOWNLOADS})
