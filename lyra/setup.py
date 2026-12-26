@@ -19,11 +19,14 @@ import time
 import traceback
 import urllib.error
 import urllib.parse
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-from . import __version__, config, core, files, i18n, navidrome
+from . import __version__, config, files, i18n, navidrome
 from .i18n import tr
+from .music import download
+from .server import icon
+from .server.handler import BaseHandler
 
 PAGE = Path(__file__).resolve().parent / "setup.html"
 CODE_FILE = config.DATA_DIR / "setup-code"
@@ -279,8 +282,8 @@ def finish(b):
     return {"ok": True, "user": user.lower()}
 
 
-class Handler(BaseHTTPRequestHandler):
-    server_version = "LyraWeb"
+class Handler(BaseHandler):
+    HEADERS = {**BaseHandler.HEADERS, "X-Frame-Options": "DENY"}
 
     def log_message(self, fmt, *args):
         # Sans les paramètres de l'adresse : le code de démarrage peut y être
@@ -289,75 +292,50 @@ class Handler(BaseHTTPRequestHandler):
         line = re.sub(r"\?\S*", "", str(args[0])) if args else ""
         print(f"[assistant] {self.client_address[0]} {line}", flush=True)
 
-    def _send(self, status, body, ctype="application/json; charset=utf-8", headers=None):
-        if isinstance(body, dict):
-            body = json.dumps(body, ensure_ascii=False)
-        if isinstance(body, str):
-            body = body.encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Frame-Options", "DENY")
-        self.send_header("Referrer-Policy", "no-referrer")
-        for k, v in {"Cache-Control": "no-store", **(headers or {})}.items():
-            self.send_header(k, v)
-        self.end_headers()
-        self.wfile.write(body)
-
-    def _set_lang(self):
-        picked = re.search(r"(?:^|;\s*)lyra_lang=(\w\w)", self.headers.get("Cookie") or "")
-        i18n.set_lang((picked and picked[1]) or config.LANGUAGE
-                      or i18n.from_header(self.headers.get("Accept-Language")))
-
     def do_GET(self):
-        self._set_lang()
+        self.set_lang()
         url = urllib.parse.urlparse(self.path)
         if url.path == "/":
-            return self._send(200, i18n.page(PAGE.read_text(encoding="utf-8")),
-                              "text/html; charset=utf-8")
+            return self.send(200, i18n.page(PAGE.read_text(encoding="utf-8")),
+                             "text/html; charset=utf-8")
         if served := files.find(url.path):
-            return self._send(200, *served)
+            return self.send(200, *served)
         if url.path == "/icon.svg":
-            from .web import ICON
-            return self._send(200, ICON, "image/svg+xml")
+            return self.send(200, icon.ICON, "image/svg+xml")
         if url.path == "/api/status":            # pour la supervision
-            return self._send(200, {"status": "setup", "version": __version__})
+            return self.send(200, {"status": "setup", "version": __version__})
         if url.path.startswith("/api/"):
-            return self._send(503, {"error": tr("Lyrathek n'est pas encore installé."), "setup": True})
-        return self._send(303, "", "text/plain; charset=utf-8", {"Location": "/"})
+            return self.send(503, {"error": tr("Lyrathek n'est pas encore installé."), "setup": True})
+        return self.send(303, "", "text/plain; charset=utf-8", {"Location": "/"})
 
     def do_POST(self):
-        self._set_lang()
+        self.set_lang()
         if self.headers.get("X-Lyra") != "1":
-            return self._send(403, {"error": tr("requête refusée")})
+            return self.send(403, {"error": tr("requête refusée")})
         try:
-            n = int(self.headers.get("Content-Length") or 0)
-            if n > 64 * 1024:
-                raise ValueError
-            b = json.loads(self.rfile.read(n) or b"{}")
+            b = self.json_body()
             if not isinstance(b, dict):
                 raise ValueError
         except ValueError:
-            return self._send(400, {"error": tr("requête refusée")})
+            return self.send(400, {"error": tr("requête refusée")})
         if not code_ok(b.get("code")):
-            return self._send(403, {"error": tr("Ce code de démarrage n'est pas le bon."),
-                                    "step": "code"})
+            return self.send(403, {"error": tr("Ce code de démarrage n'est pas le bon."),
+                                   "step": "code"})
         try:
-            return self._send(200, self.answer(self.path, b))
+            return self.send(200, self.answer(self.path, b))
         except Problem as e:
-            return self._send(400, {"error": str(e), "step": e.step})
+            return self.send(400, {"error": str(e), "step": e.step})
         except (urllib.error.URLError, TimeoutError) as e:
             print(f"[assistant] Navidrome : {e}", flush=True)
-            return self._send(502, {"error": tr("Navidrome n'a pas accepté la demande. Réessaie dans "
-                                                "un instant."), "step": "account"})
+            return self.send(502, {"error": tr("Navidrome n'a pas accepté la demande. Réessaie dans "
+                                               "un instant."), "step": "account"})
         except OSError as e:
             print(f"[assistant] {e}", flush=True)
-            return self._send(500, {"error": tr("Lyrathek n'a pas le droit d'écrire dans {file}.",
-                                                file=config.CONFIG_FILE)})
+            return self.send(500, {"error": tr("Lyrathek n'a pas le droit d'écrire dans {file}.",
+                                               file=config.CONFIG_FILE)})
         except Exception:
             traceback.print_exc()
-            return self._send(500, {"error": tr("erreur serveur")})
+            return self.send(500, {"error": tr("erreur serveur")})
 
     def answer(self, path, b):
         if path == "/api/setup/state":
@@ -368,7 +346,7 @@ class Handler(BaseHTTPRequestHandler):
             _folder, doubt = check_music(b, check_account(b))
             return {"ok": True, "doubt": doubt}
         if path == "/api/setup/test":
-            why = core.test_download()
+            why = download.test_download()
             return {"ok": not why, "why": why}
         if path == "/api/setup/finish":
             with _LOCK:

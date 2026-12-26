@@ -34,12 +34,12 @@ def sound(tmp_path):
 
 @pytest.fixture(autouse=True)
 def clean():
-    from lyra import config, core
-    from lyra.music import pace
+    from lyra import config
+    from lyra.music import notify, pace
     import shutil
     for d in (config.MUSIC_DIR, config.DATA_DIR):
         shutil.rmtree(d, ignore_errors=True)
         d.mkdir(parents=True)
     config.TMP_DIR.mkdir()
-    core.set_notifier(None)
+    notify.set_notifier(None)
     pace._DONE.clear()

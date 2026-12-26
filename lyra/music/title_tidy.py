@@ -118,3 +118,9 @@ def from_channel():
     """Le dernier tidy() a-t-il trouvé l'artiste DANS le titre, confirmé par le
     nom de la chaîne (« NOMAD | Titan » / « NOMAD   Titan » chez Nomad Off) ?"""
     return _LAST["from_channel"]
+
+
+def artist_and_title(artist, title):
+    """« Artiste - Titre (Official Video) » publié par une chaîne -> (artiste, titre)."""
+    a, t = tidy(artist, title)
+    return (a or artist or "").strip(), (t or title).strip()

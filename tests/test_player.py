@@ -8,7 +8,9 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from lyra import config, updates, web
+from lyra import config, updates
+from lyra.jobs import store
+from lyra.server import app, auth
 
 SOUND = bytes(range(256)) * 40
 
@@ -47,25 +49,25 @@ class Navidrome(BaseHTTPRequestHandler):
 
 @pytest.fixture
 def ask(monkeypatch):
-    servers = [ThreadingHTTPServer(("127.0.0.1", 0), h) for h in (Navidrome, web.Handler)]
+    servers = [ThreadingHTTPServer(("127.0.0.1", 0), h) for h in (Navidrome, app.Handler)]
     for s in servers:
         threading.Thread(target=s.serve_forever, daemon=True).start()
     monkeypatch.setattr(config, "NAVIDROME_URL", f"http://127.0.0.1:{servers[0].server_port}")
-    monkeypatch.setattr(web, "WEB_ADMINS", {"jo"})
+    monkeypatch.setattr(config, "ADMINS", {"jo"})
     Navidrome.calls.clear()
-    web.TOKENS.data["lea"] = {"t": "jeton", "s": "sel"}
+    store.TOKENS.data["lea"] = {"t": "jeton", "s": "sel"}
 
     def send(path, body=None, user="lea", **headers):
         c = http.client.HTTPConnection("127.0.0.1", servers[1].server_port, timeout=10)
         if user:
-            headers["Cookie"] = f"{web.COOKIE}={web.make_cookie(user)}"
+            headers["Cookie"] = f"{auth.COOKIE}={auth.make_cookie(user)}"
         if body is not None:
             headers["X-Lyra"] = "1"
         c.request("GET" if body is None else "POST", path, None if body is None else json.dumps(body), headers)
         r = c.getresponse()
         return r, r.read()
     yield send
-    web.TOKENS.data.clear()
+    store.TOKENS.data.clear()
     for s in servers:
         s.shutdown()
         s.server_close()

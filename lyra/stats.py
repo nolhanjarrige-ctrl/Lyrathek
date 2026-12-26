@@ -23,7 +23,7 @@ from contextlib import closing
 from datetime import date, datetime, timedelta
 
 from . import __version__, config
-from .playlists import norm
+from .music.matching import norm
 
 DB_PATH = config.DATA_DIR / "stats.db"
 MUSICBRAINZ = "https://musicbrainz.org/ws/2/artist/"

@@ -15,8 +15,8 @@ def main():
     if not args:
         from . import backup
         backup.apply_waiting()                   # avant que le site lise ses données
-        from . import web
-        web.main()
+        from .server import app
+        app.main()
     elif args[0] == "invites":
         from . import invites
         invites.main(args[1:])

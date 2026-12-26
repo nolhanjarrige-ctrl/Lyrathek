@@ -2,8 +2,9 @@ import json
 
 import pytest
 
-from lyra import config, core, web
-from lyra.music import pace
+from lyra import config
+from lyra.jobs import store, work
+from lyra.music import filing, pace
 
 
 @pytest.fixture
@@ -25,7 +26,7 @@ def test_rien_sans_accord(monkeypatch):
     with pytest.raises(pace.Off):
         pace.take("lea")
     with pytest.raises(pace.Off):
-        core.fetch_candidate("lea", {"artist": "A", "title": "B"})
+        filing.fetch_candidate("lea", {"artist": "A", "title": "B"})
 
 
 def test_20_par_heure_et_par_compte(clock):
@@ -66,16 +67,16 @@ def test_pauses_d_un_lot(clock):
 
 
 @pytest.fixture
-def work(monkeypatch):
-    w = web.Work()
-    monkeypatch.setattr(web, "WORK", w)
-    web.SAVED.data = {}
+def todo(monkeypatch):
+    w = work.Work()
+    monkeypatch.setattr(work, "WORK", w)
+    store.SAVED.data = {}
     monkeypatch.setattr(pace, "GAP", (0.01, 0.02))
     pace._LOT.update(since=0, next=1000, last=0.0, gap=False)
     return w
 
 
-def test_un_morceau_seul_passe_devant_un_lot(work):
+def test_un_morceau_seul_passe_devant_un_lot(todo):
     order = []
 
     def lot(user):
@@ -84,40 +85,40 @@ def test_un_morceau_seul_passe_devant_un_lot(work):
             pace.take(user)
             order.append(f"lot{k}")
             if k == 0:
-                web.enqueue("tom", single)
+                work.enqueue("tom", single)
 
     def single(user):
         pace.take(user)
         order.append("seul")
-        assert web._STATE["current"] == "tom" and not pace._BATCH.get()
+        assert work.STATE["current"] == "tom" and not pace._BATCH.get()
 
-    web.enqueue_lot("lea", lot)
-    web.run_job(*work.get())
+    work.enqueue_lot("lea", lot)
+    work.run_job(*todo.get())
     assert order == ["lot0", "seul", "lot1", "lot2"]
-    assert web._STATE["current"] is None and not work.waiting()
+    assert work.STATE["current"] is None and not todo.waiting()
 
 
 def job_text(user, text):
     pace.take(user)
 
 
-def test_limite_atteinte_la_demande_est_gardee(work, monkeypatch):
+def test_limite_atteinte_la_demande_est_gardee(todo, monkeypatch):
     monkeypatch.setattr(config, "HOURLY_USER", 1)
     pace.take("lea")
-    web.enqueue("lea", job_text, "x")
-    web.run_job(*work.get())
-    assert "ta demande est gardée" in web.FEED.items("lea")[-1]["text"]
-    assert work.waiting("lea") == 1 and work.get(until=0) is None
-    saved = json.loads(web.SAVED.path.read_text())   # et survit à un redémarrage
-    other = web.Work()
-    web.SAVED.data = saved
-    other.restore([job_text])
+    work.enqueue("lea", job_text, "x")
+    work.run_job(*todo.get())
+    assert "ta demande est gardée" in store.FEED.items("lea")[-1]["text"]
+    assert todo.waiting("lea") == 1 and todo.get(until=0) is None
+    saved = json.loads(store.SAVED.path.read_text())   # et survit à un redémarrage
+    other = work.Work()
+    store.SAVED.data = saved
+    other.restore({"job_text": job_text})
     assert other.later[0][1] == ("lea", job_text, ["x"])
 
 
-def test_lot_repris_apres_un_redemarrage(work):
-    web.enqueue_lot("lea", job_text, "gros")
-    job, lot = work.get()
-    assert lot and web.SAVED.data["lots"] == [["lea", "job_text", ["gros"]]]
-    work.finished(job)
-    assert web.SAVED.data["lots"] == []
+def test_lot_repris_apres_un_redemarrage(todo):
+    work.enqueue_lot("lea", job_text, "gros")
+    job, lot = todo.get()
+    assert lot and store.SAVED.data["lots"] == [["lea", "job_text", ["gros"]]]
+    todo.finished(job)
+    assert store.SAVED.data["lots"] == []

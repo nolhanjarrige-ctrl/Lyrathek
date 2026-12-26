@@ -9,6 +9,7 @@ import urllib.parse
 import urllib.request
 
 from . import config
+from .i18n import tr
 
 
 def call(endpoint, **params):
@@ -95,3 +96,63 @@ def first_admin():
             return
         time.sleep(3)
     print(f"[navidrome] ne répond pas : {config.NAVIDROME_URL}", flush=True)
+
+
+# --- Avec le compte de service, administrateur ------------------------------
+def admin_token():
+    """Jeton de l'API native de Navidrome (compte admin)."""
+    req = urllib.request.Request(
+        f"{config.NAVIDROME_URL}/auth/login", method="POST",
+        data=json.dumps({"username": config.NAVIDROME_USER,
+                         "password": config.NAVIDROME_PASSWORD}).encode(),
+        headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        res = json.loads(r.read().decode("utf-8"))
+    if not res.get("isAdmin"):
+        raise RuntimeError(tr("le compte {navidrome_user} n'est pas administrateur dans "
+                              "Navidrome",
+                              navidrome_user=config.NAVIDROME_USER))
+    return res["token"]
+
+
+def create_user(user, password, name):
+    tok = admin_token()
+    req = urllib.request.Request(
+        f"{config.NAVIDROME_URL}/api/user", method="POST",
+        data=json.dumps({"userName": user, "name": name or user,
+                         "password": password, "isAdmin": False}).encode(),
+        headers={"Content-Type": "application/json",
+                 "x-nd-authorization": f"Bearer {tok}"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return json.loads(r.read().decode("utf-8") or "{}")
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", "replace")
+        if e.code in (400, 409, 422) or "exist" in body.lower() or "unique" in body.lower():
+            raise ValueError(tr("Ce nom d'utilisateur est déjà pris, choisis-en un autre."))
+        raise RuntimeError(f"Navidrome HTTP {e.code} : {body[:200]}")
+
+
+_ADMIN = {"t": None, "ts": 0}
+
+
+def native(method, path, data=None, headers=None, timeout=30):
+    """API native de Navidrome avec le compte admin du site."""
+    if not _ADMIN["t"] or time.time() - _ADMIN["ts"] > 1800:
+        _ADMIN["t"], _ADMIN["ts"] = admin_token(), time.time()
+    req = urllib.request.Request(f"{config.NAVIDROME_URL}{path}", data=data, method=method,
+                                 headers={"X-ND-Authorization": f"Bearer {_ADMIN['t']}",
+                                          **(headers or {})})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        raw = r.read()
+    try:
+        return json.loads(raw or b"null")
+    except ValueError:
+        return None
+
+
+def admin_call(endpoint, **params):
+    """Appel Subsonic avec le compte admin du site."""
+    q = urllib.parse.urlencode({"u": config.NAVIDROME_USER, "p": "enc:" + config.NAVIDROME_PASSWORD.encode().hex(),
+                                "v": "1.16.1", "c": "lyra-web", "f": "json", **params})
+    return urllib.request.urlopen(f"{config.NAVIDROME_URL}/rest/{endpoint}?{q}", timeout=20)

@@ -4,7 +4,8 @@ from urllib.error import HTTPError
 
 import pytest
 
-from lyra import config, stats, web
+from lyra import config, files, stats
+from lyra.server import stats_api
 
 
 def at(text):
@@ -90,18 +91,18 @@ def test_prive_ou_public(monkeypatch):
     stats.poll("lea", [song(str(k), 2, artist=a) for k, a in enumerate(names)], NOW)
     stats.poll("bob", [song(str(k), 1, artist=a) for k, a in enumerate(names[:5])], NOW)
     with pytest.raises(PermissionError):
-        web.stats_view("lea", "all", "bob")
-    assert web.stats_view("lea", "all", "all")["listens"] == 0 and web.stats_view("lea", "all", "me")["alike"] == []
+        stats_api.stats_view("lea", "all", "bob")
+    assert stats_api.stats_view("lea", "all", "all")["listens"] == 0 and stats_api.stats_view("lea", "all", "me")["alike"] == []
     stats.set_public("bob", True)
-    r = web.stats_view("lea", "all", "bob")
+    r = stats_api.stats_view("lea", "all", "bob")
     assert r["listens"] == 5 and r["recent"] == [] and r["people"] == ["bob"] and not r["public"]
-    assert web.stats_view("lea", "all", "all")["listens"] == 5       # Léa n'y est pas
-    assert [(x["user"], x["percent"]) for x in web.stats_view("lea", "all", "")["alike"]] == [("bob", 91)]
+    assert stats_api.stats_view("lea", "all", "all")["listens"] == 5       # Léa n'y est pas
+    assert [(x["user"], x["percent"]) for x in stats_api.stats_view("lea", "all", "")["alike"]] == [("bob", 91)]
     stats.forget("bob")
     assert not stats.public_users() and stats.view(["bob"], "all")["listens"] == 0
 
 
 def test_carte():
-    world = json.loads(web.files.find("/f/world.json")[0])
+    world = json.loads(files.find("/f/world.json")[0])
     assert {"FR", "JP", "XK"} <= set(world["paths"]) and {"SG", "MT"} <= set(world["dots"])
     assert config.ARTIST_COUNTRIES

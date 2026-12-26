@@ -33,6 +33,7 @@ import time
 from pathlib import Path
 
 from .. import config
+from ..i18n import tr
 
 SEG = 12  # secondes par extrait
 BUDGET = 90  # secondes max pour toute la reconnaissance (essais de vitesse inclus)
@@ -432,3 +433,24 @@ def recognize_file(path, try_speeds=True, max_segments=5,
         print(f"[shazam] rien non plus en corrigeant la vitesse "
               f"({int(time.time() - t0)}s)", flush=True)
         return weak
+
+
+def unsure_msg(hit):
+    """Résultat pas sûr (son très bruité) : on propose, on ne télécharge pas."""
+    return (tr("🤔 Pas sûr : j'ai peut-être entendu « {artist} — {title} », mais le son est "
+               "trop faible ou trop bruité pour en être certain.\nSi c'est bien ça, tape ce "
+               "titre. Sinon, réessaie plus près de la source (téléphone près de "
+               "l'enceinte), pendant le refrain.",
+               artist=hit['artist'], title=hit['title']))
+
+
+def speed_note(hit):
+    if (hit or {}).get("clean") == "voix retirée":
+        return tr(" (voix par-dessus : reconnu après avoir retiré la voix)")
+    if (hit or {}).get("clean"):
+        return tr(" (son bruité : reconnu après nettoyage)")
+    f = (hit or {}).get("speed")
+    if not f:
+        return ""
+    return (tr(" (l'extrait était accéléré, je prends l'original)") if f > 1
+            else tr(" (l'extrait était ralenti, je prends l'original)"))
