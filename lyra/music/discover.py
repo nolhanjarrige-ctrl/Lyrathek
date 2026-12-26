@@ -79,6 +79,7 @@ def discover_candidates(songs, seed, exclude=(), get=webpage.get, top_n=8, want=
     order = sorted(related.items(), key=lambda kv: -(kv[1]["score"] + rnd.random() * 1.5))
     exclude = set(exclude)
     pools, keys, total = [], set(), 0
+    library = matching.Library(songs)
     for rid, info in order[:30]:
         if total >= want * 2:
             break
@@ -95,7 +96,7 @@ def discover_candidates(songs, seed, exclude=(), get=webpage.get, top_n=8, want=
             if not title or int(t.get("duration") or 0) < 60:
                 continue
             k = f"{matching.norm(artist)}|{matching.base_title(title)}"
-            if k in exclude or k in keys or matching.best_match(artist, title, songs):
+            if k in exclude or k in keys or matching.best_match(artist, title, library):
                 continue
             alb = t.get("album") or {}
             keys.add(k)
