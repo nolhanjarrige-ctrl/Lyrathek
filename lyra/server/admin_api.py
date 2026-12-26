@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .. import backup, config, stats, updates
 from ..i18n import tr
-from ..jobs import arrivals, holidays, work
+from ..jobs import arrivals, holidays, tag_repair, work
 from ..jobs.store import FEED, FETES, KEYS, TOKENS
 from ..jobs.work import enqueue_lot
 from ..music import download, history, holiday_calendar, pace, pending
@@ -214,6 +214,28 @@ def restore(site, user):
     site.send(200, {"ok": True})
     threading.Timer(1, lambda: os.execv(
         sys.executable, [sys.executable, *sys.orig_argv[1:]])).start()
+
+
+# --- Réparer les tags --------------------------------------------------------------
+def tags_view(site, user):
+    offset = site.params().get("offset", "0")
+    return site.send(200, tag_repair.view(int(offset) if offset.isdigit() else 0))
+
+
+def tags_do(site, user):
+    """{"do": "scan" | "undo" | "stop"}, ou {"do": "apply", "all": tout sauf `ids` ? sinon eux seuls, "ids": […]}"""
+    b = site.json_body(limit=1024 * 1024)
+    what, ids = b.get("do"), b.get("ids") or []
+    if what == "apply":
+        if not isinstance(ids, list):
+            raise ValueError(tr("introuvable"))
+        tag_repair.apply({str(x) for x in ids}, bool(b.get("all")))
+    elif what in ("scan", "undo", "stop"):
+        getattr(tag_repair, what)()
+    else:
+        raise ValueError(tr("introuvable"))
+    print(f"[web] tags de la bibliothèque : {what} par {user}", flush=True)
+    return site.send(200, tag_repair.view())
 
 
 # --- Playlists de fêtes ----------------------------------------------------------

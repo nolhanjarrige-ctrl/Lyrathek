@@ -21,6 +21,9 @@ enters the library without your consent.
 Each account picks its language and layout: simple mode hides the statistics and the
 advanced settings. You can also upload your own files (MP3, M4A, FLAC, OGG, OPUS).
 
+For the music you already have, “Repair tags” in the Admin page cleans titles and fills in what is missing. It
+shows every change first and can undo them; files keep their name and place.
+
 ## Downloads
 
 They are off at first. The administrator reads a warning, then turns them on, during setup or in the Admin

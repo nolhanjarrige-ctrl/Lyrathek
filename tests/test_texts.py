@@ -21,7 +21,7 @@ def test_tout_est_traduit():
     assert not set(have) - set(want), "traduction inutile"
     for fr, en in have.items():
         assert places(fr) == places(en) and tags(fr) == tags(en), fr
-        assert fr[:1].isspace() == en[:1].isspace() or fr.startswith(" ;"), fr
+        assert fr[:1].isspace() == en[:1].isspace() or fr.startswith((" ;", " :")), fr
 
 
 def test_langue_de_chacun():

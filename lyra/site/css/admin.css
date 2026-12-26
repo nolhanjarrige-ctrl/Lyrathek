@@ -27,6 +27,16 @@
 .flog div{padding:6px 0;border-top:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
 .flog .me{color:var(--muted)}
 .flog .i{width:15px;height:15px;transform:none!important;vertical-align:-3px}
+#tagsBox{grid-column:1/-1}
+.fixhead{align-items:center;justify-content:space-between}
+.fixes{max-height:460px;overflow-y:auto;border:1px solid var(--line);border-radius:var(--r);padding:0 12px;margin-top:6px}
+.fixes>.btn{margin:12px 0}
+.fixrow{display:flex;gap:12px;align-items:flex-start;margin:0;padding:12px 0;border-bottom:1px solid var(--line);color:var(--txt);font-size:15px;cursor:pointer}
+.fixrow:last-child{border-bottom:0}
+.fixrow input{flex:none;width:18px;height:18px;margin:3px 0 0}
+.fixrow>span{min-width:0;overflow-wrap:anywhere}
+.fixrow>span>.hint:last-child{display:block}
+.fixrow s{color:var(--muted)}
 
 @media (min-width:720px){
   .cards{grid-template-columns:repeat(2,minmax(0,1fr))}

@@ -115,6 +115,11 @@ def split_artist_title(text):
     return None, t or None
 
 
+def from_file_name(stem):
+    """« 03 - Zaz_-_Je veux » -> (artiste ou None, titre)."""
+    return split_artist_title(re.sub(r"^\d{1,3}(?:\s*[.)\-_]\s*|\s+)(?=\D)", "", stem).replace("_", " "))
+
+
 def _on(host, *sites):
     """L'adresse est-elle sur un de ces sites ? « netflix.com » n'est pas « x.com »."""
     return any(host == s or host.endswith("." + s) for s in sites)

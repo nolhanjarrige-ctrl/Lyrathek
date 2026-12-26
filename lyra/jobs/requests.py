@@ -1,5 +1,4 @@
 """Les travaux d'une demande : texte ou lien, son à reconnaître, fichier envoyé, réponse à un choix."""
-import re
 from pathlib import Path
 
 from mutagen import File as MutagenFile, MutagenError
@@ -102,8 +101,7 @@ def job_add_file(user, path, name):
         found = audio.tags or {}
         meta = {k: str((found.get(k) or [""])[0]).strip() for k in ("artist", "title", "album")}
         if not (meta["artist"] and meta["title"]):
-            stem = re.sub(r"^\d{1,3}(?:\s*[.)\-_]\s*|\s+)(?=\D)", "", Path(name).stem)
-            artist, title = sources.split_artist_title(stem.replace("_", " "))
+            artist, title = sources.from_file_name(Path(name).stem)
             meta["artist"], meta["title"] = meta["artist"] or artist or "", meta["title"] or title or ""
         if not meta["artist"] and shazam_id.available():
             try:

@@ -11,6 +11,7 @@ import { downloadsHtml } from "./downloads.js";
 import { fetesHtml } from "./fetes.js";
 import { loadInvites } from "./invites.js";
 import { loadOrigins } from "./origins.js";
+import { loadTags } from "./tags.js";
 import { startUpdates } from "./updates.js";
 
 const group = (title, inside, cls = "") => `<section class="group"><h2>${title}</h2><div class="cards ${cls}">${inside}</div></section>`;
@@ -23,8 +24,8 @@ async function loadAdmin() {
     const r = await api("/api/admin");
     box.innerHTML = group(T`Comptes`, accountsHtml(r.users) + `<div class="card" id="invites"><div class="hint">${T`Chargement…`}</div></div>`)
       + group(T`Serveur`, startUpdates(r.updates) + downloadsHtml(r.downloads) + backupsHtml(r.backups) + queueHtml(r), "four")
-      + group(T`Bibliothèque`, fetesHtml(r.fetes) + `<div class="card" id="origins"></div>`);
-    loadInvites(); loadOrigins();
+      + group(T`Bibliothèque`, `<div class="card" id="tagsBox"></div>` + fetesHtml(r.fetes) + `<div class="card" id="origins"></div>`);
+    loadInvites(); loadOrigins(); loadTags();
   } catch (err) { box.innerHTML = `<div class="err">${esc(err.message)}</div>`; }
 }
 onTab("admin", loadAdmin);

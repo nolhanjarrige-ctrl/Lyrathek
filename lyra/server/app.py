@@ -11,7 +11,7 @@ from http.server import ThreadingHTTPServer
 
 from .. import __version__, config, files, navidrome, stats
 from ..i18n import tr
-from ..jobs import arrivals, covers, listening, nightly, previews, work
+from ..jobs import arrivals, covers, listening, nightly, previews, tag_repair, work
 from ..jobs.store import FEED, lang_of
 from ..music import library, notify, pending, shazam_id
 from . import accounts, auth, pages, routes
@@ -85,6 +85,7 @@ def main():
     pending.purge_pending()
     library.start()
     work.WORK.restore()
+    tag_repair.resume()
     tasks = [navidrome.first_admin, work.worker, arrivals.tracker, nightly.nightly, covers.covers_loop,
              listening.stats_loop, accounts.watch]
     if config.ARTIST_COUNTRIES:

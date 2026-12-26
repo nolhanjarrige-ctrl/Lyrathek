@@ -23,6 +23,9 @@ Complete tags, and songs that can always be removed:
   keeps its own tags: only what is missing is added.
 - “Remove” recognises a song by its sound: it finds it even if the file was renamed, moved and tagged again since.
   Songs already added are learned at night, a few hundred at a time, without changing the files.
+- For the songs you already have: Admin, Library, “Repair tags”. Lyrathek shows every change before writing it, you
+  untick what you don't want, and you can undo. Files keep their name and place, so Navidrome keeps your favourites,
+  play counts and playlists.
 
 Retrouve les remix, le funk et les versions ralenties ou accélérées que Shazam ne connaît pas :
 
@@ -49,6 +52,9 @@ Des tags complets, et des morceaux qu'on peut toujours retirer :
   fichier envoyé garde ses tags : seul ce qui manque est ajouté.
 - « Retirer » reconnaît un morceau à son son : il le trouve même si le fichier a été renommé, déplacé et retagué
   depuis. Les morceaux déjà ajoutés sont appris la nuit, quelques centaines à la fois, sans toucher aux fichiers.
+- Pour les morceaux que tu as déjà : Admin, Bibliothèque, « Réparer les tags ». Lyrathek montre chaque changement
+  avant de l'écrire, tu décoches ce que tu ne veux pas, et tu peux annuler. Les fichiers gardent leur nom et leur
+  place : Navidrome garde donc tes favoris, tes écoutes et tes playlists.
 
 # 0.6.0
 

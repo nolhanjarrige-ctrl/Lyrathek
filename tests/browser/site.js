@@ -192,6 +192,16 @@ const SCENARIOS = {
     check("feuilles de style", await page.evaluate(() => getComputedStyle(document.body).backgroundColor) === "rgb(18, 19, 21)");
     errors.length = 0;                                          // les fichiers absents, voulus
   },
+  async tags() {
+    page.on("dialog", d => d.accept());
+    await signIn("ana"); await tab("admin"); await page.click("[data-tags=scan]"); await see(".fixrow");
+    check("deux morceaux", await page.locator(".fixrow").count() === 2 && /Midi \(Lyrics\)\s*→\s*Midi/.test(await text(".fixes")));
+    await page.uncheck('.fixrow:has-text("Soir") input'); check("un seul coché", /\(1\)/.test(await text("[data-tags=apply]")));
+    await page.click("[data-tags=none], [data-tags=all]"); check("tout coché", /\(2\)/.test(await text("[data-tags=apply]")));
+    await page.uncheck('.fixrow:has-text("Soir") input'); await page.click("[data-tags=apply]"); await see("[data-tags=undo]");
+    check("un reste", await page.locator(".fixrow").count() === 1 && /Soir/.test(await text(".fixes")));
+    await page.click("[data-tags=undo]"); await until("annulé", async () => await page.locator(".fixrow").count() === 2);
+  },
   async assistant() {
     await see("[data-step=code]"); check("feuille de style", await page.evaluate(() => getComputedStyle(document.querySelector(".card")).borderRadius) === "8px");
     await page.fill("#code", "faux"); await page.click("#next"); await until("code refusé", () => page.textContent("#err"));

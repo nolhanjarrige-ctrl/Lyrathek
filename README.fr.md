@@ -21,6 +21,9 @@ Quand Lyrathek n'est pas sûr, il demande : rien n'entre dans la bibliothèque s
 Chaque compte choisit sa langue et sa présentation : le mode simple cache les statistiques
 et les réglages avancés. On peut aussi envoyer ses propres fichiers (MP3, M4A, FLAC, OGG, OPUS).
 
+Pour la musique déjà là, « Réparer les tags » dans la page Admin nettoie les titres et complète ce qui
+manque. Chaque changement est montré avant, et peut être annulé ; les fichiers gardent leur nom et leur place.
+
 ## Téléchargements
 
 Ils sont coupés au départ. L'administrateur lit un avertissement puis les active lui-même, pendant

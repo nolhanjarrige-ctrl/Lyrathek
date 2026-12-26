@@ -29,6 +29,25 @@ def _open(path, easy=False):
     return audio
 
 
+def read(path):
+    """Les tags du fichier, sous les mêmes noms dans tous les formats : {nom: [valeurs]}."""
+    audio = MutagenFile(str(path), easy=True)
+    if audio is None:
+        raise RuntimeError(f"fichier audio illisible : {Path(path).name}")
+    return {k.lower(): [str(v) for v in audio[k]] for k in (audio.keys() if audio.tags else ())}
+
+
+def put_back(path, old):
+    """Remet d'anciennes valeurs ; un tag qui n'existait pas est retiré."""
+    audio = _open(path, easy=True)
+    for k, v in old.items():
+        if v:
+            audio[k] = v
+        elif k in audio:
+            del audio[k]
+    audio.save()
+
+
 def write_tags(path, title=None, artist=None, album=None, **more):
     """Écrit ces tags et laisse les autres. Relit le fichier : des tags qui n'ont pas tenu
     (en-tête abîmé) sont refaits de zéro, sinon c'est une erreur, jamais un morceau sans nom."""
@@ -68,6 +87,19 @@ def embed_cover(path, data):
         audio.tags.add(APIC(encoding=3, mime="image/jpeg", type=3, desc="Cover", data=data))
     else:
         audio["metadata_block_picture"] = [base64.b64encode(_picture(data).write()).decode()]
+    audio.save()
+
+
+def drop_cover(path):
+    audio = _open(path)
+    if isinstance(audio, FLAC):
+        audio.clear_pictures()
+    elif hasattr(audio.tags, "delall"):
+        audio.tags.delall("APIC")
+    else:
+        for k in ("covr", "metadata_block_picture"):
+            if k in audio:
+                del audio[k]
     audio.save()
 
 
@@ -114,14 +146,17 @@ def find_cover(path, meta):
                                 vid=vid, ytm=ytm())
 
 
-def _add_cover(path, meta):
+def add_cover(path, meta):
+    """Cherche la pochette et l'intègre. Faux s'il n'y en a pas."""
     try:
         data, src = find_cover(path, meta)
         if data:
             embed_cover(path, data)
             print(f"[lyra] pochette : {src}", flush=True)
+        return bool(data)
     except Exception as e:
         print(f"[lyra] pochette : {e}", flush=True)
+        return False
 
 
 def clean(meta):
@@ -142,7 +177,7 @@ def finalize(path, meta, user):
         meta["album"] = album                     # rangé dans le dossier de cet album
     meta["albumartist"] = more.get("albumartist") or ""
     write_tags(path, meta.get("title"), meta.get("artist"), album, **more)
-    _add_cover(path, meta)
+    add_cover(path, meta)
     set_comment(path, tr("Ajouté avec Lyrathek par {user}", user=user))
 
 
@@ -155,4 +190,4 @@ def complete(path, meta):
         more["artists"] = list(have["artist"])
     write_tags(path, **{k: v for k, v in more.items() if not have.get(k)})
     if not has_cover(path):
-        _add_cover(path, meta)
+        add_cover(path, meta)

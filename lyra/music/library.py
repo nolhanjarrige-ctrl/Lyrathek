@@ -11,6 +11,7 @@ import secrets
 import shutil
 import stat
 import subprocess
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -125,6 +126,33 @@ def add(src, artist, title, album=None, albumartist=None):
     return dest, True
 
 
+def rewrite(path, change):
+    """Modifie les tags d'un morceau sans jamais risquer l'original : `change` travaille sur une copie,
+    qui ne prend sa place que si le son y est resté le même."""
+    before = sound_print(path)
+    with tempfile.TemporaryDirectory(dir=config.TMP_DIR) as tmp:
+        copy = Path(tmp) / f"copie{path.suffix.lower()}"
+        shutil.copyfile(path, copy)
+        change(copy)
+        if not before or sound_print(copy) != before:
+            raise RuntimeError(f"le son a changé, tags non écrits : {path.name}")
+        part = path.with_name(f".{secrets.token_hex(6)}.part")
+        with _LOCK:
+            try:
+                shutil.copyfile(copy, part)
+                owner = path.stat()
+                shutil.copymode(path, part)
+                if (owner.st_uid, owner.st_gid) != (part.stat().st_uid, part.stat().st_gid):
+                    try:
+                        os.chown(part, owner.st_uid, owner.st_gid)
+                    except OSError:
+                        pass                     # permis seulement à root : le fichier reste à Lyrathek
+                os.replace(part, path)
+            except OSError:
+                part.unlink(missing_ok=True)
+                raise
+
+
 def relative(path):
     return str(Path(path).relative_to(config.MUSIC_DIR))
 
@@ -157,6 +185,11 @@ def find(artist, title, rel=None, sound=None):
         return named
     # Le nom ne mène à rien, ou à un autre son : on ouvre les fichiers
     return _by_content(root, artist, title, sound) or named
+
+
+def songs():
+    """Tous les morceaux de la bibliothèque."""
+    return _songs(config.MUSIC_DIR)
 
 
 def _songs(root):

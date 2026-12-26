@@ -76,14 +76,15 @@ def split_artists(artist, whole=()):
     return list(dict.fromkeys(x.strip() for x in re.split(r",\s+|\s+(?:feat|ft)\.?\s+", artist) if x.strip()))
 
 
-def look(meta):
+def look(meta, itunes=True):
     """Les tags à ajouter à {"artist", "title", "album"} : album, albumartist, artists, date, genre,
-    tracknumber, discnumber, isrc. Seulement ceux qu'on a trouvés."""
+    tracknumber, discnumber, isrc. Seulement ceux qu'on a trouvés. `itunes=False` : pour une
+    longue série, iTunes refuse au-delà d'une vingtaine de demandes par minute."""
     if not (meta.get("artist") and meta.get("title")):
         return {}
     names = split_artists(meta["artist"])
     q = urllib.parse.quote(f"{names[0]} {meta['title']}")
-    found = _itunes(meta, q) + _deezer(meta, q)
+    found = (_itunes(meta, q) if itunes else []) + _deezer(meta, q)
     names = split_artists(meta["artist"], [f["whole"] for f in found if f.get("whole")])
     more = next((f["artists"] for f in found if f.get("artists")), [])
     # Deezer connaît parfois un invité de plus ; il ne remplace jamais ce qui a été identifié

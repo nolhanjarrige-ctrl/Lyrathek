@@ -89,6 +89,18 @@ def test_site(site, scenario):
     play(site, scenario)
 
 
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg absent")
+def test_tags(lyra):
+    server, url = navidrome.start()
+    base, box = lyra(LYRA_NAVIDROME_URL=url, LYRA_NAVIDROME_USER="ana", LYRA_NAVIDROME_PASSWORD="motdepasse-ana", LYRA_ADMINS="ana",
+                     https_proxy="http://127.0.0.1:9", HTTPS_PROXY="http://127.0.0.1:9")          # sans Internet
+    for n, title in enumerate(("Midi (Lyrics)", "Soir (Lyrics)")):
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"sine=f={300 + 99 * n}:duration=2",
+                        "-metadata", f"title={title}", "-metadata", "artist=Zed", str(box / f"music/{n}.mp3")], check=True)
+    play(base, "tags")
+    server.shutdown()
+
+
 def test_assistant(lyra):
     base, box = lyra()
     play(base, "assistant", SETUP_CODE=(box / "data/setup-code").read_text().strip())

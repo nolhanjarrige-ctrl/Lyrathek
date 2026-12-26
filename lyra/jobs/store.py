@@ -181,6 +181,12 @@ SAVED = Store(config.DATA_DIR / "queue.json")
 # Les tâches de nuit (nightly.py). {done: jour des dernières, « 2026-12-26 »}
 NIGHT = Store(config.DATA_DIR / "nightly.json")
 
+# Réparer les tags (tag_repair.py). {state: "scan", "apply", "undo" pendant un travail, puis "ready" ; last: le dernier ;
+#   stopped: arrêté avant la fin ; done, total ; ts ;
+#   items: [{id, path, title, artist ; old, new: {tag: [valeurs]} ; cover: pochette à trouver ;
+#            names: ce qui sert à la chercher ; state: "done", "error" ou absent ; covered: pochette ajoutée ; why}]}
+REPAIR = Store(config.DATA_DIR / "retag.json")
+
 # Choix de chaque compte. compte -> {lang: "fr" | "en", mode: "simple" | "full"}
 PREFS = Store(config.DATA_DIR / "prefs.json")
 
