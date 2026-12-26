@@ -46,3 +46,13 @@ def test_icones_presentes():
     have = set(re.findall(r'<symbol id="i-(\w+)"', page))
     used = set(re.findall(r'href="#i-(\w+)"', page)) | set(re.findall(r'\bic\("(\w+)"', page))
     assert used <= have, used - have
+
+
+def test_emojis_du_serveur_connus():
+    """Tout émoji écrit par le serveur est changé en icône, ou retiré, par la page."""
+    page = (texts.LYRA / "web.html").read_text(encoding="utf-8")
+    marks = page[page.index("const MARKS"):page.index("const markRe")]
+    for path in texts.LYRA.glob("*.py"):
+        for text in texts.in_python(path):
+            for c in re.findall("[\u2600-\u27bf\u2b00-\u2bff\U0001f000-\U0001faff]", text):
+                assert c in marks, (path.name, c, text)

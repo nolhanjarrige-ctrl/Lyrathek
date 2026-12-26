@@ -133,7 +133,7 @@ summary{cursor:pointer}
 .msg.wide{display:block;white-space:normal}
 .msg .i{width:18px;height:18px}
 .msg .when{font-size:12px;color:var(--muted);margin-top:4px;display:block}
-.choices,.tracks{display:flex;flex-direction:column;margin-top:10px;white-space:normal;border-top:1px solid var(--line)}
+.choices,.tracks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:0 28px;margin-top:10px;white-space:normal;border-top:1px solid var(--line)}
 .cand{position:relative;display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
 .cand.playing .t{color:var(--star)}
 .pick{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:48px;margin:0;text-align:left;background:none;border:0;padding:0;color:var(--txt);font-size:16px;cursor:pointer}
@@ -302,7 +302,7 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
 /* ---- Admin ---- */
 #admin{display:grid;gap:28px}
 .group>h2{font-size:17px;font-weight:600;margin:0 0 12px}
-.cards{display:grid;gap:16px;align-items:start}.cards>*{min-width:0}
+.cards{display:grid;gap:16px}.cards>*{min-width:0}
 .inv-form{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.inv-form input{flex:1;min-width:140px}
 .inv{padding:12px 0;border-top:1px solid var(--line)}
 .c{font:600 15px ui-monospace,Menlo,Consolas,monospace}
@@ -339,7 +339,7 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
   #topbar .mark{position:fixed;left:24px;top:22px;z-index:13}#topbar .mark span{display:inline}
   #menuBtn{position:fixed;left:12px;bottom:calc(var(--now) + 12px);width:calc(var(--sw) - 24px);z-index:13;height:42px;padding:0 12px;max-width:none}
   #menu{position:fixed;left:12px;right:auto;top:auto;bottom:calc(var(--now) + 62px)}
-  #topbar,#app{margin-left:var(--sw);padding-left:max(32px,calc((100vw - var(--sw) - 1120px)/2));padding-right:max(32px,calc((100vw - var(--sw) - 1120px)/2))}
+  #topbar,#app{margin-left:var(--sw);padding-left:clamp(32px,2.4vw,64px);padding-right:clamp(32px,2.4vw,64px)}
   #topbar{z-index:14;margin-right:0;border-bottom:0;padding-top:24px;padding-bottom:12px}
   h1{font-size:24px;letter-spacing:-.01em}
   #app{padding-top:8px;padding-bottom:calc(var(--now) + 32px)}
@@ -359,7 +359,7 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
   #login>:is(#guideHome,.foot){grid-column:1/-1}
   .tagline{font-size:40px}
   /* Lecteur : morceau, commandes, volume */
-  #now{bottom:0;height:76px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,560px) minmax(0,1fr);gap:24px;padding:0 20px}
+  #now{bottom:0;height:76px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,min(44vw,1000px)) minmax(0,1fr);gap:24px;padding:0 20px}
   #now .who{display:flex;align-items:center;gap:8px;min-width:0}
   #now .who .spick{flex:0 1 auto}
   #nowProg{display:none}
@@ -370,7 +370,31 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
   .nvol{display:flex;align-items:center;gap:8px;justify-content:flex-end;color:var(--muted)}.nvol input{max-width:110px}
   #stats{grid-template-columns:repeat(6,minmax(0,1fr));align-items:start}
   #stats>*{grid-column:span 6}
+  #stats>:is(.w2,.w3,.side){align-self:stretch}#stats .w2{display:flex;flex-direction:column}#stats .w2 .rank{flex:1}
   #stats .w4{grid-column:span 4}#stats .w3{grid-column:span 3}#stats :is(.w2,.side){grid-column:span 2}
+}
+/* Grand écran : plus de colonnes, pas de marges vides */
+@media (min-width:1500px){
+  #feedPane{grid-template-columns:minmax(0,1fr) 380px}
+  #admin .fetes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px}
+  .rcols{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tiles{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:28px 20px}.tiles.line .tile{flex-basis:180px}
+  #stats .near{grid-column:span 2}#stats .last{grid-column:span 6;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;align-content:start}#stats .near+.last{grid-column:span 4}#stats .last h3{grid-column:1/-1}
+  #stats .side{grid-column:span 3;grid-template-columns:repeat(2,minmax(0,1fr))}#stats .w4{grid-column:span 3}
+  #stats .side .card{display:flex;flex-direction:column}
+  #stats .side .bars{flex:1;min-height:180px}#stats .side .heat{flex:1}#stats .side .heat i{height:100%;min-height:18px}
+}
+@media (min-width:1900px){
+  body{font-size:16px}
+  :root{--sw:260px}
+  #feedPane{grid-template-columns:minmax(0,1fr) 700px}
+  .feedSide{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+  .cards.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #admin .fetes{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .rcols{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+  #recent{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 36px}
+  #recent .item:nth-child(-n+2){padding-top:0}
+  #libBody .list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px}
 }
 @media (max-width:999px){#now .who{display:contents}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:0s!important;transition:none!important}}
@@ -678,7 +702,8 @@ const PLAY = ic("play", "f"), PAUSE = ic("pause", "f");
 /* Les messages gardés par le serveur portent des émojis : ici ils deviennent des icônes sobres, ou rien */
 const MARKS = { "✅": "check ok", "❌": "x bad", "⚠️": "alert warn", "🤔": "help warn", "🤷": "help warn", "❓": "help warn", "⬇️": "down", "📚": "library", "🗑": "x", "🔗": "link",
   "🕒": "clock", "⏳": "clock", "⏱️": "clock", "☕": "clock", "🎤": "mic", "🎙️": "mic", "🎧": "music", "🎵": "music", "🎯": "check ok", "📀": "disc", "📻": "list", "📁": "folder", "📱": "link", "🔔": "bell", "🔎": "search", "✏️": "pencil", "❤️": "heart", "⭐": "heart",
-  "🌍": "", "✨": "", "🆕": "", "📺": "", "🧹": "", "👋": "", "👌": "", "🔁": "", "🕰️": "", "🎲": "", "🔑": "", "🔒": "" };
+  "🌍": "", "✨": "", "🆕": "", "📺": "", "🧹": "", "👋": "", "👌": "", "🔁": "", "🕰️": "", "🎲": "", "🔑": "", "🔒": "",
+  "🎄": "", "🥂": "", "💘": "", "🐣": "", "🎶": "", "☀️": "", "🎃": "" };
 const markRe = new RegExp("(" + Object.keys(MARKS).map(m => m.replace("\uFE0F", "") + "\uFE0F?").join("|") + ") ?", "gu");
 const markIcon = m => { const [n, c] = (MARKS[m] ?? MARKS[m + "\uFE0F"] ?? MARKS[m.replace("\uFE0F", "")] ?? "").split(" "); return n ? ic(n, c) : ""; };
 const marks = html => html.replace(markRe, (_, m) => { const i = markIcon(m); return i && i + " "; }).replace(/(\d)\uFE0F?\u20E3/g, "$1.");
@@ -823,7 +848,7 @@ function candHtml(b, item) {
   const kind = b.data.split(":")[0];
   if (!c) {
     const cls = kind === "no" ? "btn ghost small" : "btn small";
-    return `<button class="${cls}" data-act="${esc(b.data)}" data-id="${item.id}">${esc(b.text)}</button>`;
+    return `<button class="${cls}" data-act="${esc(b.data)}" data-id="${item.id}">${esc(b.text.replace(markRe, ""))}</button>`;
   }
   const img = c.cover ? `<img src="${esc(c.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="noimg">${ic("music")}</span>`;
   const tag = kind === "ok" ? ic("check") : "";
@@ -965,7 +990,7 @@ async function loadSide() {
   sideT = Date.now();
   try {
     const r = await api("/api/recent");
-    $("#sideRecent").innerHTML = r.items.length ? r.items.slice(0, 7).map(e =>
+    $("#sideRecent").innerHTML = r.items.length ? r.items.slice(0, window.innerWidth < 1900 ? 7 : 12).map(e =>
       `<div class="side-it">${esc(e.title)}<div class="a">${esc(e.artist)} · ${esc(e.ago)}</div></div>`).join("")
       : T`Rien pour l'instant : demande ta première musique !`;
   } catch (e) {}
@@ -1492,7 +1517,7 @@ const songHtml = (s, l, n) => `<div class="song" data-id="${esc(s.id)}" data-l="
 function songsHtml(songs) {
   if (!songs.length) return `<div class="hint">${T`Aucun morceau ici.`}</div>`;
   const l = LISTS.push(songs) - 1;
-  return `<div>${songs.map((s, n) => songHtml(s, l, n)).join("")}</div>`;
+  return `<div class="list">${songs.map((s, n) => songHtml(s, l, n)).join("")}</div>`;
 }
 const playBtns = l => `<div class="acts2"><button class="btn small" data-all="${l}">${PLAY}${T`Tout écouter`}</button>
   <button class="btn ghost small" data-all="${l}" data-mix>${ic("shuffle")}${T`Mélanger`}</button></div>`;
@@ -1833,7 +1858,7 @@ async function loadAdmin() {
   box.innerHTML = `<div class="hint">${T`Chargement…`}</div>`;
   try {
     const r = await api("/api/admin");
-    const group = (title, inside) => `<section class="group"><h2>${title}</h2><div class="cards">${inside}</div></section>`;
+    const group = (title, inside, cls = "") => `<section class="group"><h2>${title}</h2><div class="cards ${cls}">${inside}</div></section>`;
     const users = (r.users.length ? r.users.map(u => `<details class="urow"><summary><div style="flex:1">
           <div class="u">${esc(u.user)}</div><div class="hint">${u.last ? T`vu ${ago(u.last)}` : T`jamais venu sur le site`}</div>
           <div class="pills">
@@ -1850,7 +1875,7 @@ async function loadAdmin() {
         </details>`).join("") : `<div class="hint" style="padding:16px 0">${T`Aucune demande pour l'instant.`}</div>`);
     box.innerHTML = group(T`Comptes`, `<div class="card users">${users}</div><div class="card" id="invites"><div class="hint">${T`Chargement…`}</div></div>`)
       + group(T`Serveur`, updatesHtml(UP = r.updates) + downloadsHtml(r.downloads) + backupsHtml(r.backups)
-        + `<div class="card"><b>${T`File d'attente`}</b><div class="hint">${r.running ? T`en cours pour ${esc(r.running)}` : T`libre`}${r.queue ? T` · ${r.queue} en attente` : ""}</div></div>`)
+        + `<div class="card"><b>${T`File d'attente`}</b><div class="hint">${r.running ? T`en cours pour ${esc(r.running)}` : T`libre`}${r.queue ? T` · ${r.queue} en attente` : ""}</div></div>`, "four")
       + group(T`Bibliothèque`, fetesHtml(r.fetes) + `<div class="card" id="origins"></div>`);
     loadInvites(); loadOrigins();
   } catch (err) { box.innerHTML = `<div class="err">${esc(err.message)}</div>`; }
@@ -2075,8 +2100,8 @@ function drawStats() {
     + rankCard(T`Artistes`, r.artists.map(([name, n]) => ({ name, n })), (x, i, b) => `<button class="rank" data-find="${esc(x.name)}"><span class="i">${i + 1}</span><span class="tx"><b>${esc(x.name)}</b>${b}</span><span class="k">${num(x.n)}</span></button>`)
     + rankCard(T`Morceaux`, r.tracks.slice(0, 10), (x, i, b) => `<button class="rank" data-play1="${esc(x.id)}"><span class="i">${i + 1}</span>${art(x.id, 96)}<span class="tx"><b>${esc(x.title)}</b><span>${esc(x.artist)}</span>${b}</span><span class="k">${num(x.n)}</span></button>`)
     + rankCard(T`Albums`, r.albums, (x, i, b) => `<button class="rank" data-find="${esc(x.name)}"><span class="i">${i + 1}</span>${art(x.id, 96, "disc")}<span class="tx"><b>${esc(x.name)}</b><span>${esc(x.artist)}</span>${b}</span><span class="k">${num(x.n)}</span></button>`)
-    + ((r.alike || []).length ? `<div class="card w3"><h3>${T`Goûts proches`}</h3>${r.alike.map(x => `<button class="rank" data-who="${esc(x.user)}"><span class="tx"><b>${esc(x.user)}</b><span>${T`En commun : ${esc(x.artists.join(", "))}`}</span></span><span class="k">${x.percent} %</span></button>`).join("")}</div>` : "")
-    + (r.recent.length ? `<div class="card w3"><h3>${T`Dernières écoutes`}</h3>${r.recent.slice(0, 8).map(x => `<button class="rank" data-play1="${esc(x.id)}">${art(x.id, 96)}<span class="tx"><b>${esc(x.title)}</b><span>${esc(x.artist)}</span></span><span class="k">${ago(x.ts)}</span></button>`).join("")}</div>` : "")
+    + ((r.alike || []).length ? `<div class="card w3 near"><h3>${T`Goûts proches`}</h3>${r.alike.map(x => `<button class="rank" data-who="${esc(x.user)}"><span class="tx"><b>${esc(x.user)}</b><span>${T`En commun : ${esc(x.artists.join(", "))}`}</span></span><span class="k">${x.percent} %</span></button>`).join("")}</div>` : "")
+    + (r.recent.length ? `<div class="card w3 last"><h3>${T`Dernières écoutes`}</h3>${r.recent.slice(0, 8).map(x => `<button class="rank" data-play1="${esc(x.id)}">${art(x.id, 96)}<span class="tx"><b>${esc(x.title)}</b><span>${esc(x.artist)}</span></span><span class="k">${ago(x.ts)}</span></button>`).join("")}</div>` : "")
     + priv + (mine ? `<div class="hint">${note}</div>` : "");
 }
 const songsOf = async ids => (await Promise.allSettled(ids.map(id => api("/api/music/song?id=" + encodeURIComponent(id))))).flatMap(x => x.status === "fulfilled" ? x.value.songs : []);
@@ -2150,7 +2175,7 @@ function fetesHtml(fx) {
   const d = s => new Date(s + "T12:00").toLocaleDateString(LOCALE, { day: "numeric", month: "short" });
   return `<div class="card"><b>${T`Playlists de fêtes`}</b>
     <div class="hint">${T`Communes à tous, créées ${fx.before} j avant, retirées ${fx.after} j après. Portées par le compte ${esc(fx.owner || T`— (aucun admin connecté)`)}.`}</div>
-    <div style="margin-top:8px">${fx.items.map(x => `<div class="fete"><div class="t">${esc(plain(x.name))}
+    <div class="fetes" style="margin-top:8px">${fx.items.map(x => `<div class="fete"><div class="t">${esc(plain(x.name))}
         <div class="hint">${d(x.start)} → ${d(x.end)}${x.live ? T` · en ligne (${x.count} morceaux)` : ""}${x.forced ? T` · essai` : ""}</div></div>
         ${x.forced ? `<button class="btn ghost small" data-fete="${esc(x.key)}" data-stop="1">${T`Retirer`}</button>`
           : x.active ? "" : `<button class="btn ghost small" data-fete="${esc(x.key)}">${T`Créer maintenant`}</button>`}</div>`).join("")}</div></div>`;

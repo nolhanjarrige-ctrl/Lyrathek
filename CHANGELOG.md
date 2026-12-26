@@ -1,3 +1,11 @@
+# 0.4.1
+
+On a large screen, every page now uses the whole width, with more columns instead of empty margins. The last emojis
+on the buttons and in the messages are gone.
+
+Sur un grand écran, chaque page utilise maintenant toute la largeur, avec plus de colonnes au lieu de marges vides.
+Les derniers émojis des boutons et des messages ont disparu.
+
 # 0.4.0
 
 A new, plainer interface: one dark background, one set of icons, no more emojis. The menu is on the left on a
