@@ -196,10 +196,12 @@ def cover_one(pid, kind, owner=None, name=None, badge=None):
 def _all_playlists():
     """Toutes les playlists (API native, vue admin) + celles des comptes
     connectés au site. [{id, name, uploadedImage?, owner?}]"""
-    out = {}
+    out, before = {}, list(COVERS.data)
     try:
-        for p in navidrome.native("GET", "/api/playlist?_start=0&_end=2000") or []:
+        for p in navidrome.native("GET", "/api/playlist?_start=0&_end=100000") or []:
             out[p["id"]] = p
+        if out:                                  # playlists supprimées : leur fiche ne sert plus
+            _forget_covers([pid for pid in before if pid not in out])
     except Exception as e:
         print(f"[pochettes] liste des playlists : {e}", flush=True)
     for user in list(TOKENS.data):
@@ -212,6 +214,14 @@ def _all_playlists():
     return list(out.values())
 
 
+def _forget_covers(pids):
+    if pids:
+        with COVERS.lock:
+            for pid in pids:
+                COVERS.data.pop(pid, None)
+            COVERS.save()
+
+
 def covers_pass():
     """Pochettes de toutes les playlists (voir cover_one)."""
     if _TOO_OLD["yes"]:
@@ -222,7 +232,7 @@ def covers_pass():
             if pid and pid != "off":
                 lyra.add(pid)
                 cover_one(pid, key, owner=user)
-    wk = datetime.now().isocalendar()[1]
+    wk = datetime.now(config.timezone()).isocalendar()[1]
     for user, d in list(DISC.data.items()):
         if d.get("pid"):
             lyra.add(d["pid"])
@@ -238,8 +248,8 @@ def covers_pass():
         lyra.add(f["pid"])
         if f.get("off") or f["pid"] in COVERS.data:
             continue
-        if "cover" not in f:
-            f["cover"] = playlist_sources.source_cover(f)
+        if not f.get("cover") and time.time() - f.get("cover_ts", 0) > 86400:    # un essai par jour
+            f["cover"], f["cover_ts"] = playlist_sources.source_cover(f), time.time()
             with FOLLOW.lock:
                 FOLLOW.save()
         if f.get("cover"):

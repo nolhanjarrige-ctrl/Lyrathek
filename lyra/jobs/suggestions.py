@@ -35,7 +35,7 @@ def suggest(user, q):
         hit = _SUGG.get(key)
     if not hit or time.time() - hit[0] > 600:
         yt = ytm()
-        words, items = [], []
+        words, items, failed = [], [], False
         try:
             words = [w for w in (yt.get_search_suggestions(q) or [])
                      if isinstance(w, str) and w.lower() != key][:4]
@@ -45,7 +45,7 @@ def suggest(user, q):
             res = yt.search(q, limit=10) or []
         except Exception as e:
             print(f"[suggest] recherche : {e}", flush=True)
-            res = []
+            res, failed = [], True
         arts, songs, seen, song_ids = [], [], set(), {}
         for r in res:
             typ = r.get("resultType")
@@ -108,10 +108,11 @@ def suggest(user, q):
         arts = [{k: v for k, v in a.items() if not k.startswith("_")} for a in arts[:2]]
         items = arts + songs[:6 - len(arts)]
         hit = (time.time(), words, items)
-        with _SUGG_LOCK:
-            if len(_SUGG) > 400:
-                _SUGG.clear()
-            _SUGG[key] = hit
+        if not failed:                            # une panne ne vaut pas « rien trouvé »
+            with _SUGG_LOCK:
+                if len(_SUGG) > 400:
+                    _SUGG.clear()
+                _SUGG[key] = hit
     _ts, words, items = hit
     out = []
     for it in items:

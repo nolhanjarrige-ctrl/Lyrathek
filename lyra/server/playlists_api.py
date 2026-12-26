@@ -43,7 +43,7 @@ def pl_owned(user, pid):
 
 def playlists_view(user):
     out = []
-    for fid, f in FOLLOW.data.items():
+    for fid, f in list(FOLLOW.data.items()):
         if f["user"] != user or f.get("off"):
             continue
         out.append({"id": fid, "name": f["name"], "source": playlist_sources.SOURCES.get(f["source"], f["source"]),
@@ -55,14 +55,14 @@ def playlists_view(user):
     if user in TOKENS.data:
         try:
             res = user_library.user_call(user, "getPlaylists")
-            follow_by_pid = {f["pid"]: fid for fid, f in FOLLOW.data.items()
+            follow_by_pid = {f["pid"]: fid for fid, f in list(FOLLOW.data.items())
                              if f["user"] == user and not f.get("off")}
             auto_pids = set((AUTOPL.data.get(user) or {}).values())
             auto_pids.add((DISC.data.get(user) or {}).get("pid"))
             for p in (res.get("playlists") or {}).get("playlist") or []:
                 item = {"pid": p["id"], "name": p.get("name"), "count": p.get("songCount", 0),
                         "public": bool(p.get("public"))}
-                if p.get("owner") in (None, user):
+                if user_library.owns(user, p):
                     item["follow"] = follow_by_pid.get(p["id"])
                     item["auto"] = p["id"] in auto_pids
                     mine.append(item)
