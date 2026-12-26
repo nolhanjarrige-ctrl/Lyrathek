@@ -134,7 +134,7 @@ def revoke_invite(conn, code):
 # --------------------------------------------------------------------------
 def create_user(conn, navidrome_username, birthday=None,
                 invite_code=None):
-    """Note l'inscription. Le compte Navidrome lui-même est créé par web.py."""
+    """Note l'inscription. Le compte Navidrome lui-même est créé par server/accounts.py."""
     conn.execute(
         "INSERT OR REPLACE INTO users "
         "(navidrome_username, birthday, invite_code, created_at) VALUES (?, ?, ?, ?)",

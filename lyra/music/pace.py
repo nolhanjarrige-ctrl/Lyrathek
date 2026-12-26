@@ -9,7 +9,7 @@ ne l'a pas activé (LYRA_DOWNLOADS), puis il reste lent exprès.
                    15 minutes tous les 10 à 20 morceaux. Pendant ces attentes,
                    les morceaux seuls passent devant.
 
-La file (web.py) dit si le travail en cours est un lot (`batch`) et comment
+La file (jobs/work.py) dit si le travail en cours est un lot (`batch`) et comment
 occuper une attente (`set_idle`).
 """
 import random

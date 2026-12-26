@@ -221,21 +221,23 @@ Tous les réglages sont décrits dans [lyra.env.example](lyra.env.example).
 
 ## Le code
 
-| Fichier | Rôle |
+Tout est dans `lyra/`, en trois dossiers et quelques fichiers communs. `server/` peut appeler `jobs/`, qui
+peut appeler `music/`, jamais l'inverse : un test le vérifie.
+
+| Dossier ou fichier | Rôle |
 |---|---|
+| `server/` | le site : `routes.py` (la liste des adresses et qui y a droit), `app.py` (réception, contrôle des droits, démarrage), un module par sujet |
+| `jobs/` | la file d'attente (`work.py`), les données gardées (`store.py`), et ce qui tourne en arrière-plan : demandes, artistes suivis, playlists, fêtes, tâches de nuit |
+| `music/` | d'une demande à un morceau rangé (`pipeline.py`) : identifier, télécharger, vérifier, taguer, ranger, retrouver |
+| `web.html`, `setup.html` | la page du site et celle de l'assistant de démarrage |
 | `config.py` | tous les réglages, lus à un seul endroit |
-| `core.py` | d'une demande à un morceau tagué : identifier, vérifier, télécharger |
-| `library.py` | ranger, retrouver, mettre à la corbeille, paroles, relecture par Navidrome |
-| `backup.py` | sauvegarde et restauration des données |
-| `setup.py`, `setup.html` | l'assistant de démarrage |
-| `pace.py` | accord pour télécharger, limites par heure et pauses |
+| `navidrome.py`, `db.py`, `invites.py`, `stats.py` | Navidrome, inscriptions, codes d'invitation, statistiques |
+| `setup.py`, `backup.py`, `updates.py` | assistant de démarrage, sauvegarde et restauration, mises à jour |
 | `i18n.py`, `locales/` | les langues : le français est dans le code, les autres dans `locales/` |
-| `player.py` | le lecteur : la bibliothèque et le son, demandés à Navidrome |
-| `updates.py` | mises à jour, avec `install/lyra auto-update` ou `docker/updater.sh` |
-| `web.py`, `web.html` | le site, la file d'attente, les tâches de nuit |
-| `playlists.py`, `fetes.py`, `playlist_cover.py` | playlists importées, automatiques, de fêtes, et leurs pochettes |
-| `smart_search.py`, `shazam_id.py`, `title_tidy.py`, `cover_art.py`, `lyrics.py` | recherche, reconnaissance, titres, pochettes, paroles |
-| `navidrome.py`, `db.py`, `invites.py` | Navidrome, inscriptions, codes d'invitation |
+
+Pour ajouter une adresse : une fonction dans `server/`, une ligne dans `routes.py`. Pour ajouter une tâche :
+une fonction marquée `@job` dans `jobs/`, donnée à la file ; elle est alors reprise après un redémarrage.
+Son nom est gardé sur le disque : ne pas le changer sans prévoir l'ancien.
 
 Tests : `pip install pytest`, puis `python -m pytest`.
 

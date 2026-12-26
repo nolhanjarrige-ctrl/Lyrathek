@@ -5,7 +5,7 @@ la playlist est créée quelques jours avant et retirée quelques jours après.
 Morceaux : ce qui est déjà dans la bibliothèque (mots du titre, de l'album, du
 genre) et une dizaine de découvertes (playlist Deezer publique du thème).
 
-Ce module ne fait que le calcul (dates, choix) ; web.py crée, remplit et retire
+Ce module ne fait que le calcul (dates, choix) ; jobs/holidays.py crée, remplit et retire
 les playlists.
 """
 import json
