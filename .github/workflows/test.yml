@@ -21,8 +21,18 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: pip install -r requirements.txt pytest ruff
-      - run: ruff check --select F .
-      - run: pytest -q
+      - run: ruff check .
+      - run: pytest -q --ignore tests/browser
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt pytest
+      - run: npm install --global playwright@1 && npx playwright install --with-deps chromium
+      - run: pytest -q tests/browser
   shell:
     runs-on: ubuntu-24.04
     steps:

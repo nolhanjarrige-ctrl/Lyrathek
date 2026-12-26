@@ -79,6 +79,13 @@ def test_dans_le_doute_personne_n_est_deconnecte(nd):
     assert auth.read_cookie(lea) == "lea"
 
 
+def test_navidrome_reparti_de_zero(nd):
+    cookies = {u: sign_in(u) for u in ("lea", "tom")}
+    nd[:] = ["admin"]
+    accounts.close_removed()
+    assert all(auth.read_cookie(c) == u for u, c in cookies.items())
+
+
 def test_plus_de_mille_comptes(nd):
     nd += [f"u{i}" for i in range(2500)]
     cookie = sign_in("u2499")

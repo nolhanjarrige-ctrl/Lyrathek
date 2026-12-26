@@ -20,15 +20,29 @@ def is_gone(user):
     return not (GONE.data.get(user) or {"back": True})["back"]
 
 
+def read(path):
+    """Le dictionnaire d'un fichier ; {} s'il manque. Abîmé, il est gardé à côté (.abime) :
+    la prochaine écriture l'effacerait."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return data
+    except FileNotFoundError:
+        return {}
+    except ValueError:
+        pass
+    aside = path.with_name(path.name + ".abime")
+    path.replace(aside)
+    print(f"[web] {path.name} est illisible : gardé dans {aside.name}", flush=True)
+    return {}
+
+
 class Feed:
     """Le fil de messages de chaque compte."""
     def __init__(self, path):
         self.path = path
         self.lock = threading.Lock()
-        try:
-            self.data = json.loads(path.read_text(encoding="utf-8"))
-        except Exception:
-            self.data = {}
+        self.data = read(path)
 
     def save(self):
         try:
@@ -94,10 +108,7 @@ class Store:
     def __init__(self, path):
         self.path = path
         self.lock = threading.Lock()
-        try:
-            self.data = json.loads(path.read_text(encoding="utf-8"))
-        except Exception:
-            self.data = {}
+        self.data = read(path)
 
     def save(self):
         try:

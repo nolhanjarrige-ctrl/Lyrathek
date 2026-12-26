@@ -1,3 +1,54 @@
+# 0.5.0
+
+The whole code was reviewed and about 80 defects fixed. The main ones:
+
+- “Remove” and the clean-up of discoveries can no longer take another song with a similar title, and keep any song
+  someone plays, likes or has in a playlist.
+- An update that fails or is cut off puts everything back, requests included. A restore that fails too.
+- Requests waiting in the queue survive a restart.
+- Signing out leaves nothing on the page for the next person. Accounts removed in Navidrome lose their access.
+- Sign-in attempts are really limited, and links to local addresses are refused.
+- Accounts with a capital letter in Navidrome, titles with “ - ” or in capitals, “Shuffle”, playback errors.
+- The page works with the keyboard alone and on very narrow screens.
+
+For developers: the code is split into small files, with a guide ([CONTRIBUTING.md](CONTRIBUTING.md)), a map of
+the code, and `python dev.py` to try a change without Navidrome.
+
+To know when updating:
+
+- “Share to Lyrathek” now fills the box; press Send to confirm.
+- If Cloudflare is in front of another proxy (nginx, Caddy…), set `LYRA_CLOUDFLARE=1`. Nothing to do for a tunnel
+  connected directly to Lyrathek.
+- A name in `LYRA_ADMINS` can no longer be taken with an invitation code: create that account in Navidrome.
+- With Docker, run `git pull`, then `docker compose up -d` with your usual files, to get the new updater. It is
+  simpler to write those files once in `.env` (`COMPOSE_FILE`, see the README).
+
+Tout le code a été relu et environ 80 défauts corrigés. Les principaux :
+
+- « Retirer » et le ménage des découvertes ne peuvent plus prendre un autre morceau au titre proche, et gardent
+  tout morceau que quelqu'un écoute, aime ou a dans une playlist.
+- Une mise à jour qui échoue ou qui est coupée remet tout en place, demandes comprises. Une restauration aussi.
+- Les demandes qui attendent dans la file survivent à un redémarrage.
+- Se déconnecter ne laisse rien sur la page pour la personne suivante. Un compte supprimé dans Navidrome perd son
+  accès.
+- Les essais de connexion sont vraiment limités, et les liens vers des adresses locales sont refusés.
+- Comptes avec une majuscule dans Navidrome, titres avec « - » ou en majuscules, « Mélanger », erreurs de lecture.
+- La page marche au clavier seul et sur les écrans très étroits.
+
+Pour les développeurs : le code est découpé en petits fichiers, avec un guide
+([CONTRIBUTING.fr.md](CONTRIBUTING.fr.md)), un plan du code, et `python dev.py` pour essayer un changement sans
+Navidrome.
+
+À savoir en mettant à jour :
+
+- « Partager vers Lyrathek » remplit maintenant la case ; il faut appuyer sur Envoyer.
+- Si Cloudflare est devant un autre proxy (nginx, Caddy…), mettre `LYRA_CLOUDFLARE=1`. Rien à faire pour un tunnel
+  branché directement sur Lyrathek.
+- Un nom de `LYRA_ADMINS` ne peut plus être pris avec un code d'invitation : créer ce compte dans Navidrome.
+- Avec Docker, lancer `git pull`, puis `docker compose up -d` avec les fichiers habituels, pour avoir le nouveau
+  programme de mise à jour. Le plus simple est d'écrire ces fichiers une fois dans `.env` (`COMPOSE_FILE`, voir le
+  README).
+
 # 0.4.1
 
 On a large screen, every page now uses the whole width, with more columns instead of empty margins. The last emojis

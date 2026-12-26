@@ -131,7 +131,8 @@ and fill it in.
   Caddy then takes care of the certificates.
 - **Behind a proxy or tunnel you already have:** set `LYRA_HTTP=127.0.0.1:8095` and
   `NAVIDROME_HTTP=127.0.0.1:4533` in `.env`, then `LYRA_PUBLIC_URL`, `LYRA_LISTEN_URL` and
-  `LYRA_TRUSTED_PROXIES`.
+  `LYRA_TRUSTED_PROXIES`. If Cloudflare is in front of that proxy and visitors all show the same address in the
+  log, also set `LYRA_CLOUDFLARE=1`.
 - **Without questions:** set `LYRA_NAVIDROME_URL`, `LYRA_NAVIDROME_USER` and `LYRA_NAVIDROME_PASSWORD` in
   `.env`.
 
@@ -240,7 +241,8 @@ its own yt-dlp. Mount your folder on `/music` instead. Every setting is describe
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Report a vulnerability in private: [SECURITY.md](SECURITY.md).
+The code is easy to change: `python dev.py` starts Lyrathek on your computer, without Navidrome. See
+[CONTRIBUTING.md](CONTRIBUTING.md) and [how it is built](docs/architecture.md). Report a vulnerability in private: [SECURITY.md](SECURITY.md).
 
 ## License
 

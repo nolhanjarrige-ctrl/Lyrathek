@@ -200,3 +200,18 @@ def test_compte_supprime_depuis():
     assert set(get("tokens.json")) == {"max", "zoe"}
     assert get("keys.json") == {"max": "lyra_2"}
     assert set(get("followed.json")) == {"b"}
+
+
+def test_compte_deconnecte_depuis():
+    """Absent de Navidrome mais jamais effacé : ses données reviennent, pas ses connexions."""
+    d = config.DATA_DIR
+    for name, data in (("tokens.json", {"lea": {"t": "1"}}), ("prefs.json", {"lea": {"lang": "fr"}}),
+                       ("feed.json", {"lea": [{"id": "w1"}]})):
+        (d / name).write_text(json.dumps(data))
+    made = backup.create()
+    (d / "gone.json").write_text(json.dumps({"lea": {"ts": 100, "back": True, "kept": True}}))
+    backup.restore(made)
+    assert backup.apply_waiting()
+    assert json.loads((d / "tokens.json").read_text()) == {}
+    assert json.loads((d / "prefs.json").read_text()) == {"lea": {"lang": "fr"}}
+    assert json.loads((d / "feed.json").read_text())["lea"]

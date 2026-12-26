@@ -48,3 +48,13 @@ def test_tout_ce_qui_entre_dans_la_file_est_declare():
                 assert name in work.JOBS, f"{path.name}:{n.lineno} : il manque @job"
                 seen.add(name)
     assert len(seen) > 15
+
+
+def test_fichier_abime_garde_a_cote(tmp_path):
+    path = tmp_path / "prefs.json"
+    path.write_text('{"lea": {"mode"', encoding="utf-8")
+    prefs = store.Store(path)
+    assert prefs.data == {}
+    prefs.data["tom"] = {}
+    prefs.save()
+    assert (tmp_path / "prefs.json.abime").read_text(encoding="utf-8") == '{"lea": {"mode"'

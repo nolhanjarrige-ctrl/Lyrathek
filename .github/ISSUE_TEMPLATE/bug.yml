@@ -1,0 +1,35 @@
+name: Problem · Problème
+description: Something does not work · Quelque chose ne marche pas
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what you expected · Ce qui se passe, et ce que tu attendais
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen · Comment le reproduire
+  - type: input
+    id: version
+    attributes:
+      label: Lyrathek version (Admin page) · Version de Lyrathek (page Admin)
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installation
+      options: [Proxmox, Debian or Ubuntu, Docker, By hand · À la main]
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log · Journal
+      description: >-
+        `lyra logs`, or `docker compose logs lyra`. Remove names, addresses and passwords first.
+        · Retire d'abord les noms, les adresses et les mots de passe.
+      render: text

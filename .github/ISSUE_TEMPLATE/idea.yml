@@ -1,0 +1,14 @@
+name: Idea · Idée
+description: Something Lyrathek could do · Quelque chose que Lyrathek pourrait faire
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you would like to do · Ce que tu voudrais faire
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How it could look · À quoi cela pourrait ressembler

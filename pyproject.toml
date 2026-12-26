@@ -1,0 +1,9 @@
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["F"]              # les vraies erreurs seulement : noms inconnus, imports inutiles
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

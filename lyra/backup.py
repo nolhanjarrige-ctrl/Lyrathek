@@ -148,7 +148,8 @@ def restore(path):
 
 def _merge_gone(new):
     """Un compte supprimé depuis cette sauvegarde le reste : ses anciennes connexions, son jeton,
-    sa clé de raccourci et ce qu'il suivait ne doivent pas revenir avec elle."""
+    sa clé de raccourci et ce qu'il suivait ne doivent pas revenir avec elle. Un compte seulement
+    déconnecté (« kept », voir accounts.close_removed) retrouve ses données, pas ses connexions."""
     def read(path):
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
@@ -165,12 +166,14 @@ def _merge_gone(new):
     if not since:
         return
     write("gone.json", {**gone, **since})
+    erased = {user for user, x in since.items() if not x.get("kept")}
     # compte -> valeur, sauf les suivis (id -> {user, …}) et d'anciennes clés (clé -> compte)
     for name in ("tokens.json", "keys.json", "prefs.json", "autopl.json", "discover.json",
                  "feed.json", "followed.json", "artists.json"):
-        if (new / name).exists():
-            write(name, {k: v for k, v in read(new / name).items() if k not in since
-                         and (v.get("user") if isinstance(v, dict) else str(v)) not in since})
+        out = since if name in ("tokens.json", "keys.json") else erased
+        if out and (new / name).exists():
+            write(name, {k: v for k, v in read(new / name).items() if k not in out
+                         and (v.get("user") if isinstance(v, dict) else str(v)) not in out})
 
 
 def _swap(new, old):

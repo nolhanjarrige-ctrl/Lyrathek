@@ -123,7 +123,8 @@ def test_retirer_n_enleve_jamais_un_autre_titre(sound):
     assert all(p.exists() for p in others)
 
 
-@pytest.mark.parametrize("nom", ["One", "01 One", "7. One", "07 - One", "Adele - One", "03 - Adele - One", "ADELE - one"])
+@pytest.mark.parametrize("nom", ["One", "01 One", "7. One", "07 - One", "Adele - One", "03 - Adele - One", "ADELE - one",
+                                 "1-03 One"])
 def test_retrouve_le_titre_exact(sound, nom):
     path = config.MUSIC_DIR / "Adele" / f"{nom}.mp3"
     path.parent.mkdir()

@@ -118,10 +118,11 @@ def relative(path):
 
 def _titles(stem, want_a):
     """Titres (normalisés) qu'un nom de fichier peut vouloir dire : « 01 - Artiste - Titre »,
+    « 1-03 Titre » (disque et piste),
     « Artiste - Titre », « 01 Titre » ou « Titre »."""
     out = {norm(stem)}
     # « 99 Problems » n'est pas la piste 99 : un numéro sans séparateur doit commencer par 0
-    rest = re.sub(r"^(?:\d{1,3}(?:\s*[.)_]\s*|\s+-\s+)|0\d\s+)(?=\S)", "", stem)
+    rest = re.sub(r"^(?:\d{1,2}-\d{2,3}[\s.]+|\d{1,3}(?:\s*[.)_]\s*|\s+-\s+)|0\d\s+)(?=\S)", "", stem)
     out.add(norm(rest))
     head, dash, tail = rest.partition(" - ")
     if dash and want_a and by_artist(want_a, head):

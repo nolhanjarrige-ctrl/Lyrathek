@@ -133,7 +133,8 @@ dossier, un port ou le compte propriétaire des fichiers, copier
   Caddy s'occupe alors des certificats.
 - **Derrière un proxy ou un tunnel déjà là :** mettre `LYRA_HTTP=127.0.0.1:8095` et
   `NAVIDROME_HTTP=127.0.0.1:4533` dans `.env`, puis `LYRA_PUBLIC_URL`, `LYRA_LISTEN_URL` et
-  `LYRA_TRUSTED_PROXIES`.
+  `LYRA_TRUSTED_PROXIES`. Si Cloudflare est devant ce proxy et que tous les visiteurs ont la même adresse dans le
+  journal, mettre aussi `LYRA_CLOUDFLARE=1`.
 - **Sans questions :** donner `LYRA_NAVIDROME_URL`, `LYRA_NAVIDROME_USER` et
   `LYRA_NAVIDROME_PASSWORD` dans `.env`.
 
@@ -244,31 +245,10 @@ Avec Proxmox et Debian, `LYRA_MUSIC_DIR` et `LYRA_YTDLP` sont sans effet : le se
 son propre yt-dlp. Monter plutôt le dossier voulu sur `/music`. Tous les réglages sont décrits dans
 [lyra.env.example](lyra.env.example) ; après un changement, `lyra restart`.
 
-## Le code
-
-Tout est dans `lyra/`, en trois dossiers et quelques fichiers communs. `server/` peut appeler `jobs/`, qui
-peut appeler `music/`, jamais l'inverse : un test le vérifie.
-
-| Dossier ou fichier | Rôle |
-|---|---|
-| `server/` | le site : `routes.py` (la liste des adresses et qui y a droit), `app.py` (réception, contrôle des droits, démarrage), un module par sujet |
-| `jobs/` | la file d'attente (`work.py`), les données gardées (`store.py`), et ce qui tourne en arrière-plan : demandes, artistes suivis, playlists, fêtes, tâches de nuit |
-| `music/` | d'une demande à un morceau rangé (`pipeline.py`) : identifier, télécharger, vérifier, taguer, ranger, retrouver |
-| `site/`, `files.py` | les pages du site et de l'assistant, leurs styles et leur JavaScript, sans étape de construction (voir [CONTRIBUTING.md](CONTRIBUTING.md)) |
-| `config.py` | tous les réglages, lus à un seul endroit |
-| `navidrome.py`, `db.py`, `invites.py`, `stats.py` | Navidrome, inscriptions, codes d'invitation, statistiques |
-| `setup.py`, `backup.py`, `updates.py` | assistant de démarrage, sauvegarde et restauration, mises à jour |
-| `i18n.py`, `locales/` | les langues : le français est dans le code, les autres dans `locales/` |
-
-Pour ajouter une adresse : une fonction dans `server/`, une ligne dans `routes.py`. Pour ajouter une tâche :
-une fonction marquée `@job` dans `jobs/`, donnée à la file ; elle est alors reprise après un redémarrage.
-Son nom est gardé sur le disque : ne pas le changer sans prévoir l'ancien.
-
-Tests : `pip install pytest`, puis `python -m pytest`.
-
 ## Contribuer
 
-Voir [CONTRIBUTING.md](CONTRIBUTING.md). Une faille se signale en privé : [SECURITY.md](SECURITY.md).
+Le code se modifie facilement : `python dev.py` lance Lyrathek sur ton ordinateur, sans Navidrome. Voir
+[CONTRIBUTING.fr.md](CONTRIBUTING.fr.md) et [comment il est construit](docs/architecture.fr.md). Une faille se signale en privé : [SECURITY.md](SECURITY.md).
 
 ## Licence
 

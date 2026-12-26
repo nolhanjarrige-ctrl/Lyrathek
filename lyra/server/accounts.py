@@ -78,12 +78,16 @@ def close_removed():
     there = {u["userName"].lower() for u in _all_users()}
     if config.NAVIDROME_USER.lower() not in there:       # liste incomplète : ne rien en conclure
         return
-    for user in {*TOKENS.data, *KEYS.data, *PREFS.data, *FEED.data} - there:
+    known = {*TOKENS.data, *KEYS.data, *PREFS.data, *FEED.data} - {config.NAVIDROME_USER.lower(), ""}
+    if len(known) > 1 and not known & there:             # Navidrome reparti de zéro (disque absent ?)
+        print("[web] Navidrome ne connaît plus aucun compte : personne n'est déconnecté", flush=True)
+        return
+    for user in known - there:
         # inscrit pendant la lecture de la liste, ou déjà fait
-        if not user or is_gone(user) or (TOKENS.data.get(user) or {}).get("ts", 0) >= start:
+        if is_gone(user) or (TOKENS.data.get(user) or {}).get("ts", 0) >= start:
             continue
         with GONE.lock:
-            GONE.data[user] = {"ts": int(time.time()), "back": False}
+            GONE.data[user] = {"ts": int(time.time()), "back": False, "kept": True}
             GONE.save()
         for kept in (TOKENS, KEYS):
             with kept.lock:

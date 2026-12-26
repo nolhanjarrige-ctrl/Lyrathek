@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Vulnerability, in private · Faille, en privé
+    url: https://github.com/nolhanjarrige-ctrl/Lyrathek/security/advisories/new
+    about: Do not open a public issue · Pas de ticket public
