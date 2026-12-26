@@ -14,17 +14,18 @@ export const tell = (event, detail) => audio.dispatchEvent(new CustomEvent(event
 /* La file reste dans le navigateur, avec le nom de sa personne */
 export function saveQueue() {
   if (!session.user) return;
-  const from = Math.max(0, queue.i - 50);
+  const from = Math.max(0, queue.i - 50), list = queue.list.slice(from, from + 500);
+  const place = new Map(list.map((s, k) => [s, k]));                 // base : les places de l'ordre d'origine
   try {
-    localStorage.setItem("lyraQueue", JSON.stringify({ user: session.user, list: queue.list.slice(from, from + 500), i: queue.i - from,
-      repeat: queue.repeat, at: audio.currentTime || queue.at }));
+    localStorage.setItem("lyraQueue", JSON.stringify({ user: session.user, list, i: queue.i - from,
+      base: queue.base && queue.base.filter(s => place.has(s)).map(s => place.get(s)), repeat: queue.repeat, at: audio.currentTime || queue.at }));
   } catch (e) {}
 }
 onStart(() => {
   if (queue.list.length) return;
   try {
     const s = JSON.parse(localStorage.getItem("lyraQueue") || "null");
-    if (s && s.user === session.user && s.list[s.i]) { Object.assign(queue, { list: s.list, i: s.i, repeat: s.repeat, at: s.at || 0 }); tell("track"); }
+    if (s && s.user === session.user && s.list[s.i]) { Object.assign(queue, { list: s.list, i: s.i, base: s.base ? s.base.map(k => s.list[k]) : null, repeat: s.repeat, at: s.at || 0 }); tell("track"); }
   } catch (e) {}
 });
 onReset(() => {
@@ -35,7 +36,7 @@ onReset(() => {
 
 export function playList(list, i, mixed) {
   queue.base = null; queue.list = list.slice(); fails = 0;
-  if (mixed) { shuffle(true); i = 0; }
+  if (mixed) { queue.i = -1; shuffle(true); i = 0; }   // -1 : aucun morceau à garder en tête
   playAt(i);
 }
 export function shuffle(on) {
@@ -50,7 +51,7 @@ export function shuffle(on) {
   }
 }
 function load(at) {
-  queue.at = at || 0; counted = false;
+  queue.at = at || 0; if (!at) counted = false;
   audio.src = `/api/music/stream?id=${encodeURIComponent(current().id)}${mp3 ? "&mp3=1" : ""}`;
 }
 export function playAt(i, at) {
@@ -75,20 +76,22 @@ export const duration = () => Number.isFinite(audio.duration) && audio.duration 
 
 /* Avancer, même avant que le morceau soit chargé */
 export function seek(t) { if (audio.readyState > 0) audio.currentTime = t; else queue.at = t; }
-export function enqueue(s) { queue.list.push(s); if (queue.base) queue.base.push(s); saveQueue(); }
+/* Une copie : le même morceau peut être deux fois dans la file */
+export function enqueue(s) { s = { ...s }; queue.list.push(s); if (queue.base) queue.base.push(s); saveQueue(); }
 
 audio.addEventListener("loadedmetadata", () => { if (queue.at && Number.isFinite(audio.duration)) audio.currentTime = queue.at; queue.at = 0; });
 audio.addEventListener("playing", () => { fails = 0; });
 audio.addEventListener("pause", saveQueue);
 audio.addEventListener("ended", () => next(true));
 audio.addEventListener("error", async () => {
-  if (!audio.getAttribute("src") || !current()) return;
-  if (!mp3) { mp3 = true; load(queue.at); audio.play().catch(() => {}); return; }   // format inconnu du navigateur
+  const s = current();
+  if (!audio.getAttribute("src") || !s) return;
+  if (!mp3) { mp3 = true; load(audio.currentTime || queue.at); audio.play().catch(() => {}); return; }   // format inconnu du navigateur, ou réseau coupé
   audio.removeAttribute("src"); audio.load();
   let why = T`Ce morceau ne peut pas être lu.`;
-  try { await api("/api/music/song?id=" + encodeURIComponent(current().id)); } catch (err) { why = err.message; }
-  if (!session.user) return;
-  tell("problem", why);
+  try { await api("/api/music/song?id=" + encodeURIComponent(s.id)); } catch (err) { why = err.message; }
+  if (current() !== s || audio.getAttribute("src")) return;       // autre chose a été choisi entre-temps
+  tell("problem", T`${s.title} : ${why}`);
   if (++fails < 3 && queue.i + 1 < queue.list.length) next(false);
 });
 audio.addEventListener("timeupdate", () => {
