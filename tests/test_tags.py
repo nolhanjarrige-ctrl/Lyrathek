@@ -19,7 +19,8 @@ ITUNES = {"results": [
      "discNumber": 1, "releaseDate": "2019-11-08T07:00:00Z", "primaryGenreName": "Pop"},
     {"artistName": "Angèle", "trackName": "Balance ton quoi", "collectionName": "Brol", "trackNumber": 6,
      "discNumber": 1, "releaseDate": "2018-10-05T07:00:00Z", "primaryGenreName": "Pop"}]}
-DEEZER = {"data": [{"id": 5, "title": "Balance ton quoi", "artist": {"name": "Angèle"}, "album": {"title": "Brol"}}]}
+DEEZER = {"data": [{"id": 5, "title": "Balance ton quoi", "artist": {"name": "Angèle"}, "album": {"id": 8, "title": "Brol"}}]}
+ALBUM = {"genres": {"data": [{"name": "Chanson"}]}}
 TRACK = {"release_date": "2018-10-05", "track_position": 6, "disk_number": 1, "isrc": "BEA991800011",
          "contributors": [{"name": "Angèle"}]}
 
@@ -28,7 +29,7 @@ TRACK = {"release_date": "2018-10-05", "track_position": 6, "disk_number": 1, "i
 def web(monkeypatch):
     def answer(itunes=None, deezer=None, track=None):
         monkeypatch.setattr(details, "_get", lambda url: (
-            itunes if "itunes" in url else track if "/track/" in url else deezer) or {})
+            itunes if "itunes" in url else track if "/track/" in url else ALBUM if "/album/" in url else deezer) or {})
         monkeypatch.setattr(tags, "find_cover", lambda *a: (JPEG, "essai"))
     return answer
 
@@ -89,10 +90,19 @@ def test_plusieurs_artistes(artist, whole, want):
     assert details.split_artists(artist, whole) == want
 
 
+def test_itunes_ecrit_les_artistes_d_un_seul_tenant(web):
+    web({"results": [{"artistName": "Daft Punk, Pharrell Williams & Nile Rodgers", "trackName": "Get Lucky",
+                      "collectionName": "Random Access Memories (Deluxe)"}, {"artistName": "Daft Punk",
+                      "trackName": "Get Lucky", "collectionName": "Random Access Memories", "trackNumber": 8}]})
+    got = details.look({"artist": "Daft Punk, Pharrell Williams, Nile Rodgers", "title": "Get Lucky"})
+    assert got["artists"] == ["Daft Punk", "Pharrell Williams", "Nile Rodgers"] and got["albumartist"] == "Daft Punk"
+    assert (got["album"], got["tracknumber"]) == ("Random Access Memories", "8")
+
+
 def test_un_invite_de_plus(web):
     web(None, DEEZER, {**TRACK, "contributors": [{"name": "Damso"}, {"name": "Angèle"}]})
     got = details.look({"artist": "Angèle", "title": "Balance ton quoi", "album": "Brol"})
-    assert got["artists"] == ["Angèle", "Damso"] and got["albumartist"] == "Angèle"
+    assert got["artists"] == ["Angèle", "Damso"] and got["albumartist"] == "Angèle" and got["genre"] == "Chanson"
 
 
 @pytest.mark.parametrize("title, artist, want", [
