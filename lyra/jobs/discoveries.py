@@ -89,9 +89,9 @@ def disc_cleanup(user):
         if _disc_in_use(sid, user):
             it["kept"] = True            # écoutée : elle reste, pour de bon
             continue
-        msg = history.do_undo(it["rid"])
-        it["gone"] = "corbeille" if msg.startswith("🗑") else (msg[:80] or "déjà retirée")
-        if msg.startswith("🗑"):
+        done, msg = history.do_undo(it["rid"])
+        it["gone"] = "corbeille" if done else (msg[:80] or "déjà retirée")
+        if done:
             gone.append(f"{it['artist']} — {it['title']}")
     # on oublie les vieilles fiches (les clés restent dans « seen » : jamais reproposées)
     d["items"] = [it for it in d["items"] if now - it.get("ts", now) < (config.DISCOVER_KEEP_DAYS + 60) * 86400]

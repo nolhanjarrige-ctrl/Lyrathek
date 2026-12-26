@@ -1,5 +1,4 @@
 """Les morceaux en attente (pending.json) : pas sûr, la personne choisit, valide ou jette."""
-import json
 import secrets
 import shutil
 import time
@@ -8,47 +7,66 @@ from pathlib import Path
 from .. import config
 from ..i18n import mark, tr
 from . import download, filing, history, identify, notify, owned, pace
+from .jsonfile import JsonFile
 
 PENDING_DIR = config.DATA_DIR / "pending"
 PENDING_FILE = config.DATA_DIR / "pending.json"
 
 
-def load_pending():
-    try:
-        return json.loads(PENDING_FILE.read_text(encoding="utf-8"))
-    except Exception:
-        return {}
-
-
-def save_pending(d):
-    try:
-        PENDING_FILE.parent.mkdir(parents=True, exist_ok=True)
-        tmp = PENDING_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
-        tmp.replace(PENDING_FILE)
-    except Exception as e:
-        print(f"[lyra] pending non sauvé : {e}", flush=True)
+_FILE = JsonFile(PENDING_FILE, dict)
+load_pending = _FILE.load
 
 
 def purge_pending():
     """Supprime les quarantaines trop vieilles (fichier + entrée)."""
-    d = load_pending()
     now = time.time()
-    changed = False
-    for pid, info in list(d.items()):
+    for pid, info in load_pending().items():
         if now - info.get("ts", now) > config.PENDING_DAYS * 86400:
-            try:
-                if info.get("path"):
-                    Path(info["path"]).unlink(missing_ok=True)
-            except Exception:
-                pass
-            d.pop(pid, None)
-            changed = True
-    if changed:
-        save_pending(d)
+            drop_pending(pid)
 
 
 _DIGITS = ["1️⃣", "2️⃣", "3️⃣"]
+
+
+def buttons(pid, info):
+    """Les réponses possibles à une demande en attente."""
+    n = len(info["candidates"][:3])
+    if info.get("predl"):
+        return ([{"text": _DIGITS[i], "data": f"pk:{pid}:{i}"} for i in range(n)]
+                + [{"text": tr("🗑 Aucun"), "data": f"no:{pid}"}])
+    return ([{"text": tr("✅ Valider"), "data": f"ok:{pid}"}, {"text": tr("🗑 Jeter"), "data": f"no:{pid}"}]
+            + [{"text": _DIGITS[i - 1], "data": f"pk:{pid}:{i}"} for i in range(1, n)])
+
+
+def _wait(info):
+    """Met une demande en attente. Renvoie ses boutons."""
+    pid = secrets.token_hex(4)
+    info["ts"] = time.time()
+    with _FILE.edit() as d:
+        d[pid] = info
+    return buttons(pid, info)
+
+
+def keep_failed(pid, failed):
+    """« Tout prendre » a raté pour ces candidats : eux seuls restent à prendre, avec le
+    fichier déjà téléchargé s'il est encore là. Renvoie les boutons pour réessayer."""
+    with _FILE.edit() as d:
+        info = d.get(pid)
+        if not info:
+            return None
+        first = (info.get("candidates") or [None])[0]
+        info["candidates"] = [filing.flat(c) for c in failed]
+        if not (info.get("path") and Path(info["path"]).exists() and info["candidates"][0] == first):
+            if info.get("path"):
+                Path(info["path"]).unlink(missing_ok=True)
+            info.update(path=None, predl=True)
+        return buttons(pid, info)
+
+
+def set_meta(pid, meta):
+    with _FILE.edit() as d:
+        if pid in d:                             # compte supprimé entre-temps : rien à garder
+            d[pid]["meta"] = filing.flat(meta)
 
 
 def quarantine(user, mp3, meta):
@@ -56,8 +74,7 @@ def quarantine(user, mp3, meta):
     avec le LIEN du morceau choisi + une courte liste d'alternatives cliquables.
     Rien n'entre dans la biblio tant que l'utilisateur n'a pas tranché."""
     PENDING_DIR.mkdir(parents=True, exist_ok=True)
-    pid = secrets.token_hex(4)
-    dest = PENDING_DIR / f"{pid}.mp3"
+    dest = PENDING_DIR / f"{secrets.token_hex(4)}.mp3"
     shutil.move(str(mp3), str(dest))
 
     cands = meta.get("candidates") or [meta]
@@ -81,15 +98,9 @@ def quarantine(user, mp3, meta):
         lines.append(tr("• {digits} prendre une autre version", digits=digits))
     lines += [tr("• ou écris le bon titre (ex. « Artiste - Titre »)"),
               tr("• 🗑 jeter")]
-    buttons = [{"text": tr("✅ Valider"), "data": f"ok:{pid}"},
-               {"text": tr("🗑 Jeter"), "data": f"no:{pid}"}]
-    buttons += [{"text": _DIGITS[i], "data": f"pk:{pid}:{i + 1}"} for i in range(len(alts))]
-
-    d = load_pending()
-    d[pid] = {"path": str(dest), "user": user, "meta": filing.flat(meta),
-              "candidates": [filing.flat(c) for c in cands], "ts": time.time()}
-    save_pending(d)
-    notify.send(user, "\n".join(lines), buttons)
+    notify.send(user, "\n".join(lines),
+                _wait({"path": str(dest), "user": user, "meta": filing.flat(meta),
+                       "candidates": [filing.flat(c) for c in cands]}))
 
 
 def ask_choice(user, meta):
@@ -97,7 +108,6 @@ def ask_choice(user, meta):
     ne télécharge QUE celui que l'utilisateur choisit (pas de double
     téléchargement, pas de fichier orphelin en quarantaine)."""
     cands = meta.get("candidates") or [meta]
-    pid = secrets.token_hex(4)
     lines = [tr("🤔 Pas sûr (confiance {conf}%). C'est lequel ?", conf=meta.get('conf', 0)), ""]
     for i, c in enumerate(cands[:3]):
         kind = owned.taste_kind(c.get("artist"))
@@ -110,20 +120,15 @@ def ask_choice(user, meta):
               tr("• ou écris « Artiste - Titre »"),
               tr("• 🗑 aucun"), tr("⭐ tu l'écoutes · 📚 artiste dans ta biblio · ✅ morceau "
                                    "déjà là")]
-    buttons = [{"text": _DIGITS[i], "data": f"pk:{pid}:{i}"} for i in range(len(cands[:3]))]
-    buttons.append({"text": tr("🗑 Aucun"), "data": f"no:{pid}"})
-    d = load_pending()
-    d[pid] = {"path": None, "predl": True, "user": user, "meta": filing.flat(meta),
-              "candidates": [filing.flat(c) for c in cands[:3]], "ts": time.time()}
-    save_pending(d)
-    notify.send(user, "\n".join(lines), buttons)
+    notify.send(user, "\n".join(lines),
+                _wait({"path": None, "predl": True, "user": user, "meta": filing.flat(meta),
+                       "candidates": [filing.flat(c) for c in cands[:3]]}))
 
 
 def drop_pending(pid):
     """Oublie une demande en attente et efface son fichier. Renvoie sa fiche."""
-    d = load_pending()
-    info = d.pop(pid, None)
-    save_pending(d)
+    with _FILE.edit() as d:
+        info = d.pop(pid, None)
     if info and info.get("path"):
         Path(info["path"]).unlink(missing_ok=True)
     return info
@@ -154,7 +159,7 @@ def pick_pending(user, pid, idx):
     except pace.Refused:
         raise
     except Exception as e:
-        notify.send(user, tr("❌ Échec : {why}", why=download.fail_reason(str(e))))
+        notify.send(user, tr("❌ Échec : {why}", why=download.fail_reason(str(e))), buttons(pid, info))
         return
     drop_pending(pid)
     notify.send(user, tr("✅ Rangé : {label}", label=label) if new else tr("📚 Déjà dans Lyrathek : {label}", label=label))
@@ -178,7 +183,8 @@ def validate_pending(user, pid):
     try:
         new = filing.store(user, path, meta)
     except Exception as e:                 # le fichier reste en attente
-        notify.send(user, tr("❌ Échec du rangement : {why}", why=download.fail_reason(str(e))))
+        notify.send(user, tr("❌ Échec du rangement : {why}", why=download.fail_reason(str(e))),
+                    buttons(pid, info))
         return
     drop_pending(pid)
     notify.send(user, tr("✅ Validé et rangé : {label}", label=label) if new else tr("📚 Déjà dans Lyrathek : {label}",
@@ -187,14 +193,10 @@ def validate_pending(user, pid):
 
 def forget_user(user):
     """Compte supprimé : ses choix en attente partent, ses ajouts restent sans nom."""
-    for pid, info in list(load_pending().items()):
+    for pid, info in load_pending().items():
         if info.get("user") == user:
             drop_pending(pid)
-    added = history.load_added()
-    for e in added:
-        if e.get("user") == user:
-            e["user"] = None
-    history.save_added(added)
+    history.forget_user(user)
 
 
 def discard_pending(user, pid):
