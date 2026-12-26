@@ -1,7 +1,7 @@
 import pytest
 
 from lyra import config
-from lyra.music import library
+from lyra.music import history, library
 
 
 def test_range_dans_artiste_album(sound):
@@ -109,3 +109,30 @@ def test_demarre_sans_le_disque(sound, monkeypatch):
     assert library.missing() and not config.problems()
     config.MUSIC_SEEN.unlink()
     assert any("n'existe pas" in p for p in config.problems())
+
+
+def test_retirer_n_enleve_jamais_un_autre_titre(sound):
+    """« One » effacé à la main : « One And Only » n'a rien à voir."""
+    one, _ = library.add(sound(3, "a.mp3"), "Adele", "One")
+    history.record_added("lea", {"artist": "Adele", "title": "One"}, library.relative(one))
+    others = [library.add(sound(4 + 2 * i, f"{i}.mp3"), "Adele", t)[0]
+              for i, t in enumerate(["One And Only", "99 One", "Remix - One"])]
+    one.unlink()
+    done, text = history.do_undo(history.load_added()[0]["id"])
+    assert not done and "introuvable" in text
+    assert all(p.exists() for p in others)
+
+
+@pytest.mark.parametrize("nom", ["One", "01 One", "7. One", "07 - One", "Adele - One", "03 - Adele - One", "ADELE - one"])
+def test_retrouve_le_titre_exact(sound, nom):
+    path = config.MUSIC_DIR / "Adele" / f"{nom}.mp3"
+    path.parent.mkdir()
+    sound().rename(path)
+    assert library.find("Adele feat. X", "One", "Adele/parti.mp3") == path.resolve()
+
+
+def test_retrouve_un_titre_en_signes(sound):
+    dest, _ = library.add(sound(), "XXX", "???")
+    moved = config.MUSIC_DIR / dest.name
+    dest.rename(moved)
+    assert library.find("XXX", "???", "parti.mp3") == moved.resolve()

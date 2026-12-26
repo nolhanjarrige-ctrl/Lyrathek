@@ -333,8 +333,7 @@ def _run(wavs, deadline=None):
     return hit or _songrec(wavs)
 
 
-def recognize_file(path, try_speeds=True, max_segments=5,
-                   try_clean=True) -> dict | None:
+def recognize_file(path) -> dict | None:
     """Renvoie {"artist","title","album","cover","speed","clean","sure"} ou None.
     sure = False : un seul extrait a entendu ce morceau après un traitement
     fort (peut être un faux positif) -> à proposer, pas à télécharger d'office.
@@ -346,7 +345,7 @@ def recognize_file(path, try_speeds=True, max_segments=5,
     t0 = time.time()
     deadline = t0 + BUDGET
     dur = _duration(path)
-    offs = _offsets(dur)[:max_segments]
+    offs = _offsets(dur)
     with tempfile.TemporaryDirectory() as tmp:
         wavs = []
         for i, off in enumerate(offs):
@@ -362,58 +361,55 @@ def recognize_file(path, try_speeds=True, max_segments=5,
             return hit
         print(f"[shazam] rien tel quel ({len(wavs)} extraits)", flush=True)
         weak = None              # meilleur résultat à 1 seul extrait (pas sûr)
-        if try_clean:
-            for k, (name, af) in enumerate(CLEAN_FILTERS):
-                if time.time() > deadline:
-                    break
-                cw = []
-                for i, off in enumerate(offs[:CLEAN_SEGMENTS]):
-                    w = Path(tmp) / f"c{k}_{i}.wav"
-                    if _cut(path, off, w, af):
-                        cw.append(w)
-                hit, votes = _run_vote(cw, deadline) if cw else (None, 0)
-                if hit and (votes >= 2 or len(cw) == 1):
-                    print(f"[shazam] reconnu après nettoyage « {name} » "
+        for k, (name, af) in enumerate(CLEAN_FILTERS):
+            if time.time() > deadline:
+                break
+            cw = []
+            for i, off in enumerate(offs[:CLEAN_SEGMENTS]):
+                w = Path(tmp) / f"c{k}_{i}.wav"
+                if _cut(path, off, w, af):
+                    cw.append(w)
+            hit, votes = _run_vote(cw, deadline) if cw else (None, 0)
+            if hit and (votes >= 2 or len(cw) == 1):
+                print(f"[shazam] reconnu après nettoyage « {name} » "
+                      f"({votes} extrait(s) d'accord)", flush=True)
+                hit["speed"], hit["clean"], hit["sure"] = None, name, True
+                return hit
+            if hit and not weak:
+                weak = dict(hit, speed=None, clean=name, sure=False)
+                print(f"[shazam] « {name} » : 1 seul extrait entend "
+                      f"{hit['artist']} — {hit['title']} (pas sûr)", flush=True)
+        print("[shazam] rien de sûr après nettoyage du bruit", flush=True)
+        if demucs_ok() and time.time() < deadline + DEMUCS_EXTRA:
+            deadline += DEMUCS_EXTRA
+            try:
+                stems = _demucs_stems(path, tmp, dur)
+            except Exception as e:
+                print(f"[shazam] Demucs : échec {type(e).__name__} : {e}",
+                      flush=True)
+                stems = {}
+            # Séparation lente : laisser au moins 30 s à Shazam
+            if stems:
+                deadline = max(deadline, time.time() + 30)
+            for j, (name, m) in enumerate(stems.items()):
+                md = _duration(m)
+                dw = []
+                for i, off in enumerate(_offsets(md)[:3]):
+                    w = Path(tmp) / f"d{j}_{i}.wav"
+                    if _cut(m, off, w, "dynaudnorm=f=150:g=15"):
+                        dw.append(w)
+                hit, votes = _run_vote(dw, deadline) if dw else (None, 0)
+                if hit and (votes >= 2 or (weak and _key(weak) == _key(hit))):
+                    print(f"[shazam] reconnu par Demucs « {name} » "
                           f"({votes} extrait(s) d'accord)", flush=True)
-                    hit["speed"], hit["clean"], hit["sure"] = None, name, True
+                    hit["speed"], hit["clean"], hit["sure"] = None, "voix retirée", True
                     return hit
                 if hit and not weak:
-                    weak = dict(hit, speed=None, clean=name, sure=False)
-                    print(f"[shazam] « {name} » : 1 seul extrait entend "
+                    weak = dict(hit, speed=None, clean="voix retirée", sure=False)
+                    print(f"[shazam] Demucs « {name} » : 1 seul extrait entend "
                           f"{hit['artist']} — {hit['title']} (pas sûr)", flush=True)
-            print("[shazam] rien de sûr après nettoyage du bruit", flush=True)
-            if demucs_ok() and time.time() < deadline + DEMUCS_EXTRA:
-                deadline += DEMUCS_EXTRA
-                try:
-                    stems = _demucs_stems(path, tmp, dur)
-                except Exception as e:
-                    print(f"[shazam] Demucs : échec {type(e).__name__} : {e}",
-                          flush=True)
-                    stems = {}
-                # Séparation lente : laisser au moins 30 s à Shazam
-                if stems:
-                    deadline = max(deadline, time.time() + 30)
-                for j, (name, m) in enumerate(stems.items()):
-                    md = _duration(m)
-                    dw = []
-                    for i, off in enumerate(_offsets(md)[:3]):
-                        w = Path(tmp) / f"d{j}_{i}.wav"
-                        if _cut(m, off, w, "dynaudnorm=f=150:g=15"):
-                            dw.append(w)
-                    hit, votes = _run_vote(dw, deadline) if dw else (None, 0)
-                    if hit and (votes >= 2 or (weak and _key(weak) == _key(hit))):
-                        print(f"[shazam] reconnu par Demucs « {name} » "
-                              f"({votes} extrait(s) d'accord)", flush=True)
-                        hit["speed"], hit["clean"], hit["sure"] = None, "voix retirée", True
-                        return hit
-                    if hit and not weak:
-                        weak = dict(hit, speed=None, clean="voix retirée", sure=False)
-                        print(f"[shazam] Demucs « {name} » : 1 seul extrait entend "
-                              f"{hit['artist']} — {hit['title']} (pas sûr)", flush=True)
-            if not weak:
-                print("[shazam] rien non plus sans la voix", flush=True)
-        if not try_speeds:
-            return weak
+        if not weak:
+            print("[shazam] rien non plus sans la voix", flush=True)
         # 2 extraits (milieu + début) × facteurs de vitesse
         for f in SPEED_FACTORS:
             if time.time() > deadline:

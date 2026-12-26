@@ -40,6 +40,10 @@ MAX_WORDS_SPLIT = 10     # au-delà, on ne teste pas tous les découpages
 EXPLICIT_SEP = re.compile(r"\s+[-–—/|]\s+|\s*:\s+")
 
 _local = threading.local()
+_POOL = ThreadPoolExecutor(max_workers=8, thread_name_prefix="recherche")   # gardé : ses clients aussi
+
+# Accents latins, points des voyelles arabes et hébraïques : on écrit souvent sans
+_MARKS = re.compile("[\u0300-\u036f\u0591-\u05c7\u064b-\u065f\u0670]")
 
 
 def _yt():
@@ -53,12 +57,29 @@ def _yt():
 def norm(s: str) -> str:
     # sans accents, mais en gardant les autres écritures (japonais, cyrillique…)
     s = unicodedata.normalize("NFKD", (s or "").lower())
-    s = unicodedata.normalize("NFC", re.sub(r"[\u0300-\u036f]", "", s))
+    raw = s = unicodedata.normalize("NFC", _MARKS.sub("", s))
     s = re.sub(r"\((feat|ft|with|prod)[^)]*\)|\[[^\]]*\]", " ", s)
     s = re.sub(r"\b(feat|ft)\.?\s.*$", " ", s)
     s = re.sub(r"\b(official|video|audio|lyrics?|clip|hd|mv)\b", " ", s)
-    s = re.sub(r"[^\w ]+|_", " ", s)
-    return re.sub(r"\s+", " ", s).strip()
+    s = "".join(c if _in_word(c) else " " for c in s)
+    # « Video » ou « !!! » sont aussi de vrais noms : jamais réduits à rien
+    return " ".join(s.split()) or " ".join(raw.split())
+
+
+def _in_word(c):
+    """Lettre, chiffre, ou signe qui fait partie du mot (voyelles du hindi, du thaï…)."""
+    return c.isalnum() or (unicodedata.category(c) in ("Mn", "Mc") and not "\ufe00" <= c <= "\ufe0f")
+
+
+def main_artist(artist: str) -> str:
+    """Le premier nom d'une liste d'artistes, normalisé."""
+    return norm(re.split(r"\s*(?:,|&| feat\.? | ft\.? | x )\s*", artist or "")[0])
+
+
+def by_artist(want: str, artist: str) -> bool:
+    """`want` (déjà normalisé) est-il un des noms de `artist` ? En mots entiers :
+    « Air » n'est pas « Fairuz ». Vide = n'importe lequel."""
+    return not want or f" {want} " in f" {norm(artist)} "
 
 
 def artist_sim(a: str, b: str) -> float:
@@ -115,13 +136,6 @@ class Track:
     score: float = 0.0
     cover: str = ""
 
-    @property
-    def url(self) -> str:
-        return f"https://music.youtube.com/watch?v={self.video_id}"
-
-    def label(self) -> str:
-        return f"{self.artists} — {self.title}"
-
 
 def _to_track(r: dict) -> Track | None:
     vid = r.get("videoId")
@@ -167,17 +181,16 @@ def find_track(query: str, n_alts: int = 3,
     parts = sorted({p for c in cands for p in c if p})
 
     # Vague 1 : morceaux (requête complète) + artistes (chaque bout) en parallèle
-    with ThreadPoolExecutor(max_workers=8) as ex:
-        f_songs = ex.submit(_search, query, "songs", 20)
-        f_arts = {p: ex.submit(_search, p, "artists", 5) for p in parts}
-        song_results = f_songs.result()
-        artist_hits: dict[str, tuple[str, float]] = {}   # nom -> (bout de requête, sim)
-        for part, fut in f_arts.items():
-            for a in fut.result():
-                name = a.get("artist") or a.get("title") or ""
-                s = artist_sim(name, part)
-                if s >= 0.85 and s > artist_hits.get(name, ("", 0))[1]:
-                    artist_hits[name] = (part, s)
+    f_songs = _POOL.submit(_search, query, "songs", 20)
+    f_arts = {p: _POOL.submit(_search, p, "artists", 5) for p in parts}
+    song_results = f_songs.result()
+    artist_hits: dict[str, tuple[str, float]] = {}   # nom -> (bout de requête, sim)
+    for part, fut in f_arts.items():
+        for a in fut.result():
+            name = a.get("artist") or a.get("title") or ""
+            s = artist_sim(name, part)
+            if s >= 0.85 and s > artist_hits.get(name, ("", 0))[1]:
+                artist_hits[name] = (part, s)
 
     # Vague 2 : pour chaque artiste confirmé, son catalogue + « reste + artiste »
     extra_queries = set()
@@ -186,9 +199,8 @@ def find_track(query: str, n_alts: int = 3,
         extra_queries.add(name)
         if rest:
             extra_queries.add(f"{rest} {name}")
-    with ThreadPoolExecutor(max_workers=8) as ex:
-        extra = [r for fut in [ex.submit(_search, q, "songs", 20) for q in extra_queries]
-                 for r in fut.result()]
+    extra = [r for fut in [_POOL.submit(_search, q, "songs", 20) for q in extra_queries]
+             for r in fut.result()]
 
     # Croisement
     seen: dict[str, Track] = {}

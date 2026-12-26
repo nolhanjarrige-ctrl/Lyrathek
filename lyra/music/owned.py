@@ -8,7 +8,7 @@ import urllib.request
 from .. import __version__, config, navidrome
 from ..i18n import tr
 from . import history
-from .smart_search import norm
+from .smart_search import by_artist, main_artist, norm
 
 TASTE_TTL = 6 * 3600                 # rafraîchissement des artistes connus
 
@@ -26,7 +26,7 @@ def already_owned(artist, title, recent=True):
     if not title:
         return None
     want_t = norm(title)
-    want_a = norm(re.split(r"\s*(?:,|&| feat\.? | ft\.? | x )\s*", artist or "")[0])
+    want_a = main_artist(artist)
     # Ajouté il y a moins de 2 jours mais pas encore indexé par Navidrome :
     # c'est aussi « déjà là » (sinon une 2e demande crée un doublon « (1) »).
     if recent:
@@ -34,7 +34,7 @@ def already_owned(artist, title, recent=True):
             if time.time() - e.get("ts", 0) > RECENT_OWNED:
                 break
             if (not e.get("undone") and norm(e.get("title")) == want_t
-                    and (not want_a or want_a in norm(e.get("artist")))):
+                    and by_artist(want_a, e.get("artist"))):
                 return {"artist": e.get("artist"), "title": e.get("title"),
                         "recent": True}
     try:
@@ -44,9 +44,7 @@ def already_owned(artist, title, recent=True):
         print(f"[nd] recherche impossible : {e}", flush=True)
         return None
     for song in (res.get("searchResult3") or {}).get("song") or []:
-        if norm(song.get("title")) != want_t:
-            continue
-        if not want_a or want_a in norm(song.get("artist")):
+        if norm(song.get("title")) == want_t and by_artist(want_a, song.get("artist")):
             return song
     return None
 
