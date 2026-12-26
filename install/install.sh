@@ -113,7 +113,7 @@ ytdlp() {
   runuser -u lyra-ytdlp -- python3 -m venv "$BASE/yt-dlp"
   runuser -u lyra-ytdlp -- "$BASE/yt-dlp/bin/python" -m pip install --no-cache-dir \
     --disable-pip-version-check --prefer-binary -r "$NEW/requirements-ytdlp.txt"
-  "$BASE/yt-dlp/bin/yt-dlp" --version
+  ytdlp_version
   trap - EXIT
 }
 

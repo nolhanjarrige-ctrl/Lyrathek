@@ -66,7 +66,7 @@ status() {
     if systemctl is-active -q navidrome; then say "✓ Navidrome fonctionne" "✓ Navidrome is running"
     else say "✗ Navidrome est arrêté : systemctl start navidrome" "✗ Navidrome is stopped: systemctl start navidrome"; fi
   fi
-  say "Lyrathek $(basename "$(readlink -f "$BASE/current")"), yt-dlp $("$BASE/yt-dlp/bin/yt-dlp" --version)" "Lyrathek $(basename "$(readlink -f "$BASE/current")"), yt-dlp $("$BASE/yt-dlp/bin/yt-dlp" --version)"
+  say "Lyrathek $(basename "$(readlink -f "$BASE/current")"), yt-dlp $(ytdlp_version)" "Lyrathek $(basename "$(readlink -f "$BASE/current")"), yt-dlp $(ytdlp_version)"
   say "Place libre pour la musique : $(df -h --output=avail "$MUSIC" | tail -n 1 | tr -d ' ')" "Free space for music: $(df -h --output=avail "$MUSIC" | tail -n 1 | tr -d ' ')"
   case "$s" in *'"ok"'*|*'"setup"'*) return 0 ;; *) return 1 ;; esac
 }
@@ -258,7 +258,7 @@ case "$cmd" in
   rollback) lock; rollback "$@" ;;
   ytdlp) say "Un instant…" "One moment…"
     systemctl start lyra-ytdlp.service || die "La mise à jour a échoué : journalctl -u lyra-ytdlp" "The update failed: journalctl -u lyra-ytdlp"
-    say "yt-dlp $("$BASE/yt-dlp/bin/yt-dlp" --version) est en place." "yt-dlp $("$BASE/yt-dlp/bin/yt-dlp" --version) is in place." ;;
+    say "yt-dlp $(ytdlp_version) est en place." "yt-dlp $(ytdlp_version) is in place." ;;
   backup) backup "$@" ;;
   restore) lock; restore "$@" ;;
   invites) as_lyra invites "$@" ;;

@@ -87,8 +87,10 @@ activate() { ln -sfn "$1" "$BASE/.next" && mv -T "$BASE/.next" "$BASE/current"; 
 
 # Les programmes Python marchent-ils ? Leurs fichiers restent, mais plus rien ne se charge,
 # quand Debian passe à un autre Python (Debian 12 vers 13)
-venv_ok() { "$1/venv/bin/python" -m pip --version >/dev/null 2>&1; }
-ytdlp_ok() { "$BASE/yt-dlp/bin/yt-dlp" --version >/dev/null 2>&1; }
+venv_ok() { "$1/venv/bin/python" -I -m pip --version >/dev/null 2>&1; }
+# Jamais lancé en root : ce dossier appartient à son compte, qui le met à jour
+ytdlp_version() { (cd / && runuser -u lyra-ytdlp -- env HOME=/nonexistent "$BASE/yt-dlp/bin/yt-dlp" --version); }
+ytdlp_ok() { ytdlp_version >/dev/null 2>&1; }
 
 units() {
   install -m 644 "$BASE"/current/install/systemd/* "$R/etc/systemd/system/"

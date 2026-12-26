@@ -6,7 +6,7 @@ R=${LYRA_ROOT:-}
 venv=$R/opt/lyra/yt-dlp
 old=$("$venv/bin/yt-dlp" --version 2>/dev/null || true)
 # Debian a changé de Python : l'environnement est à refaire, son compte en a le droit
-"$venv/bin/python" -m pip --version >/dev/null 2>&1 || python3 -m venv --clear "$venv"
+"$venv/bin/python" -I -m pip --version >/dev/null 2>&1 || python3 -m venv --clear "$venv"
 "$venv/bin/python" -m pip install --quiet --upgrade --prefer-binary \
   -r "$R"/opt/lyra/current/requirements-ytdlp.txt
 if new=$("$venv/bin/yt-dlp" --version 2>/dev/null); then
