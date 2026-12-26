@@ -85,11 +85,12 @@ def poll(user, songs, now=None):
             if not sid or old.get(sid) == count:
                 continue
             snaps.append((user, sid, count))
-            new = count - old.get(sid, 0)
+            seen, old[sid] = old.get(sid), count         # la liste peut contenir deux fois un morceau
+            new = count - (seen or 0)
             played = min(_when(s.get("played")) or 0, now)
             if new <= 0:                                 # jamais écouté, ou compteur remis à zéro
                 continue
-            if since and sid not in old and played and played <= polled:
+            if since and seen is None and played and played <= polled:
                 continue                                 # morceau déjà compté sous un autre numéro
             what = (sid, s.get("artist") or "", main_artist(s), s.get("title") or "",
                     s.get("album") or "", int(s.get("duration") or 0))
@@ -110,10 +111,6 @@ def poll(user, songs, now=None):
 
 
 # --- Réglages des comptes --------------------------------------------------------
-def is_public(user):
-    return user in public_users()
-
-
 def public_users():
     with _open() as conn:
         return [r[0] for r in conn.execute("SELECT user FROM prefs WHERE public=1 ORDER BY user")]

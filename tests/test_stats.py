@@ -106,3 +106,9 @@ def test_carte():
     world = json.loads(files.find("/f/world.json")[0])
     assert {"FR", "JP", "XK"} <= set(world["paths"]) and {"SG", "MT"} <= set(world["dots"])
     assert config.ARTIST_COUNTRIES
+
+
+def test_un_morceau_lu_deux_fois_dans_la_meme_liste():
+    stats.poll("lea", [song("1", 3)], NOW)           # la bibliothèque a changé entre deux pages
+    twice = song("1", 4, "2026-12-20T12:15")
+    assert stats.poll("lea", [twice, dict(twice)], NOW + 1200) == 1
