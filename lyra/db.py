@@ -15,7 +15,7 @@ DB_PATH = config.DATA_DIR / "lyra.db"
 _ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
 
-def _now():
+def now():
     """Horodatage ISO en UTC (toujours comparable, sans surprise de fuseau)."""
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -77,7 +77,7 @@ def create_invite(conn, expires_days=None, note=None):
             conn.execute(
                 "INSERT INTO invites (code, created_at, expires_at, note) "
                 "VALUES (?, ?, ?, ?)",
-                (code, _now(), expires_at, note),
+                (code, now(), expires_at, note),
             )
             conn.commit()
             return code
@@ -106,7 +106,7 @@ def validate_invite(conn, code):
         return False, "code inconnu"
     if row["used_by"]:
         return False, "code déjà utilisé"
-    if row["expires_at"] and row["expires_at"] < _now():
+    if row["expires_at"] and row["expires_at"] < now():
         return False, "code expiré"
     return True, "ok"
 
@@ -115,7 +115,7 @@ def consume_invite(conn, code, username):
     """Marque le code comme utilisé. À appeler SEULEMENT après création du compte."""
     conn.execute(
         "UPDATE invites SET used_by = ?, used_at = ? WHERE code = ?",
-        (username, _now(), code),
+        (username, now(), code),
     )
     conn.commit()
 
@@ -138,7 +138,7 @@ def create_user(conn, navidrome_username, birthday=None,
     conn.execute(
         "INSERT OR REPLACE INTO users "
         "(navidrome_username, birthday, invite_code, created_at) VALUES (?, ?, ?, ?)",
-        (navidrome_username, birthday, invite_code, _now()),
+        (navidrome_username, birthday, invite_code, now()),
     )
     conn.commit()
 

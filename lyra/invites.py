@@ -30,7 +30,7 @@ def cmd_list(conn, args):
     for r in rows:
         if r["used_by"]:
             etat = "utilisé"
-        elif r["expires_at"] and r["expires_at"] < db._now():
+        elif r["expires_at"] and r["expires_at"] < db.now():
             etat = "expiré"
         else:
             etat = "actif"
