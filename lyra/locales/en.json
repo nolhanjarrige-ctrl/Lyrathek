@@ -156,6 +156,7 @@
 "Ils arrivent dans l'application d'ici quelques minutes.": "They will be in the app in a few minutes.",
 "⚠️ Ce choix n'est plus en attente.": "⚠️ This choice is no longer pending.",
 "⚠️ Album introuvable.": "⚠️ Album not found.",
+"⚠️ Lyrathek a redémarré avant d'avoir traité ce que tu as envoyé (son ou fichier). Renvoie-le.": "⚠️ Lyrathek restarted before it could process what you sent (sound or file). Please send it again.",
 "⚠️ Aucun titre lisible dans « {title} ».": "⚠️ No readable song in “{title}”.",
 "Rien à télécharger : tout est déjà dans Lyrathek 👌": "Nothing to download: everything is already in Lyrathek 👌",
 "⚠️ {n} morceaux, je prends les {artist_max} premiers (plafond). Redemande ensuite pour la suite.": "⚠️ {n} songs, I'm taking the first {artist_max} (limit). Ask again afterwards for the rest.",

@@ -162,19 +162,21 @@ def artist_albums(a):
 
 
 @job
-def job_album(user, mid, k):
-    """Ouvre un album : nouvelle liste de titres à cocher (même interface)."""
-    it = FEED.get(user, mid)
-    ex = (it or {}).get("extra") or {}
-    albums = ex.get("albums") or []
-    if not (0 <= k < len(albums)):
-        FEED.add(user, tr("⚠️ Album introuvable."))
-        return
-    al = albums[k]
+def job_album(user, mid, k, album=None, name=None):
+    """Ouvre un album : nouvelle liste de titres à cocher (même interface). Sans `album`
+    (file écrite par la 0.4.1 ou avant), on le relit sur la carte."""
+    if not album:
+        ex = (FEED.get(user, mid) or {}).get("extra") or {}
+        albums, name = ex.get("albums") or [], ex.get("name")
+        if not (0 <= k < len(albums)):
+            FEED.add(user, tr("⚠️ Album introuvable."))
+            return
+        album = albums[k]
+    al = album
     alb = ytm().get_album(al["browseId"])
     cover = thumb(alb.get("thumbnails")) or al.get("cover")
     artist = ", ".join(x["name"] for x in (alb.get("artists") or [])
-                       if x.get("name")) or ex.get("name") or ""
+                       if x.get("name")) or name or ""
     tracks = []
     for r in alb.get("tracks") or []:
         if not r.get("videoId") or not r.get("title"):
@@ -187,24 +189,29 @@ def job_album(user, mid, k):
     if not tracks:
         FEED.add(user, tr("⚠️ Aucun titre lisible dans « {title} ».", title=al['title']))
         return
-    have = owned_titles(ex.get("name") or artist)
+    have = owned_titles(name or artist)
     for t in tracks:
         t["owned"] = norm(t["title"]) in have
     FEED.add(user, tr("📀 {title} — {n} titre(s)", title=al['title'], n=len(tracks)),
              kind="artist",
              extra={"name": al["title"], "sub": f"{al.get('type') or 'Album'} · "
-                    f"{ex.get('name') or artist}{' · ' + al['year'] if al.get('year') else ''}",
+                    f"{name or artist}{' · ' + al['year'] if al.get('year') else ''}",
                     "cover": cover, "query": None, "tracks": tracks,
                     "albums": [], "album": True})
 
 
 @job
-def job_artist(user, mid, picks):
-    it = FEED.get(user, mid)
-    ex = (it or {}).get("extra") or {}
-    tracks = ex.get("tracks") or []
-    chosen = [tracks[k] for k in picks if 0 <= k < len(tracks)
-              and not tracks[k].get("owned")]
+def job_artist(user, mid, picks, card=None):
+    """Télécharge les titres cochés : card["tracks"]. Sans `card` (file écrite par la
+    0.4.1 ou avant), ce sont les titres `picks` de la carte, si elle est encore dans le fil."""
+    if card is None:
+        ex = (FEED.get(user, mid) or {}).get("extra")
+        if not ex:
+            FEED.add(user, tr("⚠️ Ce choix n'est plus en attente."))
+            return
+        tracks = ex.get("tracks") or []
+        card = {"name": ex.get("name"), "tracks": [tracks[k] for k in picks if 0 <= k < len(tracks)]}
+    chosen = [t for t in card["tracks"] if not t.get("owned")]
     if not chosen:
         FEED.add(user, tr("Rien à télécharger : tout est déjà dans Lyrathek 👌"))
         return
@@ -213,5 +220,5 @@ def job_artist(user, mid, picks):
                           "Redemande ensuite pour la suite.",
                           n=len(chosen), artist_max=config.ARTIST_MAX))
         chosen = chosen[:config.ARTIST_MAX]
-    FEED.add(user, tr("⬇️ {name} : {n} morceau(x) en cours…", name=ex.get('name'), n=len(chosen)))
-    batches.take_many(user, [(c, None) for c in chosen], ex.get("name") or tr("Artiste"))
+    FEED.add(user, tr("⬇️ {name} : {n} morceau(x) en cours…", name=card["name"], n=len(chosen)))
+    batches.take_many(user, [(c, None) for c in chosen], card["name"] or tr("Artiste"))

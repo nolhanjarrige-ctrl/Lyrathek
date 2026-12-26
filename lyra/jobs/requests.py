@@ -9,7 +9,7 @@ from ..music import (clips, download, filing, history, owned, pace, pending, pip
                      sources, spotify, tags)
 from . import artists, batches, channels, playlists_follow
 from .store import FEED
-from .work import enqueue, enqueue_lot, job
+from .work import enqueue, enqueue_lot, file_job, job
 
 
 @job
@@ -40,7 +40,7 @@ def job_text(user, text, no_artist=False):
                           "récupère."))
 
 
-@job
+@file_job
 def job_listen(user, path):
     try:
         if not shazam_id.available():
@@ -71,7 +71,7 @@ def job_heard(user, hit):
     pipeline.process_track(user, hit["artist"] or None, hit["title"], trusted=hit)
 
 
-@job
+@file_job
 def job_add_file(user, path, name):
     """Range un morceau envoyé par la personne : ses propres tags d'abord, sinon
     un nom de fichier « Artiste - Titre », sinon l'écoute (Shazam)."""
