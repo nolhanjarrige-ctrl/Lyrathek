@@ -1,7 +1,7 @@
 /* Le HTML d'un message du fil */
 import { esc, linkify } from "../common/dom.js";
 import { hhmm } from "../common/format.js";
-import { T } from "../common/i18n.js";
+import { T, typeset } from "../common/i18n.js";
 import { icon, markIcon, markRe, marks, PLAY } from "../common/icons.js";
 import { artistHtml } from "./artist.js";
 
@@ -50,7 +50,8 @@ export function messageHtml(it) {
     if (it.buttons.length && it.buttons.some(b => b.data.startsWith("ok:"))) text += T`\nC'est bien ça ? Sinon touche la bonne version.`;
     if (it.buttons.some(b => b.cand)) text += T`\nÉcoute un extrait, puis touche le bon morceau.`;
   }
-  if (it.kind === "me") return `<div class="msg me">${marks(linkify(text))}${extra}<span class="when">${hhmm(it.ts)}</span></div>`;
-  const lead = text.match(markRe) && text.search(markRe) === 0 ? text.match(markRe)[0] : "";
-  return `<div class="msg bot">${lead && markIcon(lead.trim()) || icon("music")}<div>${marks(linkify(text.slice(lead.length)))}</div>${extra ? `<div>${extra}</div>` : ""}<span class="when">${hhmm(it.ts)}</span></div>`;
+  const lead = text.match(markRe) && text.search(markRe) === 0 ? text.match(markRe)[0] : "", sign = lead && markIcon(lead.trim());
+  // Les émojis écrits par la personne restent ; seul le signe d'un envoi, mis devant par Lyrathek, devient une icône
+  if (it.kind === "me") return `<div class="msg me">${sign ? sign + " " + linkify(text.slice(lead.length)) : linkify(text)}${extra}<span class="when">${hhmm(it.ts)}</span></div>`;
+  return `<div class="msg bot">${sign || icon("music")}<div>${linkify(typeset(text.slice(lead.length)), marks)}</div>${extra ? `<div>${extra}</div>` : ""}<span class="when">${hhmm(it.ts)}</span></div>`;
 }

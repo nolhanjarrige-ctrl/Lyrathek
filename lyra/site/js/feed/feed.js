@@ -1,6 +1,6 @@
 /* « Demander » : le fil des demandes, relu régulièrement, et les réponses aux propositions */
 import { api } from "../common/api.js";
-import { $, esc } from "../common/dom.js";
+import { $, esc, keepFocus } from "../common/dom.js";
 import { T } from "../common/i18n.js";
 import { onReset, onStart, session } from "../common/session.js";
 import { onTab } from "../common/tabs.js";
@@ -9,8 +9,8 @@ import { emptyHtml, messageHtml } from "./messages.js";
 import { loadSide } from "./side.js";
 import { stopPreview, syncPreview, togglePreview } from "./preview.js";
 
-let shown = "", count = -1;                     // ce qui est affiché, et combien de messages
-let timer = null, busy = false, sending = "";
+let shown = "", last = "";                      // ce qui est affiché, et le dernier message
+let timer = null, round = 0, busy = false, sending = "";
 const warmed = new Set();                       // messages dont les extraits sont déjà préparés
 
 /* Un travail vient d'être demandé : relire plus souvent */
@@ -18,19 +18,25 @@ export const setBusy = () => { busy = true; };
 /* « Envoi de… », affiché à la place de l'état de la file jusqu'à setSending("") */
 export function setSending(text) { sending = text; if (text) setStatus({}); }
 
+let said = "";                                  // réécrit seulement s'il change : un lecteur d'écran le relirait
+function say(html) { if (html !== said) $("#status").innerHTML = said = html; }
+export const showWork = text => say(`<span class="dot"></span> ${esc(text)}`);
+
 function setStatus(q) {
-  if (sending) { $("#status").innerHTML = `<span class="dot"></span> ${esc(sending)}`; return; }
+  if (sending) { showWork(sending); return; }
   busy = q.running || (q.waiting > 0 && !q.pause);
-  $("#status").innerHTML = q.running ? `<span class="dot"></span> ${T`Je m'en occupe…`}`
+  say(q.running ? `<span class="dot"></span> ${T`Je m'en occupe…`}`
     : q.pause ? T`Pause jusqu'à ${q.pause}, la suite reprend toute seule.`
-    : q.waiting ? `<span class="dot"></span> ${T`En attente (${q.waiting})…`}` : "";
+    : q.waiting ? `<span class="dot"></span> ${T`En attente (${q.waiting})…`}` : "");
 }
 
 function render(items) {
-  $("#feed").innerHTML = items.length ? items.map(messageHtml).join("") : emptyHtml();
+  const feed = $("#feed");
+  keepFocus(feed, () => { feed.innerHTML = items.length ? items.map(messageHtml).join("") : emptyHtml(); });
   if (!items.length) return;
-  if (items.length !== count) {                 // nouveau message seulement
-    count = items.length;
+  const newest = items.at(-1).id;
+  if (newest !== last) {                        // nouveau message seulement ; leur nombre, lui, est plafonné
+    last = newest;
     window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
   }
   for (const it of items) {                      // prépare les extraits
@@ -54,19 +60,20 @@ export async function refresh(force) {
 }
 export function startPoll() {
   stopPoll();
-  const tick = async () => { await refresh(); timer = setTimeout(tick, busy ? 2000 : 6000); };
+  const mine = round;                           // arrêté ou relancé pendant une lecture : celui-ci s'arrête là
+  const tick = async () => { await refresh(); if (mine === round) timer = setTimeout(tick, busy ? 2000 : 6000); };
   timer = setTimeout(tick, 1500);
 }
-function stopPoll() { clearTimeout(timer); timer = null; }
+function stopPoll() { clearTimeout(timer); round++; }
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && session.user) { refresh(); startPoll(); } else stopPoll();
 });
 
-onTab("feed", () => { count = -1; loadSide(true); refresh(true); });
+onTab("feed", () => { last = ""; loadSide(true); refresh(true); });
 onStart(() => { refresh(); startPoll(); });
 onReset(() => {
   stopPreview(); stopPoll();
-  shown = ""; count = -1; busy = false; sending = "";
+  shown = last = said = ""; busy = false; sending = "";
   for (const kept of [warmed, pickedTracks, expanded, albumsShown]) kept.clear();
   $("#feed").innerHTML = $("#status").innerHTML = "";
 });
@@ -121,10 +128,15 @@ $("#feed").addEventListener("click", async e => {
   if (g) {
     const inp = document.querySelector(`[data-fix="${g.dataset.fixgo}"]`);
     if (!inp.value.trim()) { inp.focus(); return; }
+    g.disabled = true;
     try { await api("/api/correct", { body: { id: g.dataset.fixgo, text: inp.value.trim() } }); inp.blur(); setBusy(); }
-    catch (err) { alert(err.message); }
+    catch (err) { alert(err.message); g.disabled = false; }
     refresh(true); startPoll();
   }
+});
+$("#feed").addEventListener("keydown", e => {
+  if (e.key !== "Enter" || !e.target.dataset.fix) return;
+  e.preventDefault(); document.querySelector(`[data-fixgo="${e.target.dataset.fix}"]`).click();
 });
 $("#feed").addEventListener("change", e => {
   const c = e.target.closest("[data-sel]");

@@ -3,6 +3,7 @@ import { $ } from "../common/dom.js";
 import { T } from "../common/i18n.js";
 import { onReset } from "../common/session.js";
 import { audio } from "../player/player.js";
+import { stopPreview } from "./preview.js";
 import { upload } from "./uploads.js";
 
 const SECONDS = 20;       // plus long = plus d'extraits à essayer si c'est bruité
@@ -10,6 +11,7 @@ let recorder = null, stream = null, timer = null, cancelled = false;
 $("#listenBtn").addEventListener("click", startRec);
 $("#recStop").addEventListener("click", () => stopRec(false));
 $("#recCancel").addEventListener("click", () => stopRec(true));
+$("#rec").addEventListener("cancel", () => stopRec(true));      // touche Échap
 onReset(() => stopRec(true));
 
 async function startRec() {
@@ -26,15 +28,15 @@ async function startRec() {
   recorder.ondataavailable = e => e.data.size && chunks.push(e.data);
   recorder.onstop = async () => {
     stream.getTracks().forEach(t => t.stop());
-    $("#rec").classList.remove("on");
+    $("#rec").close();
     if (cancelled || !chunks.length) return;
     const type = (recorder.mimeType || mime || "audio/webm");
     await upload(new Blob(chunks, { type }), type);
   };
-  audio.pause();                                  // ne pas reconnaître sa propre musique
+  audio.pause(); stopPreview();                   // ne pas reconnaître sa propre musique
   cancelled = false;
   recorder.start(1000);
-  $("#rec").classList.add("on");
+  $("#rec").showModal();
   const t0 = Date.now();
   const tick = () => {
     const el = (Date.now() - t0) / 1000;
@@ -48,5 +50,5 @@ function stopRec(cancel) {
   cancelled = cancel;
   clearTimeout(timer);
   if (recorder && recorder.state !== "inactive") recorder.stop();
-  else $("#rec").classList.remove("on");
+  else $("#rec").close();
 }

@@ -2,7 +2,7 @@
 import { $ } from "../common/dom.js";
 import { T } from "../common/i18n.js";
 import { onStart } from "../common/session.js";
-import { fillText } from "./composer.js";
+import { fillText, offerText } from "./composer.js";
 
 /* iPhone : pas d'entrée « Lyrathek » dans le menu Partager, on copie puis on colle ici */
 if (navigator.clipboard && navigator.clipboard.readText) $("#pasteBtn").classList.remove("hidden");
@@ -17,9 +17,10 @@ $("#pasteBtn").addEventListener("click", async () => {
 /* Android, site installé : /partage renvoie sur /?partage=…, gardé le temps de se connecter */
 const shared = new URLSearchParams(location.search).get("partage");
 if (shared) try { sessionStorage.setItem("lyraShare", shared); } catch (e) {}
-function sendShared() {
+/* Rien ne part tout seul : n'importe quel site peut ouvrir cette adresse */
+function offerShared() {
   let t = null;
   try { t = sessionStorage.getItem("lyraShare"); sessionStorage.removeItem("lyraShare"); } catch (e) {}
-  if (t) fillText(t, true);
+  if (t) offerText(t);
 }
-onStart(() => setTimeout(sendShared, 300));
+onStart(() => setTimeout(offerShared, 300));
