@@ -1,12 +1,12 @@
 """Playlists de fêtes, communes et publiques (dates et mots-clés : music/holiday_calendar.py)."""
 import time
 
-from .. import config
+from .. import config, i18n
 from ..i18n import tr
 from ..music import holiday_calendar, matching, webpage
 from ..music.matching import track_key
 from . import covers, playlists_follow, user_library
-from .store import FEED, FETES, TOKENS
+from .store import FEED, FETES, TOKENS, lang_of
 from .work import enqueue, enqueue_lot, job
 
 
@@ -25,7 +25,7 @@ def job_fete(owner, key, tag, manual=False):
     f = holiday_calendar.BY_KEY[key]
     st = FETES.data.get(key) or {}
     if st.get("tag") != tag:                     # nouvelle année : on repart de zéro
-        st = {"tag": tag, "pid": None, "final": {}, "tried": {}, "dl": [], "owner": owner}
+        st = {"tag": tag, "pid": None, "final": {}, "tried": {}, "owner": owner}
     FETES.data[key] = st
     songs = user_library.lib_songs(owner)
     fresh = False
@@ -46,7 +46,8 @@ def job_fete(owner, key, tag, manual=False):
     covers.cover_one(st["pid"], key, owner=owner, badge=tag)
     if not st.get("dl_done"):
         try:
-            owned = lambda a, t: matching.best_match(a, t, songs) is not None
+            library = matching.Library(songs)
+            owned = lambda a, t: matching.best_match(a, t, library) is not None
             cands = holiday_calendar.deezer_candidates(f, webpage.get, owned)
         except Exception as e:
             print(f"[fêtes] Deezer {key} : {e} (je réessaie la nuit prochaine)", flush=True)
@@ -65,9 +66,10 @@ def job_fete(owner, key, tag, manual=False):
     if fresh:
         n = len(st.get("shown") or [])
         for u in list(TOKENS.data):
-            FEED.add(u, tr("{name} : nouvelle playlist commune dans l'appli {msg} ({n} "
-                           "morceaux, d'autres arrivent). Elle repart quelques jours après.",
-                           name=tr(f['name']), msg=tr(f['msg']), n=n))
+            with i18n.speaking(lang_of(u)):
+                FEED.add(u, tr("{name} : nouvelle playlist commune dans l'appli {msg} ({n} "
+                               "morceaux, d'autres arrivent). Elle repart quelques jours après.",
+                               name=tr(f['name']), msg=tr(f['msg']), n=n))
 
 
 def fete_fill(key, songs=None):
@@ -82,8 +84,9 @@ def fete_fill(key, songs=None):
     if f.get("top"):
         top = [x["id"] for x in sorted(songs, key=lambda x: -int(x.get("playCount") or 0))[:30]]
     ids = holiday_calendar.library_pick(f, songs, top)
+    library = matching.Library(songs)
     for a, t in (st.get("final") or {}).values():   # découvertes déjà arrivées
-        hit = matching.best_match(a, t, songs)
+        hit = matching.best_match(a, t, library)
         if hit and hit["id"] not in ids:
             ids.append(hit["id"])
     if ids != st.get("shown"):
@@ -109,16 +112,19 @@ def fete_tick(today=None):
     for key, st in list(FETES.data.items()):
         if key in live or (st.get("until") or 0) > now or not st.get("pid"):
             continue
+        holder = st.get("owner") or owner
         try:
-            user_library.user_call(st.get("owner") or owner, "deletePlaylist", id=st["pid"])
+            if st["pid"] in user_library.user_playlists(holder):
+                user_library.user_call(holder, "deletePlaylist", id=st["pid"])
         except Exception as e:
-            print(f"[fêtes] retrait {key} : {e}", flush=True)
+            print(f"[fêtes] retrait {key} : {e} (je réessaie la nuit prochaine)", flush=True)
+            continue
         st["pid"], st["shown"] = None, None
         with FETES.lock:
             FETES.save()
     for key, tag in live.items():
         enqueue_lot(owner, job_fete, key, tag)
-    for key, st in FETES.data.items():          # forcées depuis l'Admin
+    for key, st in list(FETES.data.items()):          # forcées depuis l'Admin
         if key not in live and st.get("pid") and (st.get("until") or 0) > now:
             enqueue(owner, job_fete_fill, key)
 

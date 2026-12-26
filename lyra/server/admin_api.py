@@ -238,7 +238,7 @@ def holiday(site, user):
     tag = next((x["tag"] for x in holiday_calendar.upcoming() if x["key"] == key), "")
     with FETES.lock:
         if st.get("tag") != tag:
-            st = {"tag": tag, "pid": None, "final": {}, "tried": {}, "dl": []}
+            st = {"tag": tag, "pid": None, "final": {}, "tried": {}}
         st["until"] = time.time() + 3 * 86400     # gardée 3 jours (essai)
         FETES.data[key] = st
         FETES.save()

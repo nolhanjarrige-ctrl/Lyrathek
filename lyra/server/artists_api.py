@@ -27,7 +27,7 @@ def card(site, user):
         if not 0 <= k < len(ex.get("albums") or []):
             raise ValueError(tr("album inconnu"))
         FEED.add(user, f"📀 J'ouvre « {ex['albums'][k]['title']} »…")
-        enqueue(user, artists.job_album, it["id"], k)
+        enqueue(user, artists.job_album, it["id"], k, ex["albums"][k], ex.get("name"))
         return site.send(200, {"ok": True})
     if mode == "alt":                         # « Pas lui ? » -> autre artiste
         alts = ex.get("alts") or []
@@ -57,7 +57,9 @@ def card(site, user):
         for k in picks:
             ex["tracks"][k]["asked"] = True
     FEED.update_extra(user, it["id"], _mark)
-    (enqueue_lot if len(picks) > 1 else enqueue)(user, artists.job_artist, it["id"], picks)
+    # Les morceaux partent avec la demande : la carte peut quitter le fil avant son tour
+    chosen = {"name": ex.get("name"), "tracks": [tracks[k] for k in picks]}
+    (enqueue_lot if len(picks) > 1 else enqueue)(user, artists.job_artist, it["id"], picks, chosen)
     return site.send(200, {"ok": True})
 
 

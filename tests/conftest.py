@@ -45,3 +45,16 @@ def clean():
     config.TMP_DIR.mkdir()
     notify.set_notifier(None)
     pace._DONE.clear()
+
+
+@pytest.fixture
+def stores():
+    """Les fichiers de lyra/jobs/store.py, vides avant et après ; « lea » et « tom » sont connectés."""
+    from lyra.jobs import store
+    kept = [x for x in vars(store).values() if isinstance(x, (store.Store, store.Feed))]
+    for x in kept:
+        x.data = {}
+    store.TOKENS.data = {u: {"t": "t", "s": "s"} for u in ("lea", "tom")}
+    yield store
+    for x in kept:
+        x.data = {}

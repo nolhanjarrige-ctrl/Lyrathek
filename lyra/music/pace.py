@@ -33,6 +33,7 @@ _DONE = []                           # [(heure, compte, morceau seul)] de la der
 _LOT = {"since": 0, "next": random.randint(*PAUSE_EVERY), "last": 0.0, "gap": False}
 _BATCH = ContextVar("lyra_batch", default=False)
 _IDLE = {"fn": lambda until, pause: time.sleep(max(0, until - time.time()))}
+_STOPPED = {"fn": lambda user: False}
 
 
 class Refused(Exception):
@@ -43,6 +44,10 @@ class Off(Refused):
     def __init__(self):
         super().__init__(tr("🔒 Les téléchargements ne sont pas activés. La personne qui gère Lyrathek "
                             "peut les activer dans l'onglet Admin."))
+
+
+class Stopped(Refused):
+    """Le compte n'existe plus : personne n'attend la suite."""
 
 
 class Later(Refused):
@@ -62,6 +67,11 @@ def clock(ts):
 def set_idle(fn):
     """fn(jusqu'à, longue pause ?) : ce qu'on fait pendant une attente d'un lot."""
     _IDLE["fn"] = fn
+
+
+def set_stopped(fn):
+    """fn(compte) : vrai s'il ne faut plus rien télécharger pour lui."""
+    _STOPPED["fn"] = fn
 
 
 @contextmanager
@@ -106,6 +116,8 @@ def take(user):
     seul lève Later. Un essai raté compte aussi, la source l'a vu passer."""
     while True:
         allowed()
+        if _STOPPED["fn"](user):
+            raise Stopped()
         with _LOCK:
             until, everyone = _free_at(user)
             if not until:

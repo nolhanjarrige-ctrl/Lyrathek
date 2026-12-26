@@ -25,9 +25,9 @@ def _norm_tracks(items):
     return tracks, urls
 
 
-def rebuild(fid, songs=None):
-    """Recompose la playlist suivie : les morceaux présents, dans l'ordre de la
-    source. Renvoie le nombre de morceaux trouvés (None si la playlist a été
+def rebuild(fid, library=None):
+    """Recompose la playlist suivie : les morceaux présents (`library` : matching.Library),
+    dans l'ordre de la source. Renvoie le nombre de morceaux trouvés (None si la playlist a été
     supprimée dans l'appli : on arrête alors le suivi)."""
     f = FOLLOW.data.get(fid)
     if not f or f.get("off"):
@@ -38,15 +38,16 @@ def rebuild(fid, songs=None):
         FEED.add(user, tr("📻 Tu as supprimé la playlist « {name} » : je ne la suis plus.",
                           name=f['name']))
         return None
-    songs = songs if songs is not None else user_library.lib_songs(user)
-    by_id = {s["id"]: s for s in songs}
+    library = library or matching.Library(user_library.lib_songs(user))
     ids, seen = [], set()
     for a, t in f["tracks"]:
         k = track_key(a, t)
         sid = f["ids"].get(k)
-        if sid not in by_id:
+        if sid not in library.by_id:
             want = f["final"].get(k) or [a, t]
-            hit = matching.best_match(want[0], want[1], songs) or matching.best_match(a, t, songs)
+            hit = matching.best_match(want[0], want[1], library)
+            if not hit and want != [a, t]:
+                hit = matching.best_match(a, t, library)
             sid = hit["id"] if hit else None
             if sid:
                 f["ids"][k] = sid
@@ -54,7 +55,7 @@ def rebuild(fid, songs=None):
             seen.add(sid)
             ids.append(sid)
     user_library.set_playlist(user, f["pid"], ids)
-    f["found"], f["total"], f["rebuilt"] = len(ids), len(f["tracks"]), time.time()
+    f["found"], f["total"] = len(ids), len(f["tracks"])
     return len(ids)
 
 
@@ -76,7 +77,8 @@ def download_missing(user, tracks, f, budget, label):
                                         download_specs=[url] if url else None, announce=False,
                                         trusted={"artist": a, "title": t, "direct": True}
                                         if url and a else None)
-            e = history.last_added(user, t0)
+            # Pas toujours celui-ci : une demande courte du même compte a pu passer pendant une attente
+            e = history.last_added(user, t0) if st == "ok" else None
             if e:
                 f["final"][track_key(a, t)] = [e.get("artist"), e.get("title")]
                 with TRACK.lock:
@@ -105,7 +107,7 @@ def job_playlist_import(user, info):
         FEED.add(user, tr("⚠️ Pour créer la playlist dans l'appli, reconnecte-toi une fois "
                           "(bouton « Se déconnecter » puis connexion)."))
         return
-    for fid, f in FOLLOW.data.items():
+    for fid, f in list(FOLLOW.data.items()):
         if f["user"] == user and f["source"] == info["source"] and f["sid"] == info["id"] \
                 and not f.get("off"):
             FEED.add(user, tr("📻 Je suis déjà cette playlist (« {name} ») : je la "
@@ -132,8 +134,7 @@ def job_playlist_import(user, info):
     with FOLLOW.lock:
         FOLLOW.data[fid] = f
         FOLLOW.save()
-    songs = user_library.lib_songs(user)
-    have = rebuild(fid, songs)
+    have = rebuild(fid)
     missing = [(a, t) for a, t in tracks if track_key(a, t) not in f["ids"]]
     msg = tr("📻 Playlist « {final} » créée dans l'appli : {n} titres, {have} déjà dans Lyrathek.",
              final=final, n=len(tracks), have=have)
@@ -186,8 +187,7 @@ def job_playlist_sync(user, fid, manual=False):
     added = [(a, t) for a, t in tracks if track_key(a, t) not in old]
     removed = len(old - {track_key(a, t) for a, t in tracks})
     f["tracks"], f["synced"] = tracks, time.time()
-    songs = user_library.lib_songs(user)
-    if rebuild(fid, songs) is None:
+    if rebuild(fid) is None:
         with FOLLOW.lock:
             FOLLOW.save()
         return

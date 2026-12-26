@@ -11,6 +11,7 @@ from .store import ARTFOL, FEED, TRACK, this_week
 from .work import job
 
 ART_CAPS = (10, 25, 50, 0)          # titres par semaine (0 = sans limite)
+TRIES = 7                           # nuits d'essais avant de renoncer à un titre
 
 
 def follow_key(x):
@@ -19,14 +20,15 @@ def follow_key(x):
 
 
 def artist_followed(user, key):
-    for fid, f in ARTFOL.data.items():
+    for fid, f in list(ARTFOL.data.items()):
         if f["user"] == user and follow_key(f) == key and not f.get("off"):
             return fid
     return None
 
 
-def artist_releases(browse_id):
-    """Albums, EP et singles de l'artiste : [{id, title, type, year}]."""
+def artist_releases(browse_id, complete=False):
+    """Albums, EP et singles de l'artiste : [{id, title, type, year}]. `complete` : lève une
+    erreur plutôt que de rendre les seuls albums visibles sur sa page."""
     yt = ytm()
     a = yt.get_artist(browse_id)
     out, seen = [], set()
@@ -35,8 +37,13 @@ def artist_releases(browse_id):
         raw = sec.get("results") or []
         if sec.get("browseId") and sec.get("params"):
             try:
-                raw = yt.get_artist_albums(sec["browseId"], sec["params"]) or raw
+                full = yt.get_artist_albums(sec["browseId"], sec["params"])
+                if complete and raw and not full:
+                    raise RuntimeError(tr("aucune réponse"))
+                raw = full or raw
             except Exception as e:
+                if complete:
+                    raise
                 print(f"[artistes] liste {key} complète impossible ({e})", flush=True)
         for r in raw:
             bid = r.get("browseId")
@@ -64,7 +71,8 @@ def artist_follow(user, name, browse_id, cover, cap, channel=None):
     if channel:                                   # les vidéos actuelles = déjà vues
         known = [v["videoId"] for v in channels.channel_videos(channel)[2]]
     else:                                         # le catalogue actuel = déjà vu
-        known = [r["id"] for r in artist_releases(browse_id)]
+        # Une sortie oubliée ici passerait pour nouvelle demain, et serait téléchargée
+        known = [r["id"] for r in artist_releases(browse_id, complete=True)]
     fid = secrets.token_hex(5)
     with ARTFOL.lock:
         ARTFOL.data[fid] = {"user": user, "name": name, "browseId": browse_id,
@@ -74,6 +82,13 @@ def artist_follow(user, name, browse_id, cover, cap, channel=None):
                             "got": 0, "last": None}
         ARTFOL.save()
     return fid, True
+
+
+def _new_videos(vids, known):
+    """Les vidéos inconnues de la liste, sauf celles d'après la dernière connue : la liste est
+    coupée, et une vieille vidéo y revient dès qu'une autre est supprimée."""
+    last = max((i for i, v in enumerate(vids) if v["videoId"] in known), default=len(vids))
+    return [v for v in vids[:last] if v["videoId"] not in known]
 
 
 @job
@@ -97,7 +112,7 @@ def job_artist_check(user, fid, manual=False):
         return
     known = set(f["known"])
     new = [r for r in rel if r["id"] not in known]
-    fresh = [v for v in vids if v["videoId"] not in known]
+    fresh = _new_videos(vids, known)
     have = artists.owned_titles(f["name"]) if (new or fresh) else set()
     queued = {norm(t["title"]) for t in f["queue"]}
     news = []
@@ -156,7 +171,7 @@ def job_artist_check(user, fid, manual=False):
                               "arriveront lundi.",
                               name=f['name'], n=len(f['queue'])))
         return
-    ok, fails = 0, []
+    ok, fails, later = 0, [], 0
 
     def treated(new):                             # au fur et à mesure : un lot dure
         with ARTFOL.lock:
@@ -187,20 +202,31 @@ def job_artist_check(user, fid, manual=False):
         except pace.Refused:
             raise
         except Exception as ex:
-            treated(0)
-            fails.append(c["title"])
+            # Une panne d'un soir (YouTube, réseau, disque) ne doit pas faire perdre une sortie
+            c["tries"] = c.get("tries", 0) + (not manual)
+            if c["tries"] >= TRIES:
+                treated(0)
+                fails.append(c["title"])
+            else:
+                later += 1
+                with ARTFOL.lock:
+                    ARTFOL.save()
             print(f"[artistes] échec « {c['artist']} - {c['title']} » : {ex}", flush=True)
+    if not (ok or fails or manual or news):
+        return                                    # toujours en panne : c'est déjà dit
+    rest = len(f["queue"]) - later
     FEED.add(user, tr("✅ {name} : {ok} nouveau(x) titre(s) ajouté(s)", name=f['name'], ok=ok)
                    + (tr(", {n} introuvable(s)", n=len(fails)) if fails else "")
+                   + (tr(", {n} à réessayer la nuit prochaine", n=later) if later else "")
                    + (tr(" ; {n} autre(s) lundi (plafond {cap}/semaine)",
-                         n=len(f['queue']), cap=f['cap'])
-                      if f["queue"] else "")
+                         n=rest, cap=f['cap'])
+                      if rest > 0 else "")
                    + tr(". Ils arrivent dans l'appli d'ici quelques minutes."))
 
 
 def artists_view(user):
     out = []
-    for fid, f in ARTFOL.data.items():
+    for fid, f in list(ARTFOL.data.items()):
         if f["user"] != user or f.get("off"):
             continue
         out.append({"id": fid, "name": f["name"], "cover": f.get("cover"), "cap": f["cap"],

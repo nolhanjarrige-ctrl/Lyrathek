@@ -36,11 +36,17 @@ def user_call(user, endpoint, **params):
     return res
 
 
+def owns(user, playlist):
+    """Cette playlist est-elle à ce compte ? Navidrome garde les majuscules de l'identifiant
+    (« Marie ») ; le site le met en minuscules à la connexion."""
+    return (playlist.get("owner") or user).lower() == user.lower()
+
+
 def playlist_id(user):
     """Id de la playlist « Mes demandes » du compte (créée au besoin)."""
     res = user_call(user, "getPlaylists")
     for pl in (res.get("playlists") or {}).get("playlist") or []:
-        if pl.get("name") == config.PLAYLIST_NAME and pl.get("owner") in (None, user):
+        if pl.get("name") == config.PLAYLIST_NAME and owns(user, pl):
             return pl["id"]
     res = user_call(user, "createPlaylist", name=config.PLAYLIST_NAME)
     pid = (res.get("playlist") or {}).get("id")
@@ -70,7 +76,7 @@ def lib_songs(user):
 def user_playlists(user):
     res = user_call(user, "getPlaylists")
     return {p["id"]: p for p in (res.get("playlists") or {}).get("playlist") or []
-            if p.get("owner") in (None, user)}
+            if owns(user, p)}
 
 
 def make_playlist(user, name, comment):
@@ -92,4 +98,10 @@ def make_playlist(user, name, comment):
 
 def set_playlist(user, pid, ids):
     """Remplace le contenu de la playlist (dans l'ordre donné)."""
-    user_call(user, "createPlaylist", playlistId=pid, songId=list(ids))
+    if ids:
+        user_call(user, "createPlaylist", playlistId=pid, songId=list(ids))
+        return
+    # Sans morceau, createPlaylist ne change rien : on les retire un par un
+    n = len((user_call(user, "getPlaylist", id=pid).get("playlist") or {}).get("entry") or [])
+    if n:
+        user_call(user, "updatePlaylist", playlistId=pid, songIndexToRemove=list(range(n)))

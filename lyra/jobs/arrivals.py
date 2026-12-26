@@ -4,7 +4,7 @@ import traceback
 
 from .. import config, i18n
 from ..i18n import tr
-from ..music import history, owned
+from ..music import history, matching, owned
 from . import discoveries, playlists_follow, user_library, work
 from .store import DISC, FEED, FOLLOW, TOKENS, TRACK, lang_of, this_week
 
@@ -104,10 +104,10 @@ def tracker():
 def refresh_playlists():
     """Toutes les ~15 min : ajoute aux playlists suivies les morceaux arrivés."""
     by_user = {}
-    for fid, f in FOLLOW.data.items():
+    for fid, f in list(FOLLOW.data.items()):
         if f.get("off") or f.get("found", 0) >= f.get("total", 0):
             continue
-        if time.time() - max(f.get("synced", 0), f.get("created", 0)) > 3 * 86400:
+        if time.time() - max(f.get("created", 0), *(f.get("tried") or {}).values(), 0) > 3 * 86400:
             continue                     # rien de neuf attendu : on attend la nuit
         by_user.setdefault(f["user"], []).append(fid)
     for user, fids in by_user.items():
@@ -115,10 +115,10 @@ def refresh_playlists():
             continue
         i18n.set_lang(lang_of(user))
         try:
-            songs = user_library.lib_songs(user)
+            library = matching.Library(user_library.lib_songs(user))
             for fid in fids:
                 before = FOLLOW.data[fid].get("found", 0)
-                n = playlists_follow.rebuild(fid, songs)
+                n = playlists_follow.rebuild(fid, library)
                 if n and n > before:
                     f = FOLLOW.data[fid]
                     FEED.add(user, tr("📻 {more} titre(s) de plus dans « {name} » "
@@ -140,6 +140,21 @@ def refresh_playlists():
                     DISC.save()
         except Exception as e:
             print(f"[découvertes] rafraîchissement {user} : {e}", flush=True)
+
+
+def prune():
+    """Oublie le suivi des ajouts sortis de l'historique ; une découverte garde le sien."""
+    ids = list(TRACK.data)                       # avant l'historique : un ajout y est noté d'abord
+    kept = {e["id"] for e in history.load_added()}
+    if not kept:                                 # vide ou illisible : dans le doute, rien
+        return
+    kept |= {it.get("rid") for d in list(DISC.data.values()) for it in d.get("items") or []}
+    old = [x for x in ids if x not in kept]
+    if old:
+        with TRACK.lock:
+            for x in old:
+                TRACK.data.pop(x, None)
+            TRACK.save()
 
 
 def added_status(e):

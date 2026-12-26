@@ -4,8 +4,8 @@ import time
 from .. import config
 from ..i18n import tr
 from ..music import discover, history, pace, pipeline
-from . import user_library
-from .store import DISC, FEED, FOLLOW, TOKENS, TRACK, this_week
+from . import song_use, user_library
+from .store import DISC, FEED, TOKENS, TRACK, this_week
 from .work import job
 
 
@@ -54,23 +54,6 @@ def refresh(user):
     return len(ids)
 
 
-def _disc_in_use(sid, owner):
-    """Quelqu'un l'a écoutée, aimée, ou l'a dans une playlist suivie ?"""
-    for fol in FOLLOW.data.values():
-        if not fol.get("off") and sid in (fol.get("ids") or {}).values():
-            return True
-    for u in list(TOKENS.data):
-        try:
-            s = user_library.user_call(u, "getSong", id=sid).get("song") or {}
-        except Exception:
-            if u == owner:
-                return True              # doute sur le compte concerné : on garde
-            continue
-        if int(s.get("playCount") or 0) > 0 or s.get("starred"):
-            return True
-    return False
-
-
 @job
 def disc_cleanup(user):
     """Découvertes de plus de LYRA_DISCOVER_KEEP_DAYS jours, jamais écoutées ni ❤️ (par
@@ -78,7 +61,7 @@ def disc_cleanup(user):
     d = DISC.data.get(user)
     if not d:
         return
-    now, gone = time.time(), []
+    now, gone, use = time.time(), [], song_use.SongUse()
     for it in d["items"]:
         if it.get("gone") or it.get("kept") or now - it.get("ts", now) < config.DISCOVER_KEEP_DAYS * 86400:
             continue
@@ -86,9 +69,11 @@ def disc_cleanup(user):
         if not sid:
             it["gone"] = "jamais arrivée"
             continue
-        if _disc_in_use(sid, user):
+        used = use.check(sid, it.get("ts", now))
+        if used:
             it["kept"] = True            # écoutée : elle reste, pour de bon
-            continue
+        if used is not False:
+            continue                     # dans le doute, on la garde et on reverra demain
         msg = history.do_undo(it["rid"])
         it["gone"] = "corbeille" if msg.startswith("🗑") else (msg[:80] or "déjà retirée")
         if msg.startswith("🗑"):
@@ -116,7 +101,7 @@ def job_discover(user, manual=False):
         d.pop("off", None)
         d["pid"] = None
     week = this_week()
-    if d.get("week") == week and not manual:
+    if d.get("done") == week and not manual:
         return
     try:
         disc_cleanup(user)
@@ -127,6 +112,9 @@ def job_discover(user, manual=False):
     if manual and len(done) >= config.DISCOVER_WEEKLY:
         FEED.add(user, tr("🌍 Tes découvertes de cette semaine sont déjà là. Les suivantes : "
                           "lundi."))
+        return
+    if len(done) >= config.DISCOVER_WEEKLY:      # interrompu juste avant la fin
+        _finish(d, week)
         return
     cands = discover.discover_candidates(songs, f"{user}|{week}",
                                          exclude=set(d["seen"]) | done)
@@ -154,7 +142,6 @@ def job_discover(user, manual=False):
         tries += 1
         pace.between()
         t0 = time.time()
-        d["seen"].append(c["key"])
         try:
             st = pipeline.process_track(user, c["artist"], c["title"], announce=False,
                                         trusted={"artist": c["artist"], "title": c["title"],
@@ -163,7 +150,9 @@ def job_discover(user, manual=False):
             raise
         except Exception as ex:
             print(f"[découvertes] échec « {c['artist']} - {c['title']} » : {ex}", flush=True)
+            d["seen"].append(c["key"])
             continue
+        d["seen"].append(c["key"])
         e = history.last_added(user, t0)
         if st == "ok" and e:
             with TRACK.lock:
@@ -175,9 +164,9 @@ def job_discover(user, manual=False):
             ok += 1
             if c["because"] not in because:
                 because.append(c["because"])
-    d["seen"] = d["seen"][-1500:]
-    with DISC.lock:
-        DISC.save()
+        with DISC.lock:                          # au fur et à mesure : un redémarrage reprend ici
+            DISC.save()
+    _finish(d, week)
     if ok:
         FEED.add(user, tr("🌍 {ok} découverte(s) cette semaine, d'artistes proches de "
                           "{names} : playlist « {discover_name} » (elles arrivent au fur et "
@@ -187,6 +176,12 @@ def job_discover(user, manual=False):
                           more=config.DISCOVER_KEEP_DAYS // 7))
     elif manual:
         FEED.add(user, tr("🌍 Rien trouvé de neuf cette fois, je réessaie lundi."))
+
+
+def _finish(d, week):
+    d["done"], d["seen"] = week, d["seen"][-1500:]
+    with DISC.lock:
+        DISC.save()
 
 
 def disc_view(user):
