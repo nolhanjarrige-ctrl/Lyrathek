@@ -4,7 +4,7 @@
 
 Demander, ranger et écouter sa musique, chez soi, avec [Navidrome](https://www.navidrome.org/).
 
-![L'assistant de démarrage et la page de demande](docs/apercu.png)
+![L'assistant de démarrage, la page de demande et la bibliothèque](docs/apercu.png)
 
 > Version 0.2. Lyrathek s'installe sur Proxmox avec un script, ou partout ailleurs avec Docker,
 > et se règle dans le navigateur, en français ou en anglais.

@@ -2905,7 +2905,7 @@ PAGE = Path(__file__).resolve().parent / "web.html"
 MANIFEST = {
     "id": "/", "name": "Lyrathek", "short_name": "Lyrathek",
     "start_url": "/", "display": "standalone", "lang": "fr",
-    "background_color": "#05060f", "theme_color": "#05060f",
+    "background_color": "#121315", "theme_color": "#121315",
     "icons": [{"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml"},
               {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"},
               {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png"},
@@ -2932,7 +2932,7 @@ def icon_png(size):
             if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
                 c = not c
         return c
-    bg, fg = (11, 14, 34), (255, 216, 135)
+    bg, fg = (37, 39, 44), (255, 216, 135)
     k = 100 / size
     rows = bytearray()
     for j in range(size):
@@ -2959,7 +2959,7 @@ def share_text(q):
         return text
     return text or title
 ICON = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
-        '<rect width="100" height="100" rx="22" fill="#0b0e22"/>'
+        '<rect width="100" height="100" rx="20" fill="#25272c"/>'
         '<path d="M50 14l7 25 25 7-25 7-7 25-7-25-25-7 25-7z" fill="#ffd887"/>'
         '</svg>')
 

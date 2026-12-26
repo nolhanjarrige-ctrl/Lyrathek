@@ -1,3 +1,14 @@
+# 0.4.0
+
+A new, plainer interface: one dark background, one set of icons, no more emojis. The menu is on the left on a
+computer and at the bottom on a phone. On a computer, the player bar has the progress, the volume and the queue.
+The Admin page is sorted into Accounts, Server and Library. Nothing changes in the settings or the data.
+
+Une nouvelle interface, plus sobre : un seul fond sombre, une seule famille d'icônes, plus d'émojis. Le menu est à
+gauche sur ordinateur et en bas sur téléphone. Sur ordinateur, la barre du lecteur a l'avancement, le volume et la
+file de lecture. La page Admin est rangée en Comptes, Serveur et Bibliothèque. Les réglages et les données ne
+changent pas.
+
 # 0.3.2
 
 A version that has just been published is offered only once its files are ready.

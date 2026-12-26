@@ -4,7 +4,7 @@
 
 Request, organise and listen to your own music at home, with [Navidrome](https://www.navidrome.org/).
 
-![The setup assistant and the request page](docs/apercu.png)
+![The setup assistant, the request page and the library](docs/apercu.png)
 
 > Version 0.2. Lyrathek installs on Proxmox with a script, or anywhere else with Docker, and is
 > set up in the browser, in English or French.

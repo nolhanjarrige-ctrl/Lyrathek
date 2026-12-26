@@ -31,3 +31,18 @@ def test_langue_de_chacun():
         assert page.startswith('<html lang="en">Sign in<script>{') and page.endswith("[[1, 2]]")
     assert i18n.tr("il y a {m} min", m=3) == "il y a 3 min"
     assert i18n.from_header("de-DE,en-US;q=0.8,fr;q=0.5") == "en" and i18n.from_header("de") is None
+
+
+def test_pages_sans_emoji():
+    """L'interface n'a que ses icônes ; les émojis ne servent qu'à lire les messages du serveur."""
+    for page in ("web.html", "setup.html"):
+        for line in (texts.LYRA / page).read_text(encoding="utf-8").splitlines():
+            if re.search("[\u2600-\u27bf\u2b00-\u2bff\U0001f000-\U0001faff]", line):
+                assert re.match(r'const (MARKS|plain) =|  "', line), line
+
+
+def test_icones_presentes():
+    page = (texts.LYRA / "web.html").read_text(encoding="utf-8")
+    have = set(re.findall(r'<symbol id="i-(\w+)"', page))
+    used = set(re.findall(r'href="#i-(\w+)"', page)) | set(re.findall(r'\bic\("(\w+)"', page))
+    assert used <= have, used - have
