@@ -720,5 +720,7 @@
 "Actualiser": "Refresh",
 "Comptes": "Accounts",
 "Serveur": "Server",
-"Bibliothèque": "Library"
+"Bibliothèque": "Library",
+"ce lien ne mène pas à un site public": "this link does not lead to a public site",
+"ce lien contient plusieurs morceaux : envoie-les un par un": "this link holds several songs: send them one by one"
 }

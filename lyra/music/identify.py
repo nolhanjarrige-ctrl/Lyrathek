@@ -11,7 +11,7 @@ try:
     from rapidfuzz import fuzz
 
     def similarity(a, b):
-        return int(fuzz.token_set_ratio(a or "", b or ""))
+        return int(fuzz.token_set_ratio((a or "").lower(), (b or "").lower()))
 except Exception:
     from difflib import SequenceMatcher
 
@@ -20,14 +20,20 @@ except Exception:
                    .ratio() * 100)
 
 ART_MIN = 72
+SAME_ARTIST = 70
 
 
 def _match_score(q_artist, q_title, r_artist, r_title):
+    """0..100. Un même titre par un autre artiste reste sous ART_MIN : c'est un sosie."""
     want = f"{q_artist or ''} {q_title or ''}".strip()
     got = f"{r_artist or ''} {r_title or ''}".strip()
     s = similarity(want, got)
     if q_title:
         s = max(s, similarity(q_title, r_title) - 4)
+    a, b = smart_search.norm(q_artist), smart_search.norm(r_artist)
+    # L'artiste peut n'être nommé que dans le titre (vidéo d'une autre chaîne)
+    if a and b and similarity(a, b) < SAME_ARTIST and not smart_search.by_artist(b, q_title):
+        s = min(s, ART_MIN - 1)
     return s
 
 
@@ -128,13 +134,16 @@ def resolve_metadata(seed_artist, seed_title, direct=False, trusted=False):
     if yt is not None and not direct:
         sq = f"{seed_title} - {seed_artist}" if seed_artist and seed_title else seed_q
         try:
-            best_t, alts_t, sure = smart_search.find_track(sq, n_alts=4)
+            # Les deux ordres : « Titre - Artiste » tapé à l'envers se retrouve aussi
+            pairs = ([(seed_title, seed_artist), (seed_artist, seed_title)]
+                     if seed_artist and seed_title else None)
+            best_t, alts_t, sure = smart_search.find_track(sq, n_alts=4, pairs=pairs)
             # Source fiable (Shazam) : un très bon score suffit, même si une
             # variante (« extended »…) le talonne.
             if trusted and best_t is not None and best_t.score >= 0.85:
                 sure = True
         except Exception as e:
-            print(f"[smart] échec ({e}) -> recherche simple", flush=True)
+            print(f"[smart] échec ({e})", flush=True)
             best_t, alts_t, sure = None, [], False
         found = [t for t in ([best_t] + alts_t if best_t else []) if t.score >= 0.3]
         if not sure:

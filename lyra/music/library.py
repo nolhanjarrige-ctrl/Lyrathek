@@ -18,7 +18,7 @@ from mutagen import File as MutagenFile
 
 from .. import config, navidrome
 from . import lyrics
-from .smart_search import norm
+from .smart_search import by_artist, main_artist, norm
 
 AUDIO_EXT = {".mp3", ".m4a", ".aac", ".opus", ".ogg", ".flac", ".webm", ".wav"}
 SCAN_EVERY = 60                     # s : pendant un gros lot, une relecture par minute
@@ -116,26 +116,40 @@ def relative(path):
     return str(Path(path).relative_to(config.MUSIC_DIR))
 
 
+def _titles(stem, want_a):
+    """Titres (normalisés) qu'un nom de fichier peut vouloir dire : « 01 - Artiste - Titre »,
+    « Artiste - Titre », « 01 Titre » ou « Titre »."""
+    out = {norm(stem)}
+    # « 99 Problems » n'est pas la piste 99 : un numéro sans séparateur doit commencer par 0
+    rest = re.sub(r"^(?:\d{1,3}(?:\s*[.)_]\s*|\s+-\s+)|0\d\s+)(?=\S)", "", stem)
+    out.add(norm(rest))
+    head, dash, tail = rest.partition(" - ")
+    if dash and want_a and by_artist(want_a, head):
+        out.add(norm(tail))
+    return out
+
+
 def find(artist, title, rel=None):
     """Chemin d'un morceau de la bibliothèque, ou None. `rel` : où il avait été
-    rangé ; s'il a bougé depuis, on le cherche par son nom (titre dans le nom du
-    fichier ET artiste dans le chemin)."""
+    rangé ; s'il a bougé depuis, on le cherche par son nom : le même fichier, ou ce
+    titre exact, ET l'artiste dans le chemin. Un titre qui ressemble ne suffit pas :
+    « Retirer » enlèverait le morceau d'un autre."""
     root = config.MUSIC_DIR.resolve()
     if rel:
         p = (root / rel).resolve()
         if p.is_relative_to(root) and p.is_file():
             return p
-    want_t = norm(title)
-    want_a = norm(re.split(r"\s*(?:,|&| feat\.? | ft\.? | x )\s*", artist or "")[0])
-    if not want_t:
+    if not norm(title):
         return None
+    want_t, want_a = norm(safe_name(title)), main_artist(safe_name(artist) if artist else "")
+    same = Path(rel).stem if rel else None
     best, best_ts = None, -1.0
     for folder, _dirs, files in os.walk(root):
         for name in files:
             p = Path(folder) / name
-            if p.suffix.lower() not in AUDIO_EXT or want_t not in norm(p.stem):
+            if p.suffix.lower() not in AUDIO_EXT or (p.stem != same and want_t not in _titles(p.stem, want_a)):
                 continue
-            if want_a and want_a not in norm(str(p.relative_to(root)).replace(os.sep, " ")):
+            if not by_artist(want_a, str(p.relative_to(root)).replace(os.sep, " ")):
                 continue
             ts = p.stat().st_mtime
             if ts > best_ts:

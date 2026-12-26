@@ -65,8 +65,9 @@ def handle_spotify(user, kind, sid):
     FEED.add(user, "\n".join(lines))
 
 
-def take_many(user, tracks, label):
-    """Télécharge une liste de candidats, avec progression et bilan."""
+def take_many(user, tracks, label, again=None):
+    """Télécharge une liste de candidats, avec progression et bilan. `again(ratés)` donne
+    les boutons du bilan pour réessayer."""
     ok, already, fails = 0, 0, []
     total = len(tracks)
     t0 = time.time()
@@ -96,7 +97,8 @@ def take_many(user, tracks, label):
         lines.append(f"• {c.get('title')} — {why}")
     if ok:
         lines.append(tr("Ils arrivent dans l'application d'ici quelques minutes."))
-    FEED.add(user, "\n".join(lines))
+    FEED.add(user, "\n".join(lines), again([c for c, _ in fails]) if again and fails else None)
+    return not fails
 
 
 @job
@@ -109,6 +111,6 @@ def job_take_all(user, pid):
     cands = info.get("candidates") or []
     local = info.get("path") if not info.get("predl") else None
     FEED.add(user, tr("⬇️ Je prends les {n} versions…", n=len(cands)))
-    take_many(user, [(c, local if k == 0 else None) for k, c in enumerate(cands)],
-              tr("Toutes les versions"))
-    pending.drop_pending(pid)
+    if take_many(user, [(c, local if k == 0 else None) for k, c in enumerate(cands)],
+                 tr("Toutes les versions"), again=lambda failed: pending.keep_failed(pid, failed)):
+        pending.drop_pending(pid)

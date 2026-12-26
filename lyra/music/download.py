@@ -1,5 +1,7 @@
 """Télécharger un son avec yt-dlp, et expliquer un échec en mots simples."""
+import os
 import re
+import signal
 import subprocess
 import tempfile
 import urllib.parse
@@ -11,7 +13,23 @@ from ..i18n import tr
 
 
 def run(cmd, timeout=300):
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    """subprocess.run, mais un arrêt emporte aussi les programmes lancés par `cmd` :
+    sans cela, le ffmpeg de yt-dlp continuerait seul un direct sans fin."""
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                          errors="replace", start_new_session=True) as p:
+        try:
+            out, err = p.communicate(timeout=timeout)
+        except BaseException:
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            raise
+    return subprocess.CompletedProcess(cmd, p.returncode, out, err)
+
+
+# D'un lien, un seul morceau : ni la playlist ou l'album autour, ni un direct (sans fin)
+ONE_SONG = ["--no-playlist", "--playlist-items", "1", "--match-filters", "!is_live"]
 
 
 def ytdlp_common():
@@ -64,14 +82,10 @@ def soundcloud_urls(query, n):
 def ytdlp_once(spec, outdir):
     """Un seul essai yt-dlp -> chemin du mp3 ou exception. Nom temporaire neutre
     (on renommera proprement ensuite à partir des tags vérifiés)."""
-    is_search = spec.startswith("scsearch") or spec.startswith("ytsearch")
     tmpl = str(Path(outdir) / "dl_%(id)s.%(ext)s")
     cmd = [config.YTDLP, "-f", "bestaudio/best",
            "-x", "--audio-format", "mp3", "--audio-quality", "0",
-           *ytdlp_common()]
-    if not is_search:
-        cmd.append("--no-playlist")
-    cmd += ["-o", tmpl, spec]
+           *ytdlp_common(), *ONE_SONG, "-o", tmpl, spec]
     p = run(cmd, timeout=300)
     if p.returncode != 0:
         raise RuntimeError((p.stderr or p.stdout or tr("yt-dlp a échoué"))[-500:])
@@ -143,7 +157,7 @@ def fail_reason(msg):
             or "page needs to be reloaded" in m):
         return tr("format indisponible")
     if ("aucun mp3" in m or "unavailable" in m or "not available" in m
-            or "no video" in m or "private video" in m or "removed" in m):
+            or "[drm]" in m or "no video" in m or "private video" in m or "removed" in m):
         return tr("introuvable / indisponible")
     if "timed out" in m or "timeout" in m:
         return tr("trop long (timeout)")
@@ -153,4 +167,4 @@ def fail_reason(msg):
         return tr("plus de place sur le disque")
     if "permission denied" in m or "read-only file system" in m:
         return tr("le dossier de musique n'est pas modifiable")
-    return (msg or tr("erreur inconnue")).strip().splitlines()[-1][:70]
+    return ((msg or "").strip() or tr("erreur inconnue")).splitlines()[-1][:70]

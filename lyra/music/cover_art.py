@@ -241,7 +241,7 @@ def video_frame(vid):
         return None, None
 
 
-def best_cover(first_url=None, lookups=(), vid=None, ytm=None, allow_video=True):
+def best_cover(first_url=None, lookups=(), vid=None, ytm=None):
     """Renvoie (jpeg_bytes, source) ou (None, None).
     `lookups` : fonctions sans argument renvoyant une URL vérifiée ou None
     (iTunes, Deezer…) — appelées seulement si besoin, dans l'ordre."""
@@ -261,6 +261,4 @@ def best_cover(first_url=None, lookups=(), vid=None, ytm=None, allow_video=True)
     d = ytm_album_cover(ytm, vid)
     if d:
         return d, "album YouTube Music"
-    if allow_video:
-        return video_frame(vid)
-    return None, None
+    return video_frame(vid)

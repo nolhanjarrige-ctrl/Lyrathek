@@ -5,7 +5,7 @@ from difflib import SequenceMatcher
 from .. import config, navidrome
 from ..i18n import tr
 from ..music import sources
-from ..music.smart_search import norm
+from ..music.smart_search import by_artist, norm
 from ..music.ytmusic import ytm
 from . import batches
 from .store import FEED
@@ -107,7 +107,7 @@ def owned_titles(artist):
         return set()
     want = norm(artist)
     return {norm(s.get("title")) for s in (res.get("searchResult3") or {}).get("song") or []
-            if want in norm(s.get("artist"))}
+            if by_artist(want, s.get("artist"))}
 
 
 def offer_artist(user, text):

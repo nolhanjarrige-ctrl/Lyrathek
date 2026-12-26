@@ -17,7 +17,8 @@ def job_text(user, text, no_artist=False):
     ch = channels.CHANNEL_RE.search(text)
     if ch and channels.offer_channel(user, ch.group(1)):
         return
-    info = playlist_sources.detect(text, resolve=clips.resolve_url)
+    text = playlist_sources.expand(text, clips.resolve_url)
+    info = playlist_sources.detect(text)
     if info:
         pace.allowed()
         enqueue_lot(user, playlists_follow.job_playlist_import, info)
@@ -86,6 +87,7 @@ def job_add_file(user, path, name):
             return
         found = audio.tags or {}
         meta = {k: str((found.get(k) or [""])[0]).strip() for k in ("artist", "title", "album")}
+        kept = dict(meta)
         if not (meta["artist"] and meta["title"]):
             stem = re.sub(r"^\d{1,3}(?:\s*[.)\-_]\s*|\s+)(?=\D)", "", Path(name).stem)
             artist, title = sources.split_artist_title(stem.replace("_", " "))
@@ -107,11 +109,13 @@ def job_add_file(user, path, name):
         if own:
             FEED.add(user, tr("📚 Déjà dans Lyrathek : {label}", label=label))
             return
-        tags.write_tags(path, meta["title"], meta["artist"], meta["album"] or meta["title"])
+        # Seulement ce qui manque : récrire « Daft Punk + Pharrell » n'en garderait que le premier
+        new = {k: v for k, v in {**meta, "album": meta["album"] or meta["title"]}.items() if v != kept[k]}
+        tags.write_tags(path, new.get("title"), new.get("artist"), new.get("album"))
         if path.suffix == ".mp3" and not tags.has_cover(path):
             data, _src = tags.find_cover(path, meta)
             if data:
-                tags.embed_cover(path, data=data)
+                tags.embed_cover(path, data)
         new = filing.store(user, path, meta)
         FEED.add(user, tr("✅ Ajouté : {label}", label=label) if new
                  else tr("📚 Déjà dans Lyrathek : {label}", label=label))
@@ -142,7 +146,7 @@ def job_correct(user, pid, text, mid):
 
 @job
 def job_undo(user, rid):
-    FEED.add(user, history.do_undo(rid))
+    FEED.add(user, history.do_undo(rid)[1])
 
 
 @job

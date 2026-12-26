@@ -112,7 +112,7 @@ auto_update() {
   # Debian a changé de Python : reconstruire la version en place, sans en changer
   if ! venv_ok "$BASE/current" || ! ytdlp_ok; then bash "$BASE/current/install/install.sh" || true; fi
   if [ $asked = 0 ]; then
-    case "$(setting LYRA_AUTO_UPDATE | tr '[:upper:]' '[:lower:]')" in ''|0|no|non|false|off) return 0 ;; esac
+    case "$(setting LYRA_AUTO_UPDATE | tr '[:upper:]' '[:lower:]')" in 1|yes|y|oui|o|true|vrai|on|enabled) ;; *) return 0 ;; esac
   fi
   now=$(version_of "$BASE/current")
   new=$(latest) || { note unreachable ""; die "GitHub ne répond pas." "GitHub does not answer."; }

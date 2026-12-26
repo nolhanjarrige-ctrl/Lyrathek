@@ -6,6 +6,7 @@ import pytest
 from mutagen.easyid3 import EasyID3
 
 from lyra import config, navidrome
+from lyra.jobs import batches, store
 from lyra.music import download, history, identify, library, notify, owned, pending, pipeline, tags
 
 HIT = {"title": "Titan", "artist": "NOMAD", "album": "Titan EP", "cover": None,
@@ -109,10 +110,12 @@ def test_abandonne(flow):
 def test_retire(flow):
     pipeline.process_track("lea", "NOMAD", "Titan")
     rid = history.load_added()[0]["id"]
-    assert history.do_undo(rid).startswith("🗑")
+    done, text = history.do_undo(rid)
+    assert done and text.startswith("🗑")
     assert files() == []
     assert (config.TRASH_DIR / "NOMAD/Titan EP/NOMAD - Titan.mp3").exists()
-    assert "Déjà retiré" in history.do_undo(rid)
+    done, text = history.do_undo(rid)
+    assert not done and "Déjà retiré" in text
 
 
 def test_titres_japonais_ne_se_confondent_pas(monkeypatch):
@@ -126,3 +129,51 @@ def test_titres_japonais_ne_se_confondent_pas(monkeypatch):
 def test_attente_enregistree_sans_reference_circulaire(flow):
     en_attente(flow)
     json.loads(pending.PENDING_FILE.read_text())
+
+
+def test_correction_jamais_un_sosie(flow):
+    """Pas sûr de ce qu'on a trouvé : on écrit ce que la personne a dit."""
+    pid = en_attente(flow)
+    flow[1]({**HIT, "title": "Selfish", "artist": "Sophie Simmons", "conf": 55, "sure": False})
+    assert pipeline.correct_pending("lea", pid, "Ordinary Kid - Selfish Girl")
+    assert files() == ["Ordinary Kid/Selfish Girl/Ordinary Kid - Selfish Girl.mp3"]
+
+
+def test_correction_du_titre_seul_garde_l_artiste(flow):
+    pid = en_attente(flow)
+    flow[1]({**HIT, "title": "Autre", "artist": "Autre", "conf": 55, "sure": False})
+    assert pipeline.correct_pending("lea", pid, "Titan II")
+    assert files() == ["NOMAD/Titan II/NOMAD - Titan II.mp3"]
+
+
+def full(*_a):
+    raise OSError(28, "No space left on device")
+
+
+def test_un_echec_laisse_les_boutons(flow, monkeypatch):
+    pid = en_attente(flow)
+    monkeypatch.setattr(library, "add", full)
+    pending.validate_pending("lea", pid)
+    assert [b["data"] for b in flow[0][-1][2]] == [f"ok:{pid}", f"no:{pid}", f"pk:{pid}:1"]
+
+
+def test_tout_prendre_garde_ce_qui_a_rate(flow, monkeypatch):
+    pid = en_attente(flow)
+    store.FEED.data.clear()
+    monkeypatch.setattr(batches.pace, "between", lambda: None)
+    with monkeypatch.context() as m:
+        m.setattr(library, "add", full)
+        batches.job_take_all("lea", pid)
+    last = store.FEED.items("lea")[-1]
+    assert "plus de place" in last["text"]
+    assert [b["data"] for b in last["buttons"]] == [f"ok:{pid}", f"no:{pid}", f"pk:{pid}:1"]
+    assert Path(pending.load_pending()[pid]["path"]).exists()
+    # La seconde version seulement rate : il ne reste qu'elle, à télécharger
+    with monkeypatch.context() as m:
+        m.setattr(download, "download_audio", full)
+        batches.job_take_all("lea", pid)
+    assert files() == ["NOMAD/Titan EP/NOMAD - Titan.mp3"]
+    assert [b["data"] for b in store.FEED.items("lea")[-1]["buttons"]] == [f"pk:{pid}:0", f"no:{pid}"]
+    batches.job_take_all("lea", pid)
+    assert files() == ["NOMAD/Titan EP/NOMAD - Titan (Live).mp3", "NOMAD/Titan EP/NOMAD - Titan.mp3"]
+    assert pending.load_pending() == {} and not list(pending.PENDING_DIR.iterdir())

@@ -20,7 +20,9 @@ CONFIG_FILE = Path(os.environ.get("LYRA_CONFIG") or "/etc/lyra/lyra.env")
 def parse(text):
     """{clé: valeur} d'un fichier CLÉ=valeur (commentaires et guillemets admis)."""
     out = {}
-    for line in text.splitlines():
+    # « \n » seulement : splitlines() couperait aussi sur des caractères permis dans un mot
+    # de passe. \ufeff : marque invisible que le Bloc-notes de Windows met au début
+    for line in text.removeprefix("\ufeff").split("\n"):
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
@@ -37,17 +39,17 @@ def _read_file():
         return parse(CONFIG_FILE.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {}
-    except OSError as e:
+    except (OSError, UnicodeDecodeError) as e:
         sys.exit(f"Lyrathek : fichier de réglages illisible ({CONFIG_FILE}) : {e}")
 
 
 _FILE = _read_file()
 
 
-def _str(key, default="", exact=False):
-    """`exact` : les espaces au bord de la valeur du fichier en font partie (mot de passe entre guillemets)."""
-    value = os.environ.get(key) or _FILE.get(key) or default
-    return value if exact and not os.environ.get(key) else value.strip()
+def _str(key, default="", strip=True):
+    """`strip` faux : garde les espaces mis entre guillemets dans le fichier (mots de passe)."""
+    value = (os.environ.get(key) or "").strip() or _FILE.get(key) or default
+    return value.strip() if strip else value
 
 
 def _int(key, default, low=0, high=10**9):
@@ -57,13 +59,22 @@ def _int(key, default, low=0, high=10**9):
     except ValueError:
         value = None
     if value is None or not low <= value <= high:
-        sys.exit(f"Lyrathek : {key}={raw} n'est pas valide "
-                 f"(nombre entier à partir de {low} attendu).")
+        upto = f"de {low} à {high}" if high < 10**9 else f"à partir de {low}"
+        sys.exit(f"Lyrathek : {key}={raw} n'est pas valide (nombre entier {upto} attendu).")
     return value
 
 
 def _bool(key, default):
-    return _str(key, "1" if default else "0").lower() not in ("0", "no", "non", "false", "off")
+    """Un mot inconnu garde la valeur par défaut : il n'active jamais rien."""
+    raw = _str(key).lower()
+    if raw in ("1", "yes", "y", "oui", "o", "true", "vrai", "on", "enabled"):
+        return True
+    if raw in ("0", "no", "n", "non", "false", "faux", "off", "disabled"):
+        return False
+    if raw:
+        print(f"Lyrathek : {key}={raw} n'est pas compris (1 = oui, 0 = non), "
+              f"je garde {int(default)}.", file=sys.stderr, flush=True)
+    return default
 
 
 def _choice(key, default, allowed):
@@ -97,7 +108,9 @@ MUSIC_SEEN = DATA_DIR / "music-seen"    # posé dès que ce dossier a contenu qu
 # Hors du dossier de musique, sinon Navidrome afficherait les morceaux retirés
 TRASH_DIR = Path(_str("LYRA_TRASH_DIR", str(DATA_DIR / "trash")))
 # Pas /tmp : c'est souvent de la mémoire vive, trop petite pour les téléchargements
-TMP_DIR = Path(_str("LYRA_TMP_DIR", str(DATA_DIR / "tmp")))
+# Vidé à chaque démarrage : dans un dossier choisi par la personne (/tmp, la musique…),
+# Lyrathek n'utilise donc que le sien, caché pour que Navidrome ne le lise pas
+TMP_DIR = Path(_str("LYRA_TMP_DIR")) / ".lyrathek-tmp" if _str("LYRA_TMP_DIR") else DATA_DIR / "tmp"
 
 # --- Langue et présentation --------------------------------------------------
 LANGUAGE = _choice("LYRA_LANGUAGE", "", ("", "fr", "en"))   # vide = celle du navigateur
@@ -106,7 +119,7 @@ MODE = _choice("LYRA_MODE", "full", ("simple", "full"))
 # --- Navidrome ---------------------------------------------------------------
 NAVIDROME_URL = _str("LYRA_NAVIDROME_URL").rstrip("/")
 NAVIDROME_USER = _str("LYRA_NAVIDROME_USER")
-NAVIDROME_PASSWORD = _str("LYRA_NAVIDROME_PASSWORD", exact=True)
+NAVIDROME_PASSWORD = _str("LYRA_NAVIDROME_PASSWORD", strip=False)
 # Adresse du Navidrome livré avec Lyrathek (Docker) : il est à Lyrathek seul, qui y crée le
 # premier compte dès qu'il répond, pour qu'un inconnu ne puisse pas le faire avant
 INCLUDED_NAVIDROME = _str("LYRA_INCLUDED_NAVIDROME").rstrip("/")
@@ -183,7 +196,9 @@ def save(values):
     for key, value in values.items():
         if "\n" in value or "\r" in value or "\0" in value:
             raise ValueError(f"{key} : retour à la ligne interdit")
-    lines = CONFIG_FILE.read_text(encoding="utf-8").splitlines() if CONFIG_FILE.exists() else []
+    text = CONFIG_FILE.read_text(encoding="utf-8") if CONFIG_FILE.exists() else ""
+    text = text.removeprefix("\ufeff").removesuffix("\n")
+    lines = text.split("\n") if text else []
     left = dict(values)
     out = []
     for line in lines:

@@ -1,11 +1,10 @@
 """Chaînes YouTube (petits artistes absents de YouTube Music)."""
 import json
 import re
-import subprocess
 
 from .. import config
 from ..i18n import tr
-from ..music import title_tidy
+from ..music import download, title_tidy
 from ..music.smart_search import norm
 from . import artists
 from .store import FEED
@@ -19,10 +18,9 @@ def channel_videos(base):
     """(nom de la chaîne, avatar, [vidéos {videoId, url, title, artist, …}])
     — de la plus récente à la plus ancienne. Artiste/titre nettoyés comme
     pour un lien direct (« NOMAD   Titan » de « Nomad Off » -> NOMAD / Titan)."""
-    out = subprocess.run([config.YTDLP, "--flat-playlist", "-J",
-                          "--no-warnings", "--playlist-end", str(artists.ARTIST_LIST),
-                          base.rstrip("/") + "/videos"],
-                         capture_output=True, text=True, timeout=180)
+    out = download.run([config.YTDLP, "--flat-playlist", "-J",
+                        "--no-warnings", "--playlist-end", str(artists.ARTIST_LIST),
+                        base.rstrip("/") + "/videos"], timeout=180)
     if out.returncode != 0:
         raise RuntimeError(tr("chaîne illisible"))
     data = json.loads(out.stdout)

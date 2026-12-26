@@ -1,41 +1,35 @@
 """L'historique des ajouts (added.json), et retirer un ajout."""
-import json
 import secrets
 import time
 
 from .. import config
 from ..i18n import tr
 from . import download, library
+from .jsonfile import JsonFile
 
 ADDED_FILE = config.DATA_DIR / "added.json"
 ADDED_KEEP = 5000                    # ajouts gardés dans l'historique
 
 
-def load_added():
-    try:
-        return json.loads(ADDED_FILE.read_text(encoding="utf-8"))
-    except Exception:
-        return []
-
-
-def save_added(lst):
-    try:
-        ADDED_FILE.parent.mkdir(parents=True, exist_ok=True)
-        tmp = ADDED_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(lst[-ADDED_KEEP:], ensure_ascii=False, indent=1),
-                       encoding="utf-8")
-        tmp.replace(ADDED_FILE)
-    except Exception as e:
-        print(f"[lyra] historique non sauvé : {e}", flush=True)
+_FILE = JsonFile(ADDED_FILE, list)
+load_added, save_added = _FILE.load, _FILE.save
 
 
 def record_added(user, meta, path):
     """`path` : emplacement dans le dossier de musique."""
-    lst = load_added()
-    lst.append({"id": secrets.token_hex(4), "ts": time.time(), "user": user,
-                "artist": meta.get("artist") or "", "title": meta.get("title") or "",
-                "path": path, "undone": False})
-    save_added(lst)
+    with _FILE.edit() as lst:
+        lst.append({"id": secrets.token_hex(4), "ts": time.time(), "user": user,
+                    "artist": meta.get("artist") or "", "title": meta.get("title") or "",
+                    "path": path, "undone": False})
+        del lst[:-ADDED_KEEP]
+
+
+def forget_user(user):
+    """Compte supprimé : ses ajouts restent, sans nom."""
+    with _FILE.edit() as lst:
+        for e in lst:
+            if e.get("user") == user:
+                e["user"] = None
 
 
 def ago(ts):
@@ -49,22 +43,23 @@ def ago(ts):
 
 
 def do_undo(rid):
-    """Retire un ajout de la bibliothèque (corbeille). Renvoie le message."""
-    lst = load_added()
-    e = next((x for x in lst if x.get("id") == rid and not x.get("undone")), None)
+    """Retire un ajout de la bibliothèque (corbeille). Renvoie (retiré ?, message)."""
+    e = next((x for x in load_added() if x.get("id") == rid and not x.get("undone")), None)
     if not e:
-        return tr("Déjà retiré ou inconnu.")
+        return False, tr("Déjà retiré ou inconnu.")
     try:
         path = library.find(e["artist"], e["title"], e.get("path"))
         if not path:
-            return tr("❓ Fichier introuvable (déjà déplacé ou renommé ?). Rien n'a été retiré.")
+            return False, tr("❓ Fichier introuvable (déjà déplacé ou renommé ?). Rien n'a été retiré.")
         library.trash(path)
-        e["undone"] = True
-        save_added(lst)
-        return tr("🗑 Retiré : {artist} — {title}\nIl est dans la corbeille, récupérable.",
-                  artist=e['artist'], title=e['title'])
     except Exception as ex:
-        return tr("❌ Échec : {why}", why=download.fail_reason(str(ex)))
+        return False, tr("❌ Échec : {why}", why=download.fail_reason(str(ex)))
+    with _FILE.edit() as lst:
+        for x in lst:
+            if x.get("id") == rid:
+                x["undone"] = True
+    return True, tr("🗑 Retiré : {artist} — {title}\nIl est dans la corbeille, récupérable.",
+                    artist=e['artist'], title=e['title'])
 
 
 def last_added(user, since):

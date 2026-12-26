@@ -16,8 +16,7 @@ from . import download, filing, identify, notify, owned, pace, pending, sources,
 def correct_pending(user, pid, new_text):
     """La personne a donné le bon titre : on ré-identifie et on range. Renvoie
     False si le morceau n'est plus en attente."""
-    d = pending.load_pending()
-    info = d.get(pid)
+    info = pending.load_pending().get(pid)
     if not info:
         return False
     s_art, s_tit = sources.split_artist_title(new_text)
@@ -32,13 +31,16 @@ def correct_pending(user, pid, new_text):
         return False
     notify.send(user, tr("🔎 Je corrige avec ton titre…"))
     meta = identify.resolve_metadata(s_art, s_tit)
-    if not meta or not (meta.get("title") or "").strip():
-        # pas de correspondance : on écrit au moins ce que la personne a dit
-        meta = {"title": (s_tit or new_text).strip(), "artist": (s_art or "").strip(),
+    if not (meta and meta.get("conf", 0) >= config.CONFIDENCE
+            and (meta.get("sure") or (s_art and s_tit and identify.similarity(meta.get("title"), s_tit)
+                                      >= config.TITLE_FLOOR))):
+        # Rien trouvé, ou un sosie : on écrit ce que la personne a dit. Sans artiste, elle
+        # ne corrigeait que le titre
+        old = info.get("meta") or {}
+        meta = {"title": (s_tit or new_text).strip(), "artist": s_art or old.get("artist") or "",
                 "album": None, "cover": None, "conf": 100, "videoId": None}
     tags.finalize(path, meta, user)
-    d[pid]["meta"] = filing.flat(meta)
-    pending.save_pending(d)
+    pending.set_meta(pid, meta)
     pending.validate_pending(user, pid)            # correction explicite : on fait confiance
     return True
 

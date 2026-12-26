@@ -26,17 +26,8 @@ def write_tags(path, title, artist, album):
     audio.save()
 
 
-def embed_cover(path, url=None, data=None):
-    """Intègre une pochette (octets JPEG `data`, ou téléchargée depuis `url`)."""
-    if data is None:
-        # Téléchargement seulement via cover_art.fetch (https + domaines
-        # autorisés) : l'URL peut venir d'un utilisateur du site.
-        if not url:
-            return
-        try:
-            data = cover_art.fetch(url)
-        except Exception:
-            return
+def embed_cover(path, data):
+    """Intègre une pochette (octets JPEG)."""
     try:
         from mutagen.mp3 import MP3
         from mutagen.id3 import ID3, APIC
@@ -109,6 +100,6 @@ def finalize(path, meta, user):
         print(f"[lyra] pochette : {e}", flush=True)
         data, src = None, None
     if data:
-        embed_cover(path, data=data)
+        embed_cover(path, data)
         print(f"[lyra] pochette : {src}", flush=True)
     set_comment(path, tr("Ajouté avec Lyrathek par {user}", user=user))
