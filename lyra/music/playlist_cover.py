@@ -21,9 +21,9 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from .i18n import mark, tr
+from ..i18n import mark, tr
 
-FONTS = Path(__file__).resolve().parent / "fonts"
+FONTS = Path(__file__).resolve().parent.parent / "fonts"
 SPACE = (5, 6, 15)
 STAR = (255, 216, 135)
 VIOLET, CYAN, MAGENTA = (139, 124, 255), (94, 230, 224), (255, 119, 194)

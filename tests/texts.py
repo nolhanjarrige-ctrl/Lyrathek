@@ -59,10 +59,10 @@ def _skip(code, i):
 
 def all_texts():
     out = {}
-    for path in sorted(LYRA.glob("*.py")):
+    for path in sorted(LYRA.rglob("*.py")):
         for text in in_python(path):
             out.setdefault(text, path.name)
-    for path in sorted(LYRA.glob("*.html")):
+    for path in sorted(LYRA.rglob("*.html")):
         for text in in_page(path):
             out.setdefault(text, path.name)
     return out

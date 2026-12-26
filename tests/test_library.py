@@ -1,6 +1,7 @@
 import pytest
 
-from lyra import config, library
+from lyra import config
+from lyra.music import library
 
 
 def test_range_dans_artiste_album(sound):

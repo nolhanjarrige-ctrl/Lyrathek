@@ -10,7 +10,7 @@ import urllib.request
 
 from mutagen import File as MutagenFile
 
-from . import __version__
+from .. import __version__
 
 UA = f"Lyrathek/{__version__} (self-hosted music library)"
 BASE = "https://lrclib.net/api"

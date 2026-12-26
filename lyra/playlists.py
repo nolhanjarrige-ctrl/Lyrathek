@@ -32,7 +32,8 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
 
-from . import core, title_tidy
+from . import core
+from .music import title_tidy
 from .i18n import mark, tr
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "

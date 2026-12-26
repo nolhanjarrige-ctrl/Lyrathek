@@ -19,8 +19,8 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime
 
-from . import config
-from .i18n import tr
+from .. import config
+from ..i18n import tr
 
 HOUR = 3600
 GAP = (3, 9)                         # s entre deux morceaux d'un lot

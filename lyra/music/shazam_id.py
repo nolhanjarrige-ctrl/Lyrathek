@@ -32,7 +32,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import config
+from .. import config
 
 SEG = 12  # secondes par extrait
 BUDGET = 90  # secondes max pour toute la reconnaissance (essais de vitesse inclus)

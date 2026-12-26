@@ -25,7 +25,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from . import __version__, config, cover_art, library, pace, shazam_id, smart_search, title_tidy
+from . import __version__, config
+from .music import cover_art, library, pace, shazam_id, smart_search, title_tidy
 from .i18n import mark, tr
 from .navidrome import call as nd_call
 

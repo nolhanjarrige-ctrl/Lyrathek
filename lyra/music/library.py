@@ -16,7 +16,8 @@ from pathlib import Path
 
 from mutagen import File as MutagenFile
 
-from . import config, lyrics, navidrome
+from .. import config, navidrome
+from . import lyrics
 from .smart_search import norm
 
 AUDIO_EXT = {".mp3", ".m4a", ".aac", ".opus", ".ogg", ".flac", ".webm", ".wav"}

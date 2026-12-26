@@ -37,10 +37,9 @@ from pathlib import Path
 from mutagen import File as MutagenFile
 from mutagen import MutagenError
 
-from . import (__version__, backup, config, core, db, files, i18n, library, navidrome, pace, player,
-               playlist_cover, stats, updates)
+from . import __version__, backup, config, core, db, files, i18n, navidrome, player, stats, updates
 from .i18n import tr
-from . import fetes as FT            # playlists de fêtes
+from .music import holiday_calendar as FT, library, pace, playlist_cover
 from . import playlists as PL        # import, suivi et playlists automatiques
 
 # --- Réglages (config.py) ------------------------------------------------------

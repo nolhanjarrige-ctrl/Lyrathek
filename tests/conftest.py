@@ -34,7 +34,8 @@ def sound(tmp_path):
 
 @pytest.fixture(autouse=True)
 def clean():
-    from lyra import config, core, pace
+    from lyra import config, core
+    from lyra.music import pace
     import shutil
     for d in (config.MUSIC_DIR, config.DATA_DIR):
         shutil.rmtree(d, ignore_errors=True)

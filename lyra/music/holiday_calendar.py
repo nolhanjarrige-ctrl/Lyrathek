@@ -14,7 +14,7 @@ import unicodedata
 import urllib.parse
 from datetime import date, timedelta
 
-from .i18n import mark, tr
+from ..i18n import mark, tr
 
 DAYS_BEFORE = 7
 DAYS_AFTER = 3

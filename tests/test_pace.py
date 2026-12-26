@@ -2,7 +2,8 @@ import json
 
 import pytest
 
-from lyra import config, core, pace, web
+from lyra import config, core, web
+from lyra.music import pace
 
 
 @pytest.fixture

@@ -22,7 +22,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from . import __version__
+from .. import __version__
 
 MIN_PX = 500
 UA = f"Lyrathek/{__version__} (self-hosted music library)"
