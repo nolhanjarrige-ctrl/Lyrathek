@@ -19,6 +19,8 @@ from .i18n import tr
 
 FOLDER = config.DATA_DIR / "backups"
 WAITING = config.DATA_DIR / "restore.zip"
+# Pendant une restauration, sur le même disque que les données : celles qui arrivent, celles d'avant
+NEW, OLD = config.DATA_DIR / "restore.new", config.DATA_DIR / "restore.old"
 KEEP = 10                            # au-delà, les plus anciennes sont effacées
 INFO = "lyra-sauvegarde.json"
 MAX_SIZE = 5 * 1024**3               # une fois décompressée
@@ -26,7 +28,7 @@ MAX_SIZE = 5 * 1024**3               # une fois décompressée
 # des demandes déjà traitées
 SKIP = {"setup-code", "navidrome-service.json", "queue.json", "music-seen",
         WAITING.name}
-SKIP_DIRS = {"backups", "tmp", "trash", "previews"}
+SKIP_DIRS = {"backups", "tmp", "trash", "previews", NEW.name, OLD.name}
 
 
 class Bad(ValueError):
@@ -81,20 +83,25 @@ def create(target=None):
                         z.write(path, name)
                 except FileNotFoundError:        # choix traité entre-temps
                     continue
+            z.close()
+            raw.flush()
+            os.fsync(raw.fileno())
         part.replace(target)
     finally:
         part.unlink(missing_ok=True)
     if target.parent == FOLDER:
-        for old in listing()[KEEP:]:
-            (FOLDER / old["name"]).unlink(missing_ok=True)
+        daily = [x["name"] for x in listing() if x["name"].startswith("lyra-")]
+        for name in daily[KEEP:]:
+            (FOLDER / name).unlink(missing_ok=True)
     return target
 
 
 def listing():
-    """Les sauvegardes gardées sur ce serveur, la plus récente d'abord."""
+    """Les sauvegardes gardées sur ce serveur, la plus récente d'abord. « lyra-… » : celles de
+    chaque nuit. « avant-… » : celle de la dernière mise à jour, gardée pour « lyra rollback »."""
     out = []
     if FOLDER.is_dir():
-        for p in FOLDER.glob("lyra-*.zip"):
+        for p in (*FOLDER.glob("lyra-*.zip"), *FOLDER.glob("avant-*.zip")):
             s = p.stat()
             out.append({"name": p.name, "size": s.st_size, "ts": int(s.st_mtime),
                         "at": s.st_mtime_ns})
@@ -131,42 +138,107 @@ def restore(path):
     """Prépare une restauration : elle a lieu au prochain démarrage de Lyrathek."""
     check(path)
     tmp = WAITING.with_suffix(".tmp")
-    shutil.copyfile(path, tmp)
-    tmp.chmod(0o600)
-    tmp.replace(WAITING)
+    try:
+        shutil.copyfile(path, tmp)
+        tmp.chmod(0o600)
+        tmp.replace(WAITING)
+    finally:
+        tmp.unlink(missing_ok=True)              # disque plein
+
+
+def _merge_gone(new):
+    """Un compte supprimé depuis cette sauvegarde le reste : ses anciennes connexions, son jeton,
+    sa clé de raccourci et ce qu'il suivait ne doivent pas revenir avec elle."""
+    def read(path):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (FileNotFoundError, ValueError):  # abîmé : c'est peut-être pour cela qu'on restaure
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def write(name, data):
+        (new / name).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    gone = read(new / "gone.json")
+    since = {user: x for user, x in read(config.DATA_DIR / "gone.json").items()
+             if x["ts"] > (gone.get(user) or {"ts": 0})["ts"]}
+    if not since:
+        return
+    write("gone.json", {**gone, **since})
+    # compte -> valeur, sauf les suivis (id -> {user, …}) et d'anciennes clés (clé -> compte)
+    for name in ("tokens.json", "keys.json", "prefs.json", "autopl.json", "discover.json",
+                 "feed.json", "followed.json", "artists.json"):
+        if (new / name).exists():
+            write(name, {k: v for k, v in read(new / name).items() if k not in since
+                         and (v.get("user") if isinstance(v, dict) else str(v)) not in since})
+
+
+def _swap(new, old):
+    """Échange les données avec celles de `new`. Tout est déjà sur le même disque : il ne reste
+    que des changements de nom. Au moindre échec, les anciennes reprennent leur place."""
+    moved = []                                   # (avant, après), dans l'ordre
+
+    def move(src, dst):
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        src.replace(dst)
+        moved.append((src, dst))
+
+    try:
+        live = [path for path, _name in _files()]
+        live += [p for side in ("-wal", "-shm", "-journal") for p in config.DATA_DIR.glob(f"*.db{side}")]
+        live += [p for p in [config.DATA_DIR / "queue.json"] if p.exists()]
+        for path in live:
+            move(path, old / path.relative_to(config.DATA_DIR))
+        for path in sorted(p for p in new.rglob("*") if p.is_file()):
+            move(path, config.DATA_DIR / path.relative_to(new))
+    except OSError:
+        try:
+            for src, dst in reversed(moved):
+                dst.replace(src)
+        except OSError as e:                     # ne pas démarrer à moitié : _undo_cut reprendra ici
+            raise RuntimeError(f"données d'avant restées dans {old} : {e}") from e
+        raise
+
+
+def _undo_cut():
+    """Un arrêt brutal pendant _swap : remettre les anciennes données, puis tout refaire."""
+    if WAITING.exists() and OLD.is_dir():
+        for path in sorted(p for p in OLD.rglob("*") if p.is_file()):
+            dst = config.DATA_DIR / path.relative_to(OLD)
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            path.replace(dst)
+    for folder in (NEW, OLD):
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def apply_waiting():
     """Au démarrage : remplace les données par celles de la sauvegarde choisie.
     Les données remplacées sont d'abord sauvegardées à leur tour."""
     if not WAITING.exists():
+        if NEW.exists() or OLD.exists():
+            _undo_cut()
         return False
     config.TMP_DIR.mkdir(parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix="restore_", dir=config.TMP_DIR))
+    _undo_cut()
     try:
         check(WAITING)
+        NEW.mkdir(mode=0o700)
         with zipfile.ZipFile(WAITING) as z:
-            z.extractall(work)
-        (work / INFO).unlink()
+            z.extractall(NEW)
+        (NEW / INFO).unlink()
+        for path in NEW.rglob("*"):
+            if path.is_file():
+                path.chmod(0o600)
+        _merge_gone(NEW)
         kept = create()
-        for path, _name in list(_files()):
-            path.unlink()
-        for side in ("-wal", "-shm", "-journal"):
-            for p in config.DATA_DIR.glob(f"*.db{side}"):
-                p.unlink()
-        for src in sorted(work.rglob("*")):
-            if src.is_file():
-                dst = config.DATA_DIR / src.relative_to(work)
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                src.chmod(0o600)
-                shutil.move(src, dst)
-        (config.DATA_DIR / "queue.json").unlink(missing_ok=True)
+        OLD.mkdir(mode=0o700)
+        _swap(NEW, OLD)
         print(f"[sauvegarde] données restaurées ; les précédentes sont dans {kept}", flush=True)
         done = True
-    except (Bad, OSError, sqlite3.Error) as e:
-        print(f"[sauvegarde] restauration impossible : {e}", flush=True)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, sqlite3.Error) as e:
+        print(f"[sauvegarde] restauration impossible, les données n'ont pas changé : {e}", flush=True)
         done = False
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
-    WAITING.unlink(missing_ok=True)
+    WAITING.unlink(missing_ok=True)              # avant OLD : voir _undo_cut
+    for folder in (NEW, OLD):
+        shutil.rmtree(folder, ignore_errors=True)
     return done

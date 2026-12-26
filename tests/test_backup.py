@@ -1,6 +1,7 @@
 import json
 import sqlite3
 import zipfile
+from pathlib import Path
 
 import pytest
 
@@ -71,3 +72,131 @@ def test_les_dix_dernieres():
     for _ in range(12):
         backup.create()
     assert len(backup.listing()) == backup.KEEP
+
+
+def test_celle_d_avant_la_mise_a_jour_reste():
+    backup.create()
+    kept = backup.create(backup.FOLDER / "avant-9.9-abcd.zip")
+    for _ in range(12):
+        backup.create()
+    assert kept.exists()
+    names = [b["name"] for b in backup.listing()]
+    assert kept.name in names and len(names) == backup.KEEP + 1
+
+
+def content():
+    """Tout ce que contient le dossier de données, sauf les sauvegardes."""
+    return {p.relative_to(config.DATA_DIR).as_posix(): p.read_bytes()
+            for p in config.DATA_DIR.rglob("*")
+            if p.is_file() and p.relative_to(config.DATA_DIR).parts[0] != "backups"}
+
+
+def changed():
+    """Une sauvegarde en attente, et des données qui ont changé depuis."""
+    fill()
+    backup.restore(backup.create())
+    (config.DATA_DIR / "prefs.json").write_text('{"lea": {"mode": "full"}}')
+    (config.DATA_DIR / "track.json").write_text("{}")
+    waiting = backup.WAITING.read_bytes()
+    backup.WAITING.unlink()
+    before = content()
+    backup.WAITING.write_bytes(waiting)
+    return before
+
+
+def test_disque_plein_pendant_la_restauration(monkeypatch):
+    before = changed()
+    waiting = backup.WAITING.read_bytes()
+    replace = Path.replace
+    total = 0
+    while True:                                  # l'échec au 1er changement de nom, au 2e…
+        left = [total]
+
+        def fail(self, target):
+            if self.name != "restore.zip" and backup.FOLDER not in self.parents:
+                if left[0] == 0:
+                    left[0] = -1
+                    raise OSError(28, "No space left on device")
+                left[0] -= 1
+            return replace(self, target)
+
+        backup.WAITING.write_bytes(waiting)
+        monkeypatch.setattr(Path, "replace", fail)
+        done = backup.apply_waiting()
+        monkeypatch.undo()
+        if done:
+            break
+        assert content() == before
+        total += 1
+    assert total > 6                             # tous les fichiers y sont passés
+    assert json.loads((config.DATA_DIR / "prefs.json").read_text())["lea"]["mode"] == "simple"
+
+
+def test_disque_plein_avant_la_restauration(monkeypatch):
+    before = changed()
+
+    def full(self, path):
+        (path / "prefs.json").write_text("{")
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(zipfile.ZipFile, "extractall", full)
+    assert not backup.apply_waiting()
+    assert content() == before
+
+
+def test_coupure_pendant_la_restauration(monkeypatch):
+    """Un arrêt brutal à n'importe quel moment : le démarrage suivant finit le travail."""
+    changed()
+    waiting = backup.WAITING.read_bytes()
+    replace = Path.replace
+
+    class Cut(BaseException):
+        pass
+
+    for n in range(7):
+        left = [n]
+
+        def cut(self, target):
+            if self.name != "restore.zip" and backup.FOLDER not in self.parents:
+                if left[0] <= 0:
+                    raise Cut
+                left[0] -= 1
+            return replace(self, target)
+
+        (config.DATA_DIR / "track.json").write_text("{}")
+        (config.DATA_DIR / "prefs.json").write_text("{}")
+        backup.WAITING.write_bytes(waiting)
+        monkeypatch.setattr(Path, "replace", cut)
+        with pytest.raises(Cut):
+            backup.apply_waiting()
+        monkeypatch.undo()
+        assert backup.apply_waiting()
+        assert set(content()) == {"prefs.json", "lyra.db", "pending/a.mp3", "setup-code",
+                                  "trash/gros.mp3"}
+        assert "simple" in (config.DATA_DIR / "prefs.json").read_text()
+
+
+def test_compte_supprime_depuis():
+    """Restaurer ne rend ni sa connexion, ni son jeton, ni sa clé à un compte supprimé depuis."""
+    d = config.DATA_DIR
+
+    def put(name, data):
+        (d / name).write_text(json.dumps(data))
+
+    put("tokens.json", {"lea": {"t": "1"}, "max": {"t": "2"}, "zoe": {"t": "3"}})
+    put("keys.json", {"lea": "lyra_1", "max": "lyra_2", "lyra_3": "lea"})
+    put("followed.json", {"a": {"user": "lea"}, "b": {"user": "max"}})
+    put("gone.json", {"zoe": {"ts": 50, "back": True}})
+    made = backup.create()
+    put("gone.json", {"zoe": {"ts": 50, "back": True}, "lea": {"ts": 100, "back": False}})
+    put("tokens.json", {"max": {"t": "2"}, "zoe": {"t": "3"}})
+    backup.restore(made)
+    assert backup.apply_waiting()
+
+    def get(name):
+        return json.loads((d / name).read_text())
+
+    assert get("gone.json") == {"zoe": {"ts": 50, "back": True}, "lea": {"ts": 100, "back": False}}
+    assert set(get("tokens.json")) == {"max", "zoe"}
+    assert get("keys.json") == {"max": "lyra_2"}
+    assert set(get("followed.json")) == {"b"}
