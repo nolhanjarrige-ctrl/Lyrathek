@@ -35,9 +35,9 @@ def sound(tmp_path):
 
 
 @pytest.fixture(autouse=True)
-def clean():
+def clean(monkeypatch):
     from lyra import config
-    from lyra.music import notify, pace
+    from lyra.music import details, notify, pace
     import shutil
     for d in (config.MUSIC_DIR, config.DATA_DIR):
         shutil.rmtree(d, ignore_errors=True)
@@ -45,6 +45,7 @@ def clean():
     config.TMP_DIR.mkdir()
     notify.set_notifier(None)
     pace._DONE.clear()
+    monkeypatch.setattr(details, "_get", lambda url: {})      # ni iTunes ni Deezer pendant les tests
 
 
 @pytest.fixture

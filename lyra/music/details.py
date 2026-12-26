@@ -87,8 +87,10 @@ def look(meta):
     names = split_artists(meta["artist"], [f["whole"] for f in found if f.get("whole")])
     more = next((f["artists"] for f in found if f.get("artists")), [])
     # Deezer connaît parfois un invité de plus ; il ne remplace jamais ce qui a été identifié
-    if {norm(n) for n in names} <= {norm(n) for n in more}:
-        names = sorted(more, key=lambda n: norm(n) != norm(names[0]))
+    ours = {norm(n): n for n in names}
+    if ours.keys() <= {norm(n) for n in more}:
+        # … ni l'écriture des noms : « NOMAD » et « Nomad » feraient deux artistes
+        names = sorted((ours.get(norm(n), n) for n in more), key=lambda n: n != names[0])
     out = {"albumartist": names[0], "artists": names}
     dates = sorted(f["date"] for f in found if re.match(r"(19|20)\d\d", f.get("date") or ""))
     out["date"] = dates[0] if dates else None                    # la première sortie, pas la réédition
@@ -98,5 +100,6 @@ def look(meta):
     album = norm(meta.get("album"))
     on = next((f for f in found if f["album"] and (not album or norm(f["album"]) == album)), None)
     if on:
-        out.update(album=meta.get("album") or on["album"], tracknumber=on.get("track"), discnumber=on.get("disc"))
+        own = meta["title"] if norm(on["album"]) == norm(meta["title"]) else on["album"]
+        out.update(album=meta.get("album") or own, tracknumber=on.get("track"), discnumber=on.get("disc"))
     return {k: v if isinstance(v, list) else str(v) for k, v in out.items() if v}

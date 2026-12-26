@@ -99,6 +99,13 @@ def test_itunes_ecrit_les_artistes_d_un_seul_tenant(web):
     assert (got["album"], got["tracknumber"]) == ("Random Access Memories", "8")
 
 
+def test_garde_l_ecriture_des_noms(web):
+    web(None, {"data": [{"id": 5, "title": "TITAN", "artist": {"name": "Nomad"}, "album": {"id": 1, "title": "TITAN"}}]},
+        {**TRACK, "contributors": [{"name": "Nomad"}]})
+    got = details.look({"artist": "NOMAD", "title": "Titan"})
+    assert (got["artists"], got["albumartist"], got["album"]) == (["NOMAD"], "NOMAD", "Titan")
+
+
 def test_un_invite_de_plus(web):
     web(None, DEEZER, {**TRACK, "contributors": [{"name": "Damso"}, {"name": "Angèle"}]})
     got = details.look({"artist": "Angèle", "title": "Balance ton quoi", "album": "Brol"})
