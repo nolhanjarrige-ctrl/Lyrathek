@@ -56,7 +56,7 @@ const SCENARIOS = {
       await tab(name); check(title, await text("#pageTitle") === title);
       check("un seul écran", await page.locator("[id$=Pane]:visible").count() === 1);
     }
-    await tab("admin"); await see("#upBox"); await see("#dlBox"); await see("#bkBox"); await see("#invNew"); await see("#orName");
+    await tab("admin"); await see("#upBox"); await see("#dlBox"); await see("#styleBox [data-style='1']"); await see("#bkBox"); await see("#invNew"); await see("#orName");
     await page.click("#invNew"); await see(".newinv"); page.once("dialog", d => d.accept());
     await page.click("[data-inv-revoke]"); await until("invitation retirée", async () => !await visible("[data-inv-revoke]"));
     await tab("stats"); await see("#stPeriod button");

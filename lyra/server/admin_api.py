@@ -12,7 +12,7 @@ from ..i18n import tr
 from ..jobs import arrivals, holidays, tag_repair, work
 from ..jobs.store import FEED, FETES, KEYS, TOKENS
 from ..jobs.work import enqueue_lot
-from ..music import download, history, holiday_calendar, pace, pending
+from ..music import download, history, holiday_calendar, pace, pending, style
 from . import accounts
 
 
@@ -52,7 +52,7 @@ def admin_view():
     busy = work.busy_info("")
     return {"users": out, "queue": work.WORK.waiting(),
             "running": work.STATE["current"], "busy": busy["busy"], "fetes": holidays.fetes_view(),
-            "downloads": downloads_view(), "updates": updates.view(),
+            "downloads": downloads_view(), "updates": updates.view(), "style": style.view(),
             "backups": backup.listing()}
 
 
@@ -130,6 +130,18 @@ def downloads(site, user):
 def test_download(site, user):
     why = download.test_download()
     return site.send(200, {"ok": not why, "why": why})
+
+
+def style_view(site, user):
+    return site.send(200, style.view())
+
+
+def style_switch(site, user):
+    """L'administrateur installe ou efface la reconnaissance du style."""
+    on = bool(site.json_body().get("on"))
+    (style.install if on else style.turn_off)()
+    print(f"[web] reconnaissance du style {'demandée' if on else 'coupée'} par {user}", flush=True)
+    return site.send(200, style.view())
 
 
 def check_updates(site, user):

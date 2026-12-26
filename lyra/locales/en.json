@@ -797,5 +797,19 @@
 "{0} morceau(x) réparés.": "{0} song(s) repaired.",
 "{0} morceau(x) à améliorer": "{0} song(s) to improve",
 "Écrire les tags de {0} morceau(x) ? Tu pourras annuler ensuite.": "Write the tags of {0} song(s)? You can undo afterwards.",
-"Écriture des tags…": "Writing tags…"
+"Écriture des tags…": "Writing tags…",
+"Activé": "On",
+"Coupé": "Off",
+"Couper et effacer le modèle": "Turn off and delete the model",
+"Déjà en cours. Réessaie dans un instant.": "Already running. Try again in a moment.",
+"Essai sur ce serveur…": "Trying it on this server…",
+"Il faut {n} Mo libres sur le disque.": "{n} MB of free disk space is needed.",
+"Installation du moteur…": "Installing the engine…",
+"L'installation a échoué : {0}": "The installation failed: {0}",
+"Quand Shazam ne trouve pas, Lyrathek écoute s'il s'agit de funk, de phonk, de techno… et cherche d'abord ce genre de remix. Tout se passe sur ton serveur.": "When Shazam finds nothing, Lyrathek listens for funk, phonk, techno… and looks for that kind of remix first. It all happens on your server.",
+"Style des sons inconnus": "Style of unknown sounds",
+"Télécharge environ 100 Mo, et demande 400 Mo de mémoire libre pendant quelques secondes par son.": "Downloads about 100 MB, and needs 400 MB of free memory for a few seconds per sound.",
+"Téléchargement du modèle : {0} %": "Downloading the model: {0}%",
+"Télécharger et activer": "Download and turn on",
+"fichier reçu incomplet ou modifié": "the file received is incomplete or altered"
 }

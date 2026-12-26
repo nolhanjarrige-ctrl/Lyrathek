@@ -34,7 +34,9 @@ Lyrathek est prévu pour un usage personnel. Vous êtes responsable de ce que vo
 lentement exprès : 20 morceaux seuls par heure et par compte, 100 par heure en tout, et des pauses
 de 5 à 15 minutes dans les gros lots. Un morceau seul passe avant un gros lot.
 Pour retrouver un remix que Shazam ne connaît pas, il écoute en plus jusqu'à 11 résultats en basse qualité, puis
-les efface (`LYRA_COMPARE=0` l'arrête).
+les efface (`LYRA_COMPARE=0` l'arrête). Dans la page Admin, on peut aussi activer la reconnaissance du style (funk,
+phonk, techno…), qui aide cette recherche : environ 100 Mo à télécharger, et 400 Mo de mémoire libre
+pendant l'écoute. Il écoute alors jusqu'à 15 résultats.
 
 ## Installer sur Proxmox
 
@@ -210,7 +212,8 @@ si les mises à jour automatiques sont actives ou quand l'administrateur la cher
 Les petites images des résultats viennent, elles, de YouTube et de Deezer.
 Pour faire son travail, le serveur interroge YouTube et YouTube Music, Shazam (l'empreinte du son à
 reconnaître), les sites des liens collés, iTunes et Deezer (titre, artiste, album et pochette) et LRCLIB
-(paroles). `LYRA_LYRICS=0` coupe les paroles. Avec `LYRA_LISTENBRAINZ_USER`, il lit les artistes préférés de ce
+(paroles). `LYRA_LYRICS=0` coupe les paroles. La reconnaissance du style, si elle est activée, télécharge son moteur
+sur PyPI et son modèle sur Hugging Face, puis écoute sur ton serveur. Avec `LYRA_LISTENBRAINZ_USER`, il lit les artistes préférés de ce
 compte sur ListenBrainz, sans rien y envoyer d'autre que le nom du compte.
 
 Les statistiques restent sur ton serveur. Chaque compte ne voit que les siennes, sauf celles que d'autres
@@ -261,4 +264,5 @@ Le code se modifie facilement : `python dev.py` lance Lyrathek sur ton ordinateu
 Le code de Lyrathek est sous [licence MIT](LICENSE). Il utilise [mutagen](https://github.com/quodlibet/mutagen),
 sous GPL-2.0-or-later : le programme assemblé, comme l'image Docker, est donc distribué selon les termes de
 la GPL. La carte du monde vient de Natural Earth, dans le domaine public. Les polices Inter et Fraunces sont sous licence SIL Open Font, et qrcodejs sous MIT ; leurs textes
-sont à côté des fichiers. Navidrome (GPL-3.0), ffmpeg et yt-dlp sont des programmes à part.
+sont à côté des fichiers. Navidrome (GPL-3.0), ffmpeg et yt-dlp sont des programmes à part. Pour reconnaître
+le style, onnxruntime (MIT) et le modèle CLAP de LAION (Apache-2.0) ne sont téléchargés que si on l'active.

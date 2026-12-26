@@ -33,7 +33,8 @@ Lyrathek is meant for personal use. You are responsible for what you download. I
 20 single tracks per hour and per account, 100 per hour overall, and 5 to 15 minute breaks in large
 batches. A single track goes ahead of a large batch.
 To find a remix Shazam doesn't know, it also listens to up to 11 results in low quality, then deletes them
-(`LYRA_COMPARE=0` turns this off).
+(`LYRA_COMPARE=0` turns this off). In the Admin page, you can also turn on style recognition (funk, phonk, techno…),
+which helps this search: about 100 MB to download, and 400 MB of free memory while listening. It then listens to up to 15 results.
 
 ## Install on Proxmox
 
@@ -205,7 +206,8 @@ Lyrathek sends no data to the project: it only asks GitHub for the number of the
 updates are on or when the administrator checks. Its pages load no font or script from other sites. The small
 pictures of search results do come from YouTube and Deezer. To do its job, the server queries YouTube and YouTube Music, Shazam (the fingerprint of the sound to recognise), the sites of
 the links you paste, iTunes and Deezer (title, artist, album and cover) and LRCLIB (lyrics). `LYRA_LYRICS=0` turns
-lyrics off. If you set `LYRA_LISTENBRAINZ_USER`, it reads that account's top artists from ListenBrainz; it sends
+lyrics off. Style recognition, if turned on, downloads its engine from PyPI and its model from Hugging Face, then
+listens on your server. If you set `LYRA_LISTENBRAINZ_USER`, it reads that account's top artists from ListenBrainz; it sends
 nothing but the account's name.
 
 Statistics stay on your server. Each account sees only its own, unless it chooses to show them to the others. For the
@@ -255,4 +257,5 @@ The code is easy to change: `python dev.py` starts Lyrathek on your computer, wi
 Lyrathek's code is under the [MIT license](LICENSE). It uses [mutagen](https://github.com/quodlibet/mutagen),
 which is under GPL-2.0-or-later: the assembled program, such as the Docker image, is therefore distributed
 under the terms of the GPL. The world map comes from Natural Earth, in the public domain. The Inter and Fraunces fonts are under the SIL Open Font License, and qrcodejs is
-under MIT; their texts are next to the files. Navidrome (GPL-3.0), ffmpeg and yt-dlp are separate programs.
+under MIT; their texts are next to the files. Navidrome (GPL-3.0), ffmpeg and yt-dlp are separate programs. For style recognition, onnxruntime (MIT) and
+the CLAP model by LAION (Apache-2.0) are only downloaded if you turn it on.

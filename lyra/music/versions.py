@@ -11,10 +11,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import config
-from . import download, same_sound, title_tidy
+from . import download, same_sound, style, title_tidy
 from .ytmusic import ytm
 
 LISTEN = 8                           # morceaux écoutés au plus pour un extrait
+WITH_STYLE = 4                       # … de plus quand on a deviné le style du son
 MORE = 3                             # … et de plus quand on a trouvé le même à une autre vitesse
 SECONDS = (20, 600)                  # ni un autre extrait, ni un mix d'une heure
 GIVE_UP = 3                          # échecs de suite : la source nous refuse
@@ -44,6 +45,14 @@ def from_words(text):
     """Les recherches pour ce que la personne a écrit."""
     text = re.sub(r"\s+", " ", text).strip()
     return [text] if STYLE.search(text) else [text, f"{text} remix", f"{text} funk"]
+
+
+def with_style(queries, path):
+    """Les mêmes recherches, avec celles du style deviné juste après la première. Rien ne change
+    si elle dit déjà un style : la personne ou la légende le sait mieux."""
+    if not queries or STYLE.search(queries[0]):
+        return queries
+    return [queries[0], *(f"{queries[0]} {w}" for w in style.words(path)), *queries[1:]]
 
 
 def _youtube(query):
@@ -116,8 +125,11 @@ def find(path, queries):
     clip = same_sound.Clip(path)
     if not clip.ways:
         return Found()
-    queries, asked, seen = list(dict.fromkeys(q.strip() for q in queries if q.strip())), 0, set()
-    todo, heard, failed, limit = [], [], 0, LISTEN
+    queries = [q.strip() for q in queries if q.strip()]
+    styled = with_style(queries, path)
+    limit = LISTEN + WITH_STYLE * (styled != queries)
+    queries, asked, seen = list(dict.fromkeys(styled)), 0, set()
+    todo, heard, failed = [], [], 0
     expanded = False
     while asked < limit and failed < GIVE_UP:
         while not todo and queries:

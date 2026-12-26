@@ -1,3 +1,28 @@
+# 0.8.0
+
+Lyrathek can recognise the style of a sound, to find remixes better. Off at first: Admin, “Style of unknown sounds”.
+
+- When Shazam finds nothing, Lyrathek listens for Brazilian funk, phonk, house, techno, hardstyle, drum and bass,
+  dubstep, reggaeton or afrobeats, and looks for that kind of remix first. As before, it then compares the sounds
+  and keeps only the version that is really the same. If you already gave a style in your hint, it follows you.
+- It all happens on your server, with the CLAP model: no account, no key, and no sound is sent anywhere. Turning it
+  on downloads about 100 MB (200 MB on disk). Listening takes a few seconds and 400 MB of free memory; when there is
+  not enough, Lyrathek searches without it. Turning it off deletes everything.
+- It is a clue, not a certainty: it can be wrong between close styles. It never writes the genre of your songs.
+
+Lyrathek sait reconnaître le style d'un son, pour mieux trouver les remix. Coupé au départ : Admin, « Style des sons
+inconnus ».
+
+- Quand Shazam ne trouve pas, Lyrathek écoute s'il s'agit de funk brésilien, de phonk, de house, de techno, de
+  hardstyle, de drum and bass, de dubstep, de reggaeton ou d'afrobeats, et cherche d'abord ce genre de remix. Comme
+  avant, il compare ensuite les sons et ne garde que la version qui est vraiment la même. Si ton indice donne déjà
+  un style, c'est lui qui compte.
+- Tout se passe sur ton serveur, avec le modèle CLAP : ni compte, ni clé, et aucun son n'est envoyé. L'activer
+  télécharge environ 100 Mo (200 Mo sur le disque). Une écoute prend quelques secondes et 400 Mo de mémoire libre ;
+  s'il en manque, Lyrathek cherche sans. Le couper efface tout.
+- C'est un indice, pas une certitude : il peut confondre des styles proches. Il n'écrit jamais le genre de tes
+  morceaux.
+
 # 0.7.0
 
 Finds remixes, funk, and slowed or sped-up versions that Shazam doesn't know:

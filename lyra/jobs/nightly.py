@@ -3,7 +3,7 @@ import time
 from datetime import datetime
 
 from .. import backup, config, i18n
-from ..music import history, pending
+from ..music import history, pending, style
 from . import arrivals, artist_follow, discoveries, holidays, playlists_auto, playlists_follow
 from .store import ARTFOL, DISC, FOLLOW, NIGHT, TOKENS, lang_of, this_week
 from .work import enqueue, enqueue_lot, job
@@ -32,7 +32,7 @@ def run_night(now):
     """Une nuit : sauvegarde, playlists automatiques, resynchro des playlists suivies, puis
     découvertes de la semaine ou leur ménage (dans la file, au nom de chaque compte)."""
     print("[playlists] tâches de nuit", flush=True)
-    for what, do in (("sauvegarde", backup.create), ("suivi", arrivals.prune)):
+    for what, do in (("sauvegarde", backup.create), ("suivi", arrivals.prune), ("style", style.refresh)):
         try:
             do()
         except Exception as e:

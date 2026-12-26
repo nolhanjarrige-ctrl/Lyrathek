@@ -28,7 +28,7 @@ MAX_SIZE = 5 * 1024**3               # une fois décompressée
 # des demandes déjà traitées
 SKIP = {"setup-code", "navidrome-service.json", "queue.json", "music-seen", "retag.json",
         WAITING.name}
-SKIP_DIRS = {"backups", "tmp", "trash", "previews", NEW.name, OLD.name}
+SKIP_DIRS = {"backups", "tmp", "trash", "previews", "style", NEW.name, OLD.name}
 
 
 class Bad(ValueError):
