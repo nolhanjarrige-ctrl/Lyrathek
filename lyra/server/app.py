@@ -21,7 +21,8 @@ from .handler import BaseHandler
 class Handler(BaseHandler):
     def log_message(self, fmt, *args):     # journal plus sobre
         if not self.path.startswith(("/api/feed", "/api/preview", "/api/status", "/api/music/")):
-            line = re.sub(r"[\x00-\x1f\x7f-\x9f]", "?", fmt % args)    # ce qu'envoie un robot n'agit pas sur le terminal
+            line = re.sub(r"\?\S*", "", fmt % args)                    # pas de query (codes d'invitation…) dans le journal
+            line = re.sub(r"[\x00-\x1f\x7f-\x9f]", "?", line)          # ce qu'envoie un robot n'agit pas sur le terminal
             print(f"[web] {self.client_ip()} {line}", flush=True)
 
     def start(self):
