@@ -10,6 +10,7 @@ d'une autre version n'existe pas : la page se recharge alors (site/recover.html)
 LYRA_DEV=1 relit le dossier à chaque ouverture de page, pour modifier le site sans
 redémarrer.
 """
+import base64
 import hashlib
 import os
 import re
@@ -56,6 +57,40 @@ def _read():
 
 
 _served, _pages = _read()
+
+
+def _inline_script_hashes(pages):
+    """Empreintes sha256 des scripts EN LIGNE exécutables des pages, pour la CSP.
+    Un <script src=…> (externe, couvert par 'self') et un bloc de données
+    (type application/json, non exécuté) sont ignorés. Calculées ici, elles suivent
+    toute modification de recover.html sans rien à retoucher."""
+    out = set()
+    for html in pages.values():
+        for m in re.finditer(r"<script(?P<attrs>[^>]*)>(?P<body>.*?)</script>", html, re.S | re.I):
+            if re.search(r"\bsrc\s*=", m["attrs"], re.I):
+                continue
+            t = re.search(r"\btype\s*=\s*['\"]?([^'\"\s>]+)", m["attrs"], re.I)
+            if t and t[1].lower() not in ("text/javascript", "application/javascript", "module"):
+                continue
+            digest = hashlib.sha256(m["body"].encode("utf-8")).digest()
+            out.add("'sha256-" + base64.b64encode(digest).decode("ascii") + "'")
+    return out
+
+
+def _csp():
+    """Politique de sécurité du contenu : dernier filet contre le XSS. Tout vient du site
+    lui-même ('self') ; seules exceptions : les styles en ligne (barres de progression),
+    les pochettes externes en https, et le script de récupération (par son empreinte)."""
+    scripts = " ".join(sorted(_inline_script_hashes(_pages)))
+    return ("default-src 'self'; "
+            f"script-src 'self' {scripts}; "
+            "style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' https: data:; "
+            "media-src 'self'; connect-src 'self'; font-src 'self'; "
+            "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'")
+
+
+CSP = _csp()
 
 
 def page(name):

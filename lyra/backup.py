@@ -43,7 +43,10 @@ def _wanted(rel):
 def _files():
     for path in sorted(config.DATA_DIR.rglob("*")):
         rel = path.relative_to(config.DATA_DIR)
-        if path.is_file() and not path.is_symlink() and _wanted(rel):
+        # « secret » (la clé qui signe les sessions) ne quitte jamais la machine : une
+        # sauvegarde ne doit pas l'emporter, ni une restauration l'imposer (sinon une
+        # archive étrangère installerait une clé connue et laisserait forger les cookies).
+        if path.is_file() and not path.is_symlink() and _wanted(rel) and rel.name != "secret":
             yield path, rel.as_posix()
 
 
@@ -229,6 +232,7 @@ def apply_waiting():
         with zipfile.ZipFile(WAITING) as z:
             z.extractall(NEW)
         (NEW / INFO).unlink()
+        (NEW / "secret").unlink(missing_ok=True)   # une vieille sauvegarde a pu l'inclure : on garde la clé locale
         for path in NEW.rglob("*"):
             if path.is_file():
                 path.chmod(0o600)

@@ -10,7 +10,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
-from .. import config, i18n
+from .. import config, files, i18n
 from ..i18n import tr
 
 
@@ -41,7 +41,8 @@ class BaseHandler(BaseHTTPRequestHandler):
     timeout = 60                    # s sans rien recevoir : un téléphone qui a perdu le réseau
     answering = False               # la réponse a commencé
     path, headers = "", http.client.HTTPMessage()        # d'une demande illisible, pour le journal
-    HEADERS = {"X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"}      # de chaque réponse
+    HEADERS = {"X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",       # de chaque réponse
+               "X-Frame-Options": "DENY", "Content-Security-Policy": files.CSP}
 
     # -- la demande
     def client_ip(self):

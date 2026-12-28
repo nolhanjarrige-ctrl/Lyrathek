@@ -22,7 +22,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from .. import __version__
+from .. import __version__, config
 
 MIN_PX = 500
 UA = f"Lyrathek/{__version__} (self-hosted music library)"
@@ -147,7 +147,7 @@ def upscale(url):
 
 def to_jpeg_square(data):
     """Recadre au centre en carré et réencode en JPEG (ffmpeg). None si échec."""
-    with tempfile.TemporaryDirectory() as d:
+    with tempfile.TemporaryDirectory(dir=config.TMP_DIR) as d:
         src, dst = Path(d) / "in", Path(d) / "out.jpg"
         src.write_bytes(data)
         try:
@@ -165,7 +165,7 @@ def as_jpeg(data):
     """Les lecteurs (APIC image/jpeg) attendent du JPEG : convertit sinon."""
     if is_jpeg(data):
         return data
-    with tempfile.TemporaryDirectory() as d:
+    with tempfile.TemporaryDirectory(dir=config.TMP_DIR) as d:
         src, dst = Path(d) / "in", Path(d) / "out.jpg"
         src.write_bytes(data)
         try:
