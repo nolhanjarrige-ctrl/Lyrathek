@@ -152,7 +152,11 @@ def native(method, path, data=None, headers=None, timeout=30):
 
 
 def admin_call(endpoint, **params):
-    """Appel Subsonic avec le compte admin du site."""
-    q = urllib.parse.urlencode({"u": config.NAVIDROME_USER, "p": "enc:" + config.NAVIDROME_PASSWORD.encode().hex(),
+    """Appel Subsonic avec le compte admin du site. Comme call(), le mot de passe ne
+    part jamais en clair : jeton salt+md5 à usage unique (l'ancien « p=enc:<hex> »
+    était réversible et se retrouvait dans les journaux de Navidrome et des relais)."""
+    salt = secrets.token_hex(6)
+    token = hashlib.md5((config.NAVIDROME_PASSWORD + salt).encode()).hexdigest()
+    q = urllib.parse.urlencode({"u": config.NAVIDROME_USER, "t": token, "s": salt,
                                 "v": "1.16.1", "c": "lyra-web", "f": "json", **params})
     return urllib.request.urlopen(f"{config.NAVIDROME_URL}/rest/{endpoint}?{q}", timeout=20)

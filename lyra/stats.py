@@ -254,7 +254,9 @@ def view(users, period="month", now=None):
     if not re.fullmatch(r"20\d\d", period) and period not in PERIODS:
         period = "month"
     first, end = _bounds(period, today)
-    marks = ",".join("?" * len(users))
+    # Liste vide (p. ex. « tous les comptes publics » quand il n'y en a aucun) : « IN () »
+    # est invalide en SQLite. « IN (NULL) » est valide et ne retourne rien -> stats vides.
+    marks = ",".join("?" * len(users)) or "NULL"
     with _open() as conn:
         rows = conn.execute(f"SELECT ts, sid, artist, partist, title, album, dur, n, pre FROM listens "
                             f"WHERE user IN ({marks}) ORDER BY ts", users).fetchall()

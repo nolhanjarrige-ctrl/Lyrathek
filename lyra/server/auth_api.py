@@ -61,7 +61,7 @@ def signup(site, _user):
         traceback.print_exc()
         return site.send(502, {"error": tr("La création du compte a échoué côté "
                                            "serveur. Réessaie plus tard.")})
-    if not err or "code" not in err.lower():     # on ne compte que les codes faux
+    if not err:                                  # tout échec compte (anti-énumération d'identifiants)
         auth.forget_try(this_try)
     if err:
         return site.send(400, {"error": err})

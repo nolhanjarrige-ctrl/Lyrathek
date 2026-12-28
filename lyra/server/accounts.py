@@ -144,7 +144,7 @@ def signup(code, user, password, birthday=None):
             db.create_user(conn, user, birthday=birthday, invite_code=code)
         finally:
             conn.close()
-    print(f"[web] inscription : {user} (code {code})", flush=True)
+    print(f"[web] inscription : {user} (code {code[:9]}...)", flush=True)
     return None
 
 
